@@ -180,24 +180,37 @@ export function serializeTabRecord(tb: DocumentTab): PersistedTabRecord {
   };
 }
 
+const WELCOME_TAB_TITLES = new Set(['ようこそ.md', 'Welcome.md']);
+
+export function isUntouchedWelcomeTabRecord(
+  rec: Pick<PersistedTabRecord, 'title' | 'filePath' | 'dirty'>
+): boolean {
+  if (rec.filePath || rec.dirty) return false;
+  return WELCOME_TAB_TITLES.has((rec.title || '').trim());
+}
+
 export function hydrateTabRecord(
   rec: PersistedTabRecord,
-  fallbackTitle: string
+  fallbackTitle: string,
+  welcomeContent?: string
 ): {
   tab: DocumentTab;
   needsDiskLoad: boolean;
 } {
   const desktop = isTauri();
   const needsDiskLoad = desktop && Boolean(rec.filePath) && !rec.dirty && rec.content === undefined;
-  const content = rec.content ?? '';
-  const savedContent = rec.savedContent ?? content;
+  const refreshWelcome =
+    isUntouchedWelcomeTabRecord(rec) && typeof welcomeContent === 'string' && welcomeContent.length > 0;
+  const rawContent = refreshWelcome ? welcomeContent : (rec.content ?? '');
+  const content = rawContent.includes('\r\n') ? rawContent.replace(/\r\n/g, '\n') : rawContent;
+  const savedContent = refreshWelcome ? content : (rec.savedContent ?? content);
   const eol = rec.eol || '\n';
   const encoding = rec.encoding || 'utf-8';
   return {
     needsDiskLoad,
     tab: {
       id: rec.id || `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: rec.title || fallbackTitle,
+      title: refreshWelcome ? fallbackTitle : (rec.title || fallbackTitle),
       filePath: rec.filePath,
       eol,
       savedEol: rec.savedEol || eol,
@@ -293,7 +306,7 @@ export function buildInitialSessionState(
         if (candidateRecords.length > 0) {
           const pendingHydrationIds: string[] = [];
           const restoredTabs: DocumentTab[] = candidateRecords.map((rec) => {
-            const { tab, needsDiskLoad } = hydrateTabRecord(rec, welcomeTitle);
+            const { tab, needsDiskLoad } = hydrateTabRecord(rec, welcomeTitle, welcomeContent);
             if (needsDiskLoad) pendingHydrationIds.push(tab.id);
             return tab;
           });
