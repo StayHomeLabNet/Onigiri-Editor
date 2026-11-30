@@ -3620,9 +3620,14 @@ export function App() {
         const savedEntry = loadWorkspaceSessionsMap()[normalizeWorkspaceKey(dir)];
         if (savedEntry && Array.isArray(savedEntry.tabs) && savedEntry.tabs.length > 0) {
           const fallbackTitle = locale === 'ja' ? 'ようこそ.md' : 'Welcome.md';
+          const fallbackWelcomeContent = getTranslations(locale).sampleDocument;
           const pendingIds: string[] = [];
           const restoredTabs: DocumentTab[] = savedEntry.tabs.map((rec) => {
-            const { tab, needsDiskLoad } = hydrateTabRecord(rec, fallbackTitle);
+            const { tab, needsDiskLoad } = hydrateTabRecord(
+              rec,
+              fallbackTitle,
+              fallbackWelcomeContent
+            );
             if (needsDiskLoad) pendingIds.push(tab.id);
             return tab;
           });

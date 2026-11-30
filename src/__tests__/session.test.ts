@@ -66,6 +66,50 @@ describe('session persistence helpers', () => {
     expect(restored.activeTabId).toBe(tab.id);
   });
 
+  it('refreshes untouched ようこそ.md / Welcome.md tab with current version sampleDocument on session restore', () => {
+    const oldWelcome = makeTab('ようこそ.md', '# Old Welcome Content (v1.5.0)');
+    oldWelcome.dirty = false;
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        activeTabId: oldWelcome.id,
+        workspaceRoot: null,
+        tabs: [serializeTabRecord(oldWelcome)],
+      })
+    );
+
+    const restoredV2 = buildInitialSessionState(
+      true,
+      'ようこそ.md',
+      '# Onigiri Editor v2.0.1 へようこそ 🍙'
+    );
+    expect(restoredV2.tabs).toHaveLength(1);
+    expect(restoredV2.tabs[0].content).toBe('# Onigiri Editor v2.0.1 へようこそ 🍙');
+    expect(restoredV2.tabs[0].dirty).toBe(false);
+
+    // If the user edited ようこそ.md (dirty = true), preserve their edited text
+    const editedWelcome = makeTab('ようこそ.md', '# My Custom Notes inside Welcome');
+    editedWelcome.dirty = true;
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        activeTabId: editedWelcome.id,
+        workspaceRoot: null,
+        tabs: [serializeTabRecord(editedWelcome)],
+      })
+    );
+
+    const restoredEdited = buildInitialSessionState(
+      true,
+      'ようこそ.md',
+      '# Onigiri Editor v2.0.1 へようこそ 🍙'
+    );
+    expect(restoredEdited.tabs[0].content).toBe('# My Custom Notes inside Welcome');
+    expect(restoredEdited.tabs[0].dirty).toBe(true);
+  });
+
   it('computes topBar and formatToolbar visibility correctly for simple mode defaults', () => {
     const defaultSettings = {
       showTopBar: true,
