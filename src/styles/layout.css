@@ -460,7 +460,7 @@
 }
 
 .mode-switch .seg-btn.is-active {
-  color: var(--accent);
+  color: var(--fg-primary);
   font-weight: 600;
 }
 
