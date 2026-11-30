@@ -613,9 +613,23 @@ pub async fn download_app_update(
         );
     }
 
+    let cached_digest = state
+        .cached_info
+        .lock()
+        .ok()
+        .and_then(|g| {
+            g.as_ref().and_then(|info| {
+                info.assets
+                    .iter()
+                    .find(|a| a.download_url == trimmed_url)
+                    .and_then(|a| a.digest.as_deref())
+                    .and_then(normalize_sha256_hex)
+            })
+        });
     let expected_hex = expected_sha256
         .as_deref()
-        .and_then(normalize_sha256_hex);
+        .and_then(normalize_sha256_hex)
+        .or(cached_digest);
 
     state.download_cancel.store(false, Ordering::SeqCst);
 
@@ -886,6 +900,32 @@ fn apply_update_internal(
                 std::env::temp_dir().join(format!("onigiri-update-{}", now_epoch_ms()));
             fs::create_dir_all(&staging_dir)
                 .map_err(|e| format!("Failed to create staging directory: {}", e))?;
+
+            // Inspect tar entries before extraction to reject path traversal / absolute paths
+            let list_out = std::process::Command::new("tar")
+                .args(["-tzf", file_path])
+                .output()
+                .map_err(|e| format!("Failed to inspect .app.tar.gz archive: {}", e))?;
+            if !list_out.status.success() {
+                return Err("Failed to inspect .app.tar.gz archive contents".to_string());
+            }
+            let listing = String::from_utf8_lossy(&list_out.stdout);
+            for entry in listing.lines() {
+                let trimmed = entry.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                if trimmed.starts_with('/')
+                    || Path::new(trimmed)
+                        .components()
+                        .any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::RootDir))
+                {
+                    return Err(format!(
+                        "Update blocked: archive contains unsafe entry '{}'",
+                        trimmed
+                    ));
+                }
+            }
 
             let tar_status = std::process::Command::new("tar")
                 .args(["-xzf", file_path, "-C", &staging_dir.to_string_lossy()])

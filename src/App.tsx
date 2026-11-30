@@ -180,6 +180,8 @@ import {
   indexWorkspaceNotes,
   isMacOs,
   isTauri,
+  loadAiApiKeys,
+  saveAiApiKeys,
   listenGlobalHotkey,
   migrateTempImagesOnSave,
   openFolderDialog,
@@ -1458,8 +1460,43 @@ export function App() {
     localStorage.setItem('onigiri-markdown.cleanOpts', JSON.stringify(cleanOptions));
   }, [cleanOptions]);
 
+  const aiKeysHydratedRef = useRef(false);
+
   useEffect(() => {
-    localStorage.setItem('onigiri-markdown.aiConfig', JSON.stringify(aiConfig));
+    if (!isTauri()) {
+      aiKeysHydratedRef.current = true;
+      return;
+    }
+    let cancelled = false;
+    void loadAiApiKeys().then((secureKeys) => {
+      if (cancelled) return;
+      aiKeysHydratedRef.current = true;
+      setAiConfig((prev) => {
+        const legacyKeys = prev.apiKeys || {};
+        const merged: Record<string, string> = { ...legacyKeys, ...secureKeys };
+        const hasLegacy = Object.values(legacyKeys).some((v) => typeof v === 'string' && v.trim());
+        if (hasLegacy) {
+          void saveAiApiKeys(merged);
+        }
+        return { ...prev, apiKeys: merged };
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isTauri()) {
+      // Never persist plaintext API keys in localStorage on desktop; store in protected backend keystore
+      const sanitizedConfig: AiProviderConfig = { ...aiConfig, apiKeys: {} };
+      localStorage.setItem('onigiri-markdown.aiConfig', JSON.stringify(sanitizedConfig));
+      if (aiKeysHydratedRef.current) {
+        void saveAiApiKeys(aiConfig.apiKeys || {});
+      }
+    } else {
+      localStorage.setItem('onigiri-markdown.aiConfig', JSON.stringify(aiConfig));
+    }
   }, [aiConfig]);
 
   useEffect(() => {

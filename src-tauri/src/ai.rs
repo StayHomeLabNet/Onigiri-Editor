@@ -4,7 +4,7 @@ use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::{mpsc, watch};
@@ -1562,23 +1562,36 @@ fi
                     ""
                 };
 
-                let script_path = env::temp_dir().join(format!("onigiri_ai_setup_{}.command", key));
+                let quoted_path = extended_path().replace('\'', "'\\''");
+                let quoted_cmd = shell_cmd.replace('\'', "'\\''");
+                let stamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let script_path = env::temp_dir().join(format!(
+                    "onigiri_ai_setup_{}_{}_{}.command",
+                    key,
+                    std::process::id(),
+                    stamp
+                ));
                 let script_body = format!(
-                    "#!/bin/zsh\nexport PATH=\"{}\"\necho \"=== Onigiri Editor AI Setup ===\"\necho \"> {}\"\necho \"\"\n{}\n{}\necho \"\"\necho \"完了したら Onigiri Editor に戻り「再検出」をクリックしてください。\"\n",
-                    extended_path().replace('"', "\\\""),
-                    shell_cmd.replace('"', "\\\""),
+                    "#!/bin/zsh\nexport PATH='{}'\nprintf '%s\\n' '=== Onigiri Editor AI Setup ==='\nprintf '> %s\\n\\n' '{}'\n{}\n{}\nprintf '\\n%s\\n' '完了したら Onigiri Editor に戻り「再検出」をクリックしてください。'\n",
+                    quoted_path,
+                    quoted_cmd,
                     prereq_block,
                     if key == "antigravity-install" { "" } else { shell_cmd }
                 );
-                std::fs::write(&script_path, script_body)
-                    .map_err(|e| format!("Failed to write setup script: {}", e))?;
                 {
-                    use std::os::unix::fs::PermissionsExt;
-                    let mut perms = std::fs::metadata(&script_path)
-                        .map_err(|e| e.to_string())?
-                        .permissions();
-                    perms.set_mode(0o755);
-                    std::fs::set_permissions(&script_path, perms).map_err(|e| e.to_string())?;
+                    use std::io::Write;
+                    use std::os::unix::fs::OpenOptionsExt;
+                    let mut f = std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .mode(0o700)
+                        .open(&script_path)
+                        .map_err(|e| format!("Failed to write setup script: {}", e))?;
+                    f.write_all(script_body.as_bytes())
+                        .map_err(|e| format!("Failed to write setup script: {}", e))?;
                 }
                 Command::new("open")
                     .args(["-a", "Terminal", &script_path.to_string_lossy()])
@@ -1740,23 +1753,36 @@ fi
                     ""
                 };
 
-                let script_path = env::temp_dir().join(format!("onigiri_ai_setup_{}.sh", key));
+                let quoted_path = extended_path().replace('\'', "'\\''");
+                let quoted_cmd = shell_cmd.replace('\'', "'\\''");
+                let stamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let script_path = env::temp_dir().join(format!(
+                    "onigiri_ai_setup_{}_{}_{}.sh",
+                    key,
+                    std::process::id(),
+                    stamp
+                ));
                 let script_body = format!(
-                    "#!/usr/bin/env bash\nexport PATH=\"{}\"\necho \"=== Onigiri Editor AI Setup ===\"\necho \"> {}\"\necho \"\"\n{}\n{}\necho \"\"\necho \"Done. Press Enter to close and click Re-detect in Onigiri Editor.\"\nread -r _\n",
-                    extended_path().replace('"', "\\\""),
-                    shell_cmd.replace('"', "\\\""),
+                    "#!/usr/bin/env bash\nexport PATH='{}'\nprintf '%s\\n' '=== Onigiri Editor AI Setup ==='\nprintf '> %s\\n\\n' '{}'\n{}\n{}\nprintf '\\n%s\\n' 'Done. Press Enter to close and click Re-detect in Onigiri Editor.'\nread -r _\n",
+                    quoted_path,
+                    quoted_cmd,
                     prereq_block,
                     if key == "antigravity-install" { "" } else { shell_cmd }
                 );
-                std::fs::write(&script_path, script_body)
-                    .map_err(|e| format!("Failed to write setup script: {}", e))?;
                 {
-                    use std::os::unix::fs::PermissionsExt;
-                    let mut perms = std::fs::metadata(&script_path)
-                        .map_err(|e| e.to_string())?
-                        .permissions();
-                    perms.set_mode(0o755);
-                    std::fs::set_permissions(&script_path, perms).map_err(|e| e.to_string())?;
+                    use std::io::Write;
+                    use std::os::unix::fs::OpenOptionsExt;
+                    let mut f = std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .mode(0o700)
+                        .open(&script_path)
+                        .map_err(|e| format!("Failed to write setup script: {}", e))?;
+                    f.write_all(script_body.as_bytes())
+                        .map_err(|e| format!("Failed to write setup script: {}", e))?;
                 }
                 let script_str = script_path.to_string_lossy().to_string();
                 launch_linux_terminal(&script_str)?;
@@ -3090,6 +3116,139 @@ pub fn resolve_image_path(path_str: &str, base_dir: Option<&str>) -> PathBuf {
         return dir.join(raw);
     }
     raw.to_path_buf()
+}
+
+fn resolve_ai_keys_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("Failed to resolve app config dir: {}", e))?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| format!("Failed to create app config dir: {}", e))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        Ok(dir.join("ai_api_keys.dpapi"))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Ok(dir.join("ai_api_keys.json"))
+    }
+}
+
+#[tauri::command]
+pub fn save_ai_api_keys(
+    app: tauri::AppHandle,
+    keys: HashMap<String, String>,
+) -> Result<(), String> {
+    let path = resolve_ai_keys_path(&app)?;
+    let filtered: HashMap<String, String> = keys
+        .into_iter()
+        .filter(|(_, v)| !v.trim().is_empty())
+        .collect();
+    if filtered.is_empty() {
+        if path.exists() {
+            let _ = std::fs::remove_file(&path);
+        }
+        return Ok(());
+    }
+    let json = serde_json::to_string(&filtered)
+        .map_err(|e| format!("Failed to serialize AI keys: {}", e))?;
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::io::Write;
+        use std::os::windows::process::CommandExt;
+        use std::process::Stdio;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let escaped_path = path.to_string_lossy().replace('\'', "''");
+        let ps = format!(
+            "Add-Type -AssemblyName System.Security; $raw = [Console]::In.ReadToEnd(); $bytes = [System.Text.Encoding]::UTF8.GetBytes($raw); $enc = [System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser); [System.IO.File]::WriteAllBytes('{}', $enc)",
+            escaped_path
+        );
+        let mut child = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps])
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("Failed to launch DPAPI protector: {}", e))?;
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(json.as_bytes());
+        }
+        let output = child
+            .wait_with_output()
+            .map_err(|e| format!("Failed waiting for DPAPI protector: {}", e))?;
+        if !output.status.success() {
+            return Err(format!(
+                "Failed to protect AI keys: {}",
+                String::from_utf8_lossy(&output.stderr)
+            ));
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let tmp_path = path.with_extension(format!("json.tmp.{}", std::process::id()));
+        {
+            let mut file = std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(&tmp_path)
+                .map_err(|e| format!("Failed to open AI keys file: {}", e))?;
+            file.write_all(json.as_bytes())
+                .map_err(|e| format!("Failed to write AI keys file: {}", e))?;
+            let _ = std::fs::set_permissions(&tmp_path, std::fs::Permissions::from_mode(0o600));
+        }
+        std::fs::rename(&tmp_path, &path)
+            .map_err(|e| format!("Failed to save AI keys file: {}", e))?;
+        Ok(())
+    }
+}
+
+#[tauri::command]
+pub fn load_ai_api_keys(app: tauri::AppHandle) -> Result<HashMap<String, String>, String> {
+    let path = resolve_ai_keys_path(&app)?;
+    if !path.is_file() {
+        return Ok(HashMap::new());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let escaped_path = path.to_string_lossy().replace('\'', "''");
+        let ps = format!(
+            "Add-Type -AssemblyName System.Security; $enc = [System.IO.File]::ReadAllBytes('{}'); $bytes = [System.Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; [Console]::Out.Write([System.Text.Encoding]::UTF8.GetString($bytes))",
+            escaped_path
+        );
+        let output = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| format!("Failed to launch DPAPI unprotector: {}", e))?;
+        if !output.status.success() {
+            return Ok(HashMap::new());
+        }
+        let json = String::from_utf8_lossy(&output.stdout);
+        Ok(serde_json::from_str(&json).unwrap_or_default())
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let raw = std::fs::read_to_string(&path).unwrap_or_default();
+        Ok(serde_json::from_str(&raw).unwrap_or_default())
+    }
 }
 
 #[cfg(test)]

@@ -32,6 +32,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import katex from 'katex';
 import type { EditorSettings, ThemeId } from '../types';
 import { computePreviewSelectionDecorations } from '../utils/previewSelectionSync';
+import { sanitizeRenderedSvg } from '../utils/sanitizeSvg';
 import {
   editableHtmlToMarkdown,
   extractFrontmatter,
@@ -62,45 +63,6 @@ export interface PreviewHandle {
   isFocused: () => boolean;
   applyFormat: (action: string) => void;
   insertImage: (src: string, alt?: string) => void;
-}
-
-/**
- * Defense-in-depth sanitizer for Mermaid-generated SVG before dangerouslySetInnerHTML.
- * Strips <script>, inline on* event handlers, and javascript:/vbscript: hrefs.
- */
-function sanitizeRenderedSvg(rawSvg: string): string {
-  if (!rawSvg) return '';
-  try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(rawSvg, 'image/svg+xml');
-    if (doc.querySelector('parsererror')) {
-      return rawSvg
-        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-        .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-    }
-    doc.querySelectorAll('script, iframe, object, embed').forEach((el) => el.remove());
-    doc.querySelectorAll('*').forEach((el) => {
-      for (const attr of Array.from(el.attributes)) {
-        const name = attr.name.toLowerCase();
-        const val = attr.value.trim().toLowerCase();
-        if (name.startsWith('on')) {
-          el.removeAttribute(attr.name);
-        } else if (
-          (name === 'href' || name === 'xlink:href' || name === 'src') &&
-          (val.startsWith('javascript:') ||
-            val.startsWith('vbscript:') ||
-            val.startsWith('data:text/html'))
-        ) {
-          el.removeAttribute(attr.name);
-        }
-      }
-    });
-    return new XMLSerializer().serializeToString(doc.documentElement);
-  } catch {
-    return rawSvg
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-  }
 }
 
 export type DiagramExportNotifyKind = 'saved-svg' | 'saved-png' | 'copied-latex' | 'error';

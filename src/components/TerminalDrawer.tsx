@@ -29,6 +29,7 @@ import {
   isTauri,
   listenTerminalPtyData,
   listenTerminalPtyExit,
+  openInExternalBrowser,
   readWorkspaceFileIfExists,
   type ShellProfile,
   terminalListProfiles,
@@ -45,6 +46,7 @@ interface TerminalSession {
   customTitle?: boolean;
   cwd: string;
   profileId?: string;
+  spawned?: boolean;
   exited: boolean;
   exitCode: number | null;
 }
@@ -144,18 +146,41 @@ function parseOsc7Path(raw: string): string | null {
   return null;
 }
 
-function quoteShellPath(filePath: string): string {
+function sanitizeShellInput(raw: string): string {
+  // Strip NUL and control characters including CR/LF to prevent newline injection
+  return raw.replace(/[\x00-\x1f\x7f]/g, '');
+}
+
+function quoteShellPath(filePath: string, profileId?: string): string {
+  const safe = sanitizeShellInput(filePath);
+  if (!safe) return '';
   const isWin = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
-  if (isWin) {
-    if (/[\s"&^|<>()]/.test(filePath)) {
-      return `"${filePath.replace(/"/g, '\\"')}"`;
+  const pid = (profileId || '').toLowerCase();
+  const isPosixShell =
+    !isWin || pid === 'git-bash' || pid === 'wsl' || pid === 'bash' || pid === 'zsh' || pid === 'sh';
+
+  if (!isPosixShell) {
+    if (pid === 'pwsh' || pid === 'powershell') {
+      if (/[^A-Za-z0-9_.:\\/-]/.test(safe)) {
+        return `'${safe.replace(/'/g, "''")}'`;
+      }
+      return safe;
     }
-    return filePath;
+    // Windows cmd.exe: strip double quotes and escape % expansion
+    const cmdSafe = safe.replace(/"/g, '').replace(/%/g, '%%');
+    if (/[\s&^|<>()!%]/.test(cmdSafe)) {
+      return `"${cmdSafe}"`;
+    }
+    return cmdSafe;
   }
-  if (/[^A-Za-z0-9_./:-]/.test(filePath)) {
-    return `'${filePath.replace(/'/g, `'\\''`)}'`;
+  if (/[^A-Za-z0-9_./:-]/.test(safe)) {
+    return `'${safe.replace(/'/g, `'\\''`)}'`;
   }
-  return filePath;
+  return safe;
+}
+
+function quoteShellArg(arg: string, profileId?: string): string {
+  return quoteShellPath(arg, profileId);
 }
 
 function getXtermTheme(appTheme?: ThemeId) {
@@ -283,6 +308,7 @@ interface TerminalPaneViewProps {
   onCloseTab: (sessionId: string) => void;
   onCycleTab: (dir: -1 | 1) => void;
   onSessionCwdChange: (sessionId: string, cwd: string) => void;
+  onSessionSpawned: (sessionId: string) => void;
   onSessionExit: (sessionId: string, exitCode: number) => void;
   onSessionRespawn: (sessionId: string) => void;
   onRecordCommand: (cmd: string) => void;
@@ -306,6 +332,7 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
   onCloseTab,
   onCycleTab,
   onSessionCwdChange,
+  onSessionSpawned,
   onSessionExit,
   onSessionRespawn,
   onRecordCommand,
@@ -317,6 +344,8 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
   const searchRef = useRef<SearchAddon | null>(null);
   const hasSpawnedRef = useRef(false);
   const ptyReadyRef = useRef(false);
+  const receivedFirstOutputRef = useRef(false);
+  const pendingFlushTimerRef = useRef<number | null>(null);
   const pendingCommandsRef = useRef<string[]>([]);
   const sessionExitedRef = useRef(session.exited);
   sessionExitedRef.current = session.exited;
@@ -337,6 +366,10 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
   onCloseTabRef.current = onCloseTab;
   const onCycleTabRef = useRef(onCycleTab);
   onCycleTabRef.current = onCycleTab;
+  const onSessionSpawnedRef = useRef(onSessionSpawned);
+  onSessionSpawnedRef.current = onSessionSpawned;
+  const onSessionExitRef = useRef(onSessionExit);
+  onSessionExitRef.current = onSessionExit;
   const onSessionRespawnRef = useRef(onSessionRespawn);
   onSessionRespawnRef.current = onSessionRespawn;
   const onRecordCommandRef = useRef(onRecordCommand);
@@ -344,10 +377,24 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
   const onSessionCwdChangeRef = useRef(onSessionCwdChange);
   onSessionCwdChangeRef.current = onSessionCwdChange;
 
+  const flushPendingCommands = useCallback(() => {
+    if (pendingFlushTimerRef.current !== null) {
+      window.clearTimeout(pendingFlushTimerRef.current);
+      pendingFlushTimerRef.current = null;
+    }
+    if (!ptyReadyRef.current || pendingCommandsRef.current.length === 0) return;
+    const queued = pendingCommandsRef.current.splice(0);
+    for (const cmd of queued) {
+      void terminalPtyWrite(session.id, `${cmd}\r`);
+    }
+  }, [session.id]);
+
   const spawnPty = useCallback(async () => {
     const term = termRef.current;
     if (!term) return;
     ptyReadyRef.current = false;
+    receivedFirstOutputRef.current = false;
+    onSessionSpawnedRef.current(session.id);
     if (!isTauri()) {
       term.writeln(
         locale === 'ja'
@@ -369,18 +416,20 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
         onSessionCwdChangeRef.current(session.id, actualCwd);
       }
       if (pendingCommandsRef.current.length > 0) {
-        const queued = pendingCommandsRef.current.splice(0);
-        window.setTimeout(() => {
-          for (const cmd of queued) {
-            void terminalPtyWrite(session.id, `${cmd}\r`);
-          }
-        }, 120);
+        if (receivedFirstOutputRef.current) {
+          flushPendingCommands();
+        } else {
+          // Wait for first shell prompt output, or fallback after 600ms
+          pendingFlushTimerRef.current = window.setTimeout(() => {
+            flushPendingCommands();
+          }, 600);
+        }
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       term.writeln(`\x1b[31m[PTY Error] ${msg}\x1b[0m`);
     }
-  }, [session.id, locale]);
+  }, [session.id, locale, flushPendingCommands]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -400,7 +449,17 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
     const search = new SearchAddon();
     const unicode11 = new Unicode11Addon();
     const webLinks = new WebLinksAddon((_event, uri) => {
-      window.open(uri, '_blank', 'noopener,noreferrer');
+      try {
+        const parsed = new URL(uri);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
+        if (isTauri()) {
+          void openInExternalBrowser(parsed.toString());
+        } else {
+          window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+        }
+      } catch {
+        // ignore invalid URI
+      }
     });
 
     term.loadAddon(fit);
@@ -465,61 +524,78 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
       },
     });
 
+    const isMac =
+      typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+
     term.attachCustomKeyEventHandler((ev) => {
       if (ev.type !== 'keydown') return true;
-      const mod = ev.metaKey || ev.ctrlKey;
-      if (mod && ev.key.toLowerCase() === 'f') {
+      // On macOS use Cmd (never Ctrl so Ctrl+W / Ctrl+T / Ctrl+C / Ctrl+K pass through to shell/vim).
+      // On Windows/Linux use Ctrl+Shift for terminal drawer shortcuts so raw Ctrl+<key> reaches shell/vim.
+      const primaryMod = isMac ? ev.metaKey && !ev.ctrlKey : ev.ctrlKey && ev.shiftKey;
+      const zoomMod = isMac ? ev.metaKey && !ev.ctrlKey : ev.ctrlKey && !ev.metaKey;
+      const keyLower = ev.key.toLowerCase();
+
+      if (primaryMod && keyLower === 'f') {
         ev.preventDefault();
         onToggleSearchRef.current();
         return false;
       }
-      if (mod && (ev.key === '+' || ev.key === '=')) {
+      if (zoomMod && (ev.key === '+' || ev.key === '=')) {
         ev.preventDefault();
         onAdjustFontSizeRef.current(1);
         return false;
       }
-      if (mod && ev.key === '-') {
+      if (zoomMod && ev.key === '-') {
         ev.preventDefault();
         onAdjustFontSizeRef.current(-1);
         return false;
       }
-      if (mod && ev.key === '0') {
+      if (zoomMod && ev.key === '0') {
         ev.preventDefault();
         onAdjustFontSizeRef.current('reset');
         return false;
       }
-      if (ev.metaKey && !ev.ctrlKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {
+      if (primaryMod && (!isMac || !ev.shiftKey) && keyLower === 'k') {
         ev.preventDefault();
         term.clear();
         return false;
       }
-      if (mod && !ev.shiftKey && ev.key.toLowerCase() === 't') {
+      if (primaryMod && (!isMac || !ev.shiftKey) && keyLower === 't') {
         ev.preventDefault();
         onNewTabRef.current();
         return false;
       }
-      if (mod && !ev.shiftKey && ev.key.toLowerCase() === 'w') {
+      if (primaryMod && (!isMac || !ev.shiftKey) && keyLower === 'w') {
         ev.preventDefault();
         onCloseTabRef.current(session.id);
         return false;
       }
-      if (mod && ev.shiftKey && (ev.code === 'BracketLeft' || ev.key === '[' || ev.key === '{')) {
+      if (
+        ((isMac && ev.metaKey && !ev.ctrlKey) || (!isMac && ev.ctrlKey)) &&
+        ev.shiftKey &&
+        (ev.code === 'BracketLeft' || ev.key === '[' || ev.key === '{')
+      ) {
         ev.preventDefault();
         onCycleTabRef.current(-1);
         return false;
       }
-      if (mod && ev.shiftKey && (ev.code === 'BracketRight' || ev.key === ']' || ev.key === '}')) {
+      if (
+        ((isMac && ev.metaKey && !ev.ctrlKey) || (!isMac && ev.ctrlKey)) &&
+        ev.shiftKey &&
+        (ev.code === 'BracketRight' || ev.key === ']' || ev.key === '}')
+      ) {
         ev.preventDefault();
         onCycleTabRef.current(1);
         return false;
       }
-      // Allow Cmd+C copy on macOS when text is selected; Ctrl+C always interrupts PTY
-      if (ev.metaKey && !ev.ctrlKey && ev.key.toLowerCase() === 'c' && term.hasSelection()) {
+      // Copy: Cmd+C on macOS (when selection exists) or Ctrl+Shift+C on Windows/Linux
+      if (primaryMod && keyLower === 'c' && term.hasSelection()) {
         const sel = term.getSelection();
         if (sel) void writeClipboardText(sel);
         return false;
       }
-      if (ev.metaKey && !ev.ctrlKey && ev.key.toLowerCase() === 'v') {
+      // Paste: Cmd+V on macOS or Ctrl+Shift+V on Windows/Linux
+      if (primaryMod && keyLower === 'v') {
         navigator.clipboard
           ?.readText()
           .then((txt) => {
@@ -555,29 +631,38 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
       void terminalPtyWrite(session.id, data);
     });
 
+    let disposed = false;
     let unlistenData: (() => void) | null = null;
     let unlistenExit: (() => void) | null = null;
 
     void listenTerminalPtyData((ev) => {
-      if (ev.sessionId === session.id) {
-        term.write(ev.data);
+      if (disposed || ev.sessionId !== session.id) return;
+      term.write(ev.data);
+      if (!receivedFirstOutputRef.current) {
+        receivedFirstOutputRef.current = true;
+        if (pendingCommandsRef.current.length > 0 && ptyReadyRef.current) {
+          window.setTimeout(() => {
+            if (!disposed) flushPendingCommands();
+          }, 80);
+        }
       }
     }).then((fn) => {
-      unlistenData = fn;
+      if (disposed) fn();
+      else unlistenData = fn;
     });
 
     void listenTerminalPtyExit((ev) => {
-      if (ev.sessionId === session.id) {
-        ptyReadyRef.current = false;
-        term.writeln(
-          locale === 'ja'
-            ? `\r\n\x1b[90m[プロセスが終了しました (code ${ev.exitCode}) — Enter キーで再起動]\x1b[0m`
-            : `\r\n\x1b[90m[Process exited with code ${ev.exitCode} — Press Enter to restart]\x1b[0m`
-        );
-        onSessionExit(session.id, ev.exitCode);
-      }
+      if (disposed || ev.sessionId !== session.id) return;
+      ptyReadyRef.current = false;
+      term.writeln(
+        locale === 'ja'
+          ? `\r\n\x1b[90m[プロセスが終了しました (code ${ev.exitCode}) — Enter キーで再起動]\x1b[0m`
+          : `\r\n\x1b[90m[Process exited with code ${ev.exitCode} — Press Enter to restart]\x1b[0m`
+      );
+      onSessionExitRef.current(session.id, ev.exitCode);
     }).then((fn) => {
-      unlistenExit = fn;
+      if (disposed) fn();
+      else unlistenExit = fn;
     });
 
     const ro =
@@ -648,6 +733,11 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
     });
 
     return () => {
+      disposed = true;
+      if (pendingFlushTimerRef.current !== null) {
+        window.clearTimeout(pendingFlushTimerRef.current);
+        pendingFlushTimerRef.current = null;
+      }
       ro?.disconnect();
       registerApi(session.id, null);
       osc7Disposable.dispose();
@@ -670,11 +760,15 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
   }, [appTheme]);
 
   useEffect(() => {
+    const el = containerRef.current;
     if (termRef.current && fitRef.current) {
       termRef.current.options.fontSize = fontSize;
+      if (!el || !el.offsetParent || el.clientWidth <= 0) return;
       try {
         fitRef.current.fit();
-        void terminalPtyResize(session.id, termRef.current.cols, termRef.current.rows);
+        if (hasSpawnedRef.current) {
+          void terminalPtyResize(session.id, termRef.current.cols, termRef.current.rows);
+        }
       } catch {
         // ignore
       }
@@ -812,6 +906,14 @@ export const TerminalDrawer = forwardRef<TerminalDrawerHandle, TerminalDrawerPro
     });
   }, []);
 
+  // Sync newly opened workspace folder to any initial session that has not yet spawned a PTY
+  useEffect(() => {
+    if (!initialCwd) return;
+    setSessions((prev) =>
+      prev.map((s) => (!s.spawned && s.cwd !== initialCwd ? { ...s, cwd: initialCwd } : s))
+    );
+  }, [initialCwd]);
+
   useEffect(() => {
     if (!open) return;
     const raf = window.requestAnimationFrame(() => {
@@ -923,11 +1025,12 @@ export const TerminalDrawer = forwardRef<TerminalDrawerHandle, TerminalDrawerPro
         exitCode: null,
       };
       setSessions((prev) => [...prev, next]);
+      if (splitId && splitId === next.id) setSplitId(null);
       setActiveId(next.id);
       setFocusedId(next.id);
       setShowProfileMenu(false);
     },
-    [activeSession?.cwd, initialCwd]
+    [activeSession?.cwd, initialCwd, splitId]
   );
 
   const handleCycleTab = useCallback(
@@ -936,24 +1039,41 @@ export const TerminalDrawer = forwardRef<TerminalDrawerHandle, TerminalDrawerPro
         if (prev.length <= 1) return prev;
         const idx = prev.findIndex((s) => s.id === activeId);
         const cur = idx >= 0 ? idx : 0;
-        const nextIdx = (cur + dir + prev.length) % prev.length;
+        let nextIdx = (cur + dir + prev.length) % prev.length;
+        if (prev[nextIdx]?.id === splitId && prev.length > 2) {
+          nextIdx = (nextIdx + dir + prev.length) % prev.length;
+        }
         const target = prev[nextIdx];
         if (target) {
-          setActiveId(target.id);
-          setFocusedId(target.id);
+          if (target.id === splitId) {
+            setFocusedId(target.id);
+          } else {
+            setActiveId(target.id);
+            setFocusedId(target.id);
+          }
         }
         return prev;
       });
     },
-    [activeId]
+    [activeId, splitId]
   );
 
   useImperativeHandle(
     ref,
     () => ({
       runCommand: (command: string) => {
-        const trimmed = command.trim();
+        const trimmed = command.replace(/\r\n/g, '\n').trim();
         if (!trimmed) return;
+        const lines = trimmed.split('\n').filter((l) => l.trim().length > 0);
+        if (lines.length > 1) {
+          const preview = lines.slice(0, 6).join('\n') + (lines.length > 6 ? '\n...' : '');
+          const ok = window.confirm(
+            ja
+              ? `複数行のコマンド（${lines.length}行）を統合ターミナルで実行しますか？\n\n${preview}`
+              : `Run this ${lines.length}-line command block in the integrated terminal?\n\n${preview}`
+          );
+          if (!ok) return;
+        }
         const targetId = activeSession?.id || activeId;
         if (!targetId) return;
         recordCommand(trimmed);
@@ -967,7 +1087,7 @@ export const TerminalDrawer = forwardRef<TerminalDrawerHandle, TerminalDrawerPro
         handleAddTab(undefined, cwd);
       },
     }),
-    [activeSession?.id, activeId, recordCommand, handleAddTab]
+    [activeSession?.id, activeId, recordCommand, handleAddTab, ja]
   );
 
   const handleCloseTab = useCallback(
@@ -1138,9 +1258,14 @@ export const TerminalDrawer = forwardRef<TerminalDrawerHandle, TerminalDrawerPro
     if (paths.length > 0) {
       e.preventDefault();
       e.stopPropagation();
-      const quoted = paths.map(quoteShellPath).join(' ') + ' ';
-      void terminalPtyWrite(targetId, quoted);
-      apiMapRef.current.get(targetId)?.focus();
+      const quoted = paths
+        .map((p) => quoteShellPath(p, activeSession?.profileId))
+        .filter(Boolean)
+        .join(' ');
+      if (quoted) {
+        void terminalPtyWrite(targetId, quoted + ' ');
+        apiMapRef.current.get(targetId)?.focus();
+      }
     }
   };
 
@@ -1190,8 +1315,12 @@ export const TerminalDrawer = forwardRef<TerminalDrawerHandle, TerminalDrawerPro
                 key={s.id}
                 className={`terminal-tab-pill ${isActive ? 'is-active' : ''} ${isCurrentFocus ? 'is-focused' : ''}`}
                 onClick={() => {
-                  setActiveId(s.id);
-                  setFocusedId(s.id);
+                  if (s.id === splitId) {
+                    setFocusedId(s.id);
+                  } else {
+                    setActiveId(s.id);
+                    setFocusedId(s.id);
+                  }
                 }}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
@@ -1321,13 +1450,15 @@ export const TerminalDrawer = forwardRef<TerminalDrawerHandle, TerminalDrawerPro
                           key={sc.name}
                           type="button"
                           className="terminal-quick-item"
-                          onClick={() =>
+                          onClick={() => {
+                            const safeScript = quoteShellArg(sc.name, activeSession?.profileId);
+                            if (!safeScript) return;
                             runQuickCommand(
                               pkgManager === 'yarn'
-                                ? `yarn ${sc.name}`
-                                : `${pkgManager} run ${sc.name}`
-                            )
-                          }
+                                ? `yarn ${safeScript}`
+                                : `${pkgManager} run ${safeScript}`
+                            );
+                          }}
                           title={sc.command}
                         >
                           <Play size={10} />
@@ -1616,6 +1747,11 @@ export const TerminalDrawer = forwardRef<TerminalDrawerHandle, TerminalDrawerPro
               onSessionCwdChange={(id, nextCwd) =>
                 setSessions((prev) =>
                   prev.map((item) => (item.id === id ? { ...item, cwd: nextCwd } : item))
+                )
+              }
+              onSessionSpawned={(id) =>
+                setSessions((prev) =>
+                  prev.map((item) => (item.id === id ? { ...item, spawned: true } : item))
                 )
               }
               onSessionExit={(id, code) =>

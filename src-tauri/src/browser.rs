@@ -550,7 +550,16 @@ pub async fn browser_capture_screenshot(
     height: f64,
 ) -> Result<String, String> {
     use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    static SHOT_SEQ: AtomicU64 = AtomicU64::new(1);
+    struct TempFileGuard(std::path::PathBuf);
+    impl Drop for TempFileGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
 
     let window = app
         .get_window("main")
@@ -563,9 +572,16 @@ pub async fn browser_capture_screenshot(
 
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis())
+        .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let out_path = std::env::temp_dir().join(format!("onigiri-browser-shot-{}.png", stamp));
+    let seq = SHOT_SEQ.fetch_add(1, Ordering::Relaxed);
+    let out_path = std::env::temp_dir().join(format!(
+        "onigiri-browser-shot-{}-{}-{}.png",
+        std::process::id(),
+        stamp,
+        seq
+    ));
+    let _temp_guard = TempFileGuard(out_path.clone());
     let out_str = out_path.to_string_lossy().to_string();
 
     #[cfg(target_os = "macos")]
