@@ -9,6 +9,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager};
 use url::Url;
 
+const GITHUB_RELEASES_LIST_API: &str =
+    "https://api.github.com/repos/StayHomeLabNet/Onigiri-Editor/releases?per_page=30";
 const GITHUB_LATEST_RELEASE_API: &str =
     "https://api.github.com/repos/StayHomeLabNet/Onigiri-Editor/releases/latest";
 
@@ -43,6 +45,25 @@ pub struct AppUpdateAsset {
     pub digest: Option<String>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUpdateTrack {
+    pub major: u64,
+    pub channel_label: String,
+    pub latest_version: String,
+    pub has_update: bool,
+    pub is_current_major: bool,
+    pub is_major_upgrade: bool,
+    pub release_url: String,
+    pub release_name: String,
+    pub published_at: Option<String>,
+    pub notes: String,
+    pub download_url: Option<String>,
+    pub auto_update_url: Option<String>,
+    pub can_in_place_update: bool,
+    pub assets: Vec<AppUpdateAsset>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppUpdateInfo {
@@ -57,6 +78,8 @@ pub struct AppUpdateInfo {
     pub auto_update_url: Option<String>,
     pub can_in_place_update: bool,
     pub assets: Vec<AppUpdateAsset>,
+    #[serde(default)]
+    pub tracks: Vec<AppUpdateTrack>,
     pub checked_at_ms: u64,
     pub etag: Option<String>,
     pub not_modified: bool,
@@ -84,7 +107,7 @@ pub struct AppUpdateDownloadResult {
     pub verified: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct GithubAsset {
     name: String,
     browser_download_url: String,
@@ -94,13 +117,17 @@ struct GithubAsset {
     digest: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct GithubReleaseResponse {
     tag_name: String,
     name: Option<String>,
     html_url: String,
     published_at: Option<String>,
     body: Option<String>,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
     #[serde(default)]
     assets: Vec<GithubAsset>,
 }
@@ -407,7 +434,7 @@ pub async fn check_app_updates(
         .or_else(|| state.last_etag.lock().ok().and_then(|g| g.clone()));
 
     let mut req = client
-        .get(GITHUB_LATEST_RELEASE_API)
+        .get(GITHUB_RELEASES_LIST_API)
         .header("Accept", "application/vnd.github+json");
 
     if let Some(ref etag) = effective_etag {
@@ -432,7 +459,7 @@ pub async fn check_app_updates(
         }
         // Cache missed on backend (e.g., frontend passed saved ETag after restart): re-fetch without ETag once
         let fresh_resp = client
-            .get(GITHUB_LATEST_RELEASE_API)
+            .get(GITHUB_RELEASES_LIST_API)
             .header("Accept", "application/vnd.github+json")
             .send()
             .await
@@ -447,37 +474,40 @@ pub async fn check_app_updates(
     }
 
     if !resp.status().is_success() {
-        return Err(format!("GitHub API returned status {}", resp.status()));
+        // Fallback to single latest endpoint
+        let fallback_resp = client
+            .get(GITHUB_LATEST_RELEASE_API)
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .await
+            .map_err(|e| format!("Update check request failed: {}", e))?;
+        if !fallback_resp.status().is_success() {
+            return Err(format!("GitHub API returned status {}", resp.status()));
+        }
+        return parse_and_cache_release(&state, current_version, fallback_resp).await;
     }
 
     parse_and_cache_release(&state, current_version, resp).await
 }
 
-async fn parse_and_cache_release(
-    state: &UpdateManagerState,
-    current_version: String,
-    resp: reqwest::Response,
-) -> Result<AppUpdateInfo, String> {
-    let etag = resp
-        .headers()
-        .get(reqwest::header::ETAG)
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string());
-
-    let release: GithubReleaseResponse = resp
-        .json()
-        .await
-        .map_err(|e| format!("Failed to parse release JSON: {}", e))?;
-
+fn build_track_from_release(
+    release: &GithubReleaseResponse,
+    current_version: &str,
+    current_major: u64,
+    os_name: &str,
+) -> Option<AppUpdateTrack> {
     let latest_version = release
         .tag_name
         .trim()
         .trim_start_matches(['v', 'V'])
         .to_string();
-    let has_update = is_newer_version(&current_version, &latest_version);
-    let os_name = current_os_name();
+    let (major, _, _) = parse_semver_tuple(&latest_version)?;
+    let is_current_major = major == current_major;
+    let is_major_upgrade = major > current_major;
+    let has_update = is_newer_version(current_version, &latest_version);
     let download_url = pick_platform_asset_url_for_os(&release.assets, os_name);
     let auto_update_url = pick_auto_update_asset_url_for_os(&release.assets, os_name);
+    let can_in_place_update = auto_update_url.is_some();
 
     let assets: Vec<AppUpdateAsset> = release
         .assets
@@ -495,20 +525,120 @@ async fn parse_and_cache_release(
         })
         .collect();
 
-    let can_in_place_update = auto_update_url.is_some();
-
-    let info = AppUpdateInfo {
-        current_version,
+    Some(AppUpdateTrack {
+        major,
+        channel_label: format!("v{}.x", major),
         latest_version,
         has_update,
-        release_url: release.html_url,
-        release_name: release.name.unwrap_or_else(|| release.tag_name.clone()),
-        published_at: release.published_at,
-        notes: release.body.unwrap_or_default(),
+        is_current_major,
+        is_major_upgrade,
+        release_url: release.html_url.clone(),
+        release_name: release
+            .name
+            .clone()
+            .unwrap_or_else(|| release.tag_name.clone()),
+        published_at: release.published_at.clone(),
+        notes: release.body.clone().unwrap_or_default(),
         download_url,
         auto_update_url,
         can_in_place_update,
         assets,
+    })
+}
+
+fn group_releases_into_major_tracks(
+    releases: &[GithubReleaseResponse],
+    current_version: &str,
+    os_name: &str,
+) -> Vec<AppUpdateTrack> {
+    let current_major = parse_semver_tuple(current_version)
+        .map(|(m, _, _)| m)
+        .unwrap_or(1);
+
+    let mut best_by_major: std::collections::BTreeMap<u64, ((u64, u64, u64), AppUpdateTrack)> =
+        std::collections::BTreeMap::new();
+
+    for rel in releases {
+        if rel.draft || rel.prerelease {
+            continue;
+        }
+        let Some(tuple) = parse_semver_tuple(&rel.tag_name) else {
+            continue;
+        };
+        let Some(track) = build_track_from_release(rel, current_version, current_major, os_name)
+        else {
+            continue;
+        };
+        let replace = match best_by_major.get(&track.major) {
+            Some((existing_tuple, _)) => tuple > *existing_tuple,
+            None => true,
+        };
+        if replace {
+            best_by_major.insert(track.major, (tuple, track));
+        }
+    }
+
+    best_by_major.into_values().map(|(_, t)| t).collect()
+}
+
+async fn parse_and_cache_release(
+    state: &UpdateManagerState,
+    current_version: String,
+    resp: reqwest::Response,
+) -> Result<AppUpdateInfo, String> {
+    let etag = resp
+        .headers()
+        .get(reqwest::header::ETAG)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string());
+
+    let raw_bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| format!("Failed to read release response: {}", e))?;
+
+    let releases: Vec<GithubReleaseResponse> =
+        if let Ok(list) = serde_json::from_slice::<Vec<GithubReleaseResponse>>(&raw_bytes) {
+            list
+        } else if let Ok(single) = serde_json::from_slice::<GithubReleaseResponse>(&raw_bytes) {
+            vec![single]
+        } else {
+            return Err("Failed to parse GitHub releases JSON".to_string());
+        };
+
+    let os_name = current_os_name();
+    let tracks = group_releases_into_major_tracks(&releases, &current_version, os_name);
+    let current_major = parse_semver_tuple(&current_version)
+        .map(|(m, _, _)| m)
+        .unwrap_or(1);
+
+    // Default primary track selection:
+    // 1. Prefer the current major series track if it exists (or if it has an update, or as the default view for the current series);
+    //    if current major has no update but a newer major track exists, still expose `has_update` on the primary or allow selecting tracks.
+    //    Specifically: default primary to current major track if present; if current major is up-to-date and a newer major exists,
+    //    keep current major or highest major with an update so the user sees an update is available and can pick between v1.x and v2.x.
+    let primary_track = tracks
+        .iter()
+        .find(|t| t.major == current_major && t.has_update)
+        .or_else(|| tracks.iter().rev().find(|t| t.has_update))
+        .or_else(|| tracks.iter().find(|t| t.major == current_major))
+        .or_else(|| tracks.last())
+        .cloned()
+        .ok_or_else(|| "No valid release tags found on GitHub.".to_string())?;
+
+    let info = AppUpdateInfo {
+        current_version,
+        latest_version: primary_track.latest_version.clone(),
+        has_update: primary_track.has_update,
+        release_url: primary_track.release_url.clone(),
+        release_name: primary_track.release_name.clone(),
+        published_at: primary_track.published_at.clone(),
+        notes: primary_track.notes.clone(),
+        download_url: primary_track.download_url.clone(),
+        auto_update_url: primary_track.auto_update_url.clone(),
+        can_in_place_update: primary_track.can_in_place_update,
+        assets: primary_track.assets.clone(),
+        tracks,
         checked_at_ms: now_epoch_ms(),
         etag: etag.clone(),
         not_modified: false,
@@ -621,6 +751,7 @@ pub async fn download_app_update(
             g.as_ref().and_then(|info| {
                 info.assets
                     .iter()
+                    .chain(info.tracks.iter().flat_map(|t| t.assets.iter()))
                     .find(|a| a.download_url == trimmed_url)
                     .and_then(|a| a.digest.as_deref())
                     .and_then(normalize_sha256_hex)
@@ -1149,6 +1280,66 @@ mod tests {
         assert!(!is_newer_version("1.2.1", "v1.2.1"));
         assert!(!is_newer_version("1.2.1", "1.2.0"));
         assert!(!is_newer_version("1.10.0", "1.9.9"));
+    }
+
+    #[test]
+    fn groups_releases_by_major_version_tracks_accurately() {
+        let releases = vec![
+            GithubReleaseResponse {
+                tag_name: "v2.0.1".into(),
+                name: Some("Onigiri Editor v2.0.1".into()),
+                html_url: "https://github.com/StayHomeLabNet/Onigiri-Editor/releases/tag/v2.0.1".into(),
+                published_at: Some("2026-11-30T00:00:00Z".into()),
+                body: Some("v2.0.1 notes".into()),
+                draft: false,
+                prerelease: false,
+                assets: vec![],
+            },
+            GithubReleaseResponse {
+                tag_name: "v2.0.0".into(),
+                name: Some("Onigiri Editor v2.0.0".into()),
+                html_url: "https://github.com/StayHomeLabNet/Onigiri-Editor/releases/tag/v2.0.0".into(),
+                published_at: Some("2026-11-28T00:00:00Z".into()),
+                body: Some("v2.0.0 notes".into()),
+                draft: false,
+                prerelease: false,
+                assets: vec![],
+            },
+            GithubReleaseResponse {
+                tag_name: "v1.5.8".into(),
+                name: Some("Onigiri Editor v1.5.8".into()),
+                html_url: "https://github.com/StayHomeLabNet/Onigiri-Editor/releases/tag/v1.5.8".into(),
+                published_at: Some("2026-11-30T00:00:00Z".into()),
+                body: Some("v1.5.8 notes".into()),
+                draft: false,
+                prerelease: false,
+                assets: vec![],
+            },
+            GithubReleaseResponse {
+                tag_name: "v1.5.7".into(),
+                name: Some("Onigiri Editor v1.5.7".into()),
+                html_url: "https://github.com/StayHomeLabNet/Onigiri-Editor/releases/tag/v1.5.7".into(),
+                published_at: Some("2026-11-29T00:00:00Z".into()),
+                body: Some("v1.5.7 notes".into()),
+                draft: false,
+                prerelease: false,
+                assets: vec![],
+            },
+        ];
+
+        let tracks_for_v1 = group_releases_into_major_tracks(&releases, "1.5.7", "macos");
+        assert_eq!(tracks_for_v1.len(), 2);
+        assert_eq!(tracks_for_v1[0].major, 1);
+        assert_eq!(tracks_for_v1[0].latest_version, "1.5.8");
+        assert!(tracks_for_v1[0].is_current_major);
+        assert!(!tracks_for_v1[0].is_major_upgrade);
+        assert!(tracks_for_v1[0].has_update);
+
+        assert_eq!(tracks_for_v1[1].major, 2);
+        assert_eq!(tracks_for_v1[1].latest_version, "2.0.1");
+        assert!(!tracks_for_v1[1].is_current_major);
+        assert!(tracks_for_v1[1].is_major_upgrade);
+        assert!(tracks_for_v1[1].has_update);
     }
 
     #[test]

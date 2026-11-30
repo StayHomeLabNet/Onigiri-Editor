@@ -309,7 +309,7 @@ export const GeneralTab: React.FC<GeneralTabProps> = ({
 
         {isTauri() && onCheckUpdates && (
           <div className="about-update-row" style={{ marginTop: 4, marginBottom: 10 }}>
-            <div className="about-update-status">
+            <div className="about-update-status" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {updateInfo?.hasUpdate ? (
                 <span className="update-badge-new">
                   {t.updates.availableBannerTitle.replace('{version}', updateInfo.latestVersion)}
@@ -320,6 +320,38 @@ export const GeneralTab: React.FC<GeneralTabProps> = ({
                 </span>
               ) : (
                 <span className="ai-hint-text">{t.updates.notCheckedYetLabel}</span>
+              )}
+
+              {updateInfo?.tracks && updateInfo.tracks.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {updateInfo.tracks.map((tr) => (
+                    <button
+                      key={tr.major}
+                      type="button"
+                      className="mini-pill-btn"
+                      onClick={() => onOpenUpdateModal?.()}
+                      title={
+                        locale === 'ja'
+                          ? `クリックして v${tr.major}系 (v${tr.latestVersion}) の更新内容・選択画面を開く`
+                          : `Click to open Update screen and select v${tr.major}.x (v${tr.latestVersion})`
+                      }
+                    >
+                      <strong>
+                        {locale === 'ja' ? `v${tr.major}系` : `v${tr.major}.x`}: v{tr.latestVersion}
+                      </strong>
+                      {tr.isCurrentMajor && (
+                        <span style={{ opacity: 0.75, marginLeft: 4 }}>
+                          ({locale === 'ja' ? '現在' : 'Current'})
+                        </span>
+                      )}
+                      {tr.isMajorUpgrade && (
+                        <span style={{ color: 'var(--accent)', marginLeft: 4 }}>
+                          ({locale === 'ja' ? 'メジャー更新' : 'Major Upgrade'})
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
             <div className="about-update-actions">

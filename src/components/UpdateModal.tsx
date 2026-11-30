@@ -22,6 +22,7 @@ import type {
   AppUpdateDownloadResult,
   AppUpdateInfo,
   AppUpdateProgressEvent,
+  AppUpdateTrack,
   EditorSettings,
   Locale,
   UpdateAvailableBehavior,
@@ -108,9 +109,47 @@ export function findExpectedSha256ForUrl(
   info: AppUpdateInfo | null | undefined,
   url: string | null | undefined
 ): string | null {
-  if (!info?.assets || !url) return null;
-  const match = info.assets.find((a) => a.downloadUrl === url);
-  return match?.digest || null;
+  if (!info || !url) return null;
+  const directMatch = info.assets?.find((a) => a.downloadUrl === url);
+  if (directMatch?.digest) return directMatch.digest;
+  if (info.tracks) {
+    for (const track of info.tracks) {
+      const trackMatch = track.assets?.find((a) => a.downloadUrl === url);
+      if (trackMatch?.digest) return trackMatch.digest;
+    }
+  }
+  return null;
+}
+
+export function parseMajorVersion(raw: string | undefined | null): number | null {
+  const norm = normalizeVersionString(raw);
+  if (!norm) return null;
+  const majorStr = norm.split('.')[0];
+  const n = Number.parseInt(majorStr, 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+export function selectUpdateMajorTrack(
+  info: AppUpdateInfo | null | undefined,
+  targetMajor: number | null | undefined
+): AppUpdateInfo | null {
+  if (!info) return null;
+  if (!targetMajor || !info.tracks || info.tracks.length === 0) return info;
+  const track = info.tracks.find((t) => t.major === targetMajor);
+  if (!track) return info;
+  return {
+    ...info,
+    latestVersion: track.latestVersion,
+    hasUpdate: track.hasUpdate,
+    releaseUrl: track.releaseUrl,
+    releaseName: track.releaseName,
+    publishedAt: track.publishedAt,
+    notes: track.notes,
+    downloadUrl: track.downloadUrl,
+    autoUpdateUrl: track.autoUpdateUrl,
+    canInPlaceUpdate: track.canInPlaceUpdate,
+    assets: track.assets ?? [],
+  };
 }
 
 export function buildReleaseNotesDocument(info: AppUpdateInfo, locale: Locale): {
@@ -152,7 +191,7 @@ export interface UpdateModalProps {
   onConfirmSaveAllAndUpdate?: () => void;
   onConfirmRestartWithoutSaving?: () => void;
   onCancelPendingRestart?: () => void;
-  onAutoUpdateNow: () => void;
+  onAutoUpdateNow: (targetInfo?: AppUpdateInfo) => void;
   onDownloadInstaller: (url?: string, fileName?: string) => void;
   onApplyDownloadedUpdate: (filePath: string, restartApp: boolean) => void;
   onRevealDownloadedUpdate: (filePath: string) => void;
@@ -203,10 +242,32 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 }) => {
   const [showAllAssets, setShowAllAssets] = useState(false);
   const [renderedNotesHtml, setRenderedNotesHtml] = useState('');
+  const [selectedMajor, setSelectedMajor] = useState<number | null>(() =>
+    parseMajorVersion(updateInfo?.latestVersion || updateInfo?.currentVersion)
+  );
+
+  useEffect(() => {
+    if (!updateInfo) return;
+    const tracks = updateInfo.tracks ?? [];
+    if (tracks.length === 0) {
+      setSelectedMajor(parseMajorVersion(updateInfo.latestVersion || updateInfo.currentVersion));
+      return;
+    }
+    setSelectedMajor((prev) => {
+      if (prev && tracks.some((tr) => tr.major === prev)) return prev;
+      return (
+        parseMajorVersion(updateInfo.latestVersion) ??
+        parseMajorVersion(updateInfo.currentVersion) ??
+        tracks[0].major
+      );
+    });
+  }, [updateInfo]);
+
+  const activeInfo = selectUpdateMajorTrack(updateInfo, selectedMajor);
 
   useEffect(() => {
     let cancelled = false;
-    const raw = updateInfo?.notes?.trim();
+    const raw = activeInfo?.notes?.trim();
     if (!raw) {
       setRenderedNotesHtml('');
       return;
@@ -221,20 +282,26 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [updateInfo?.notes]);
+  }, [activeInfo?.notes]);
 
   if (!open) return null;
 
+  const ja = locale === 'ja';
   const currentVersion =
-    updateInfo?.currentVersion || t.versionLabel.replace(/^v/i, '');
-  const latestVersion = updateInfo?.latestVersion || currentVersion;
-  const hasUpdate = Boolean(updateInfo?.hasUpdate);
+    activeInfo?.currentVersion || t.versionLabel.replace(/^v/i, '');
+  const currentMajor = parseMajorVersion(currentVersion);
+  const latestVersion = activeInfo?.latestVersion || currentVersion;
+  const activeMajor = parseMajorVersion(latestVersion) ?? currentMajor;
+  const isDifferentMajorTrack =
+    currentMajor !== null && activeMajor !== null && currentMajor !== activeMajor;
+  const hasUpdate = Boolean(activeInfo?.hasUpdate);
   const isSkipped = isVersionSkipped(latestVersion, settings.skippedUpdateVersion);
-  const lastCheckedTime = formatUpdateCheckTime(updateInfo?.checkedAtMs, locale);
-  const publishedDate = updateInfo?.publishedAt
-    ? updateInfo.publishedAt.slice(0, 10)
+  const lastCheckedTime = formatUpdateCheckTime(activeInfo?.checkedAtMs, locale);
+  const publishedDate = activeInfo?.publishedAt
+    ? activeInfo.publishedAt.slice(0, 10)
     : null;
-  const assets = updateInfo?.assets || [];
+  const assets = activeInfo?.assets || [];
+  const tracks: AppUpdateTrack[] = updateInfo?.tracks || [];
   const percent = updateProgress?.percent ?? 0;
   const isApplyOnQuitScheduled = Boolean(
     applyOnQuitPath && downloadedUpdate?.filePath && applyOnQuitPath === downloadedUpdate.filePath
@@ -318,6 +385,165 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 >
                   <span>{t.updates.cancelRestartBtn}</span>
                 </button>
+              </div>
+            </div>
+          )}
+
+          {/* Major Version Series Selector (v1.x vs v2.x etc.) */}
+          {tracks.length > 0 && (
+            <div
+              className="update-major-tracks-card"
+              style={{
+                padding: '10px 12px',
+                borderRadius: 9,
+                border: '1px solid var(--border)',
+                background: 'var(--bg-elevated)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: 'var(--fg-secondary)',
+                }}
+              >
+                <span>
+                  {ja
+                    ? 'メジャーバージョン系列の選択（v1系 / v2系）'
+                    : 'Select Major Version Series (v1.x / v2.x)'}
+                </span>
+                <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--fg-muted)' }}>
+                  {ja
+                    ? `現在ご利用中: v${currentVersion} (v${currentMajor ?? 1}系)`
+                    : `Installed: v${currentVersion} (v${currentMajor ?? 1}.x)`}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${Math.min(tracks.length, 3)}, minmax(0, 1fr))`,
+                  gap: 8,
+                }}
+                role="tablist"
+              >
+                {tracks.map((tr) => {
+                  const isSelected = tr.major === activeMajor;
+                  const seriesDesc =
+                    tr.major === 1
+                      ? ja
+                        ? '標準エディタ系列（AIエージェントなし）'
+                        : 'Standard Editor Series'
+                      : tr.major === 2
+                        ? ja
+                          ? 'AIエージェント搭載系列'
+                          : 'AI Agent Workspace Series'
+                        : `${tr.channelLabel} Series`;
+                  return (
+                    <button
+                      key={tr.major}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => setSelectedMajor(tr.major)}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        gap: 4,
+                        padding: '9px 11px',
+                        borderRadius: 8,
+                        border: isSelected
+                          ? '1.5px solid var(--accent)'
+                          : '1px solid var(--border)',
+                        background: isSelected ? 'var(--bg-panel)' : 'transparent',
+                        color: 'var(--fg-primary)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        boxShadow: isSelected ? 'var(--shadow-sm)' : 'none',
+                        transition: 'all 0.14s ease',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          width: '100%',
+                          gap: 6,
+                        }}
+                      >
+                        <strong style={{ fontSize: 13 }}>
+                          {ja ? `v${tr.major}系` : `v${tr.major}.x`}{' '}
+                          <span style={{ color: 'var(--accent)' }}>v{tr.latestVersion}</span>
+                        </strong>
+                        <div style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}>
+                          {tr.isCurrentMajor && (
+                            <span
+                              style={{
+                                fontSize: 10,
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                background: 'rgba(148, 163, 184, 0.16)',
+                                color: 'var(--fg-secondary)',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {ja ? '現在の系列' : 'Current Series'}
+                            </span>
+                          )}
+                          {tr.isMajorUpgrade && (
+                            <span
+                              style={{
+                                fontSize: 10,
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                background: 'rgba(139, 92, 246, 0.18)',
+                                color: 'var(--accent)',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {ja ? 'メジャー更新' : 'Major Upgrade'}
+                            </span>
+                          )}
+                          {tr.hasUpdate ? (
+                            <span
+                              style={{
+                                fontSize: 10,
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                background: 'rgba(16, 185, 129, 0.16)',
+                                color: '#10b981',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {ja ? '更新あり' : 'Update Available'}
+                            </span>
+                          ) : tr.isCurrentMajor ? (
+                            <span
+                              style={{
+                                fontSize: 10,
+                                padding: '1px 6px',
+                                borderRadius: 999,
+                                background: 'rgba(16, 185, 129, 0.12)',
+                                color: '#10b981',
+                              }}
+                            >
+                              {ja ? '最新' : 'Up to date'}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                      <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>{seriesDesc}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -477,34 +703,38 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
           )}
 
-          {/* Rich action buttons when an update is available */}
-          {updateInfo && hasUpdate && (
+          {/* Rich action buttons when an update or another major track is selected */}
+          {activeInfo && (hasUpdate || isDifferentMajorTrack) && (
             <div className="update-actions-panel">
               <div className="update-primary-actions">
-                {resolvePrimaryAutoUpdateUrl(updateInfo) && (
+                {resolvePrimaryAutoUpdateUrl(activeInfo) && (
                   <button
                     type="button"
                     className="primary-btn compact-btn"
                     disabled={isDownloadingUpdate || isApplyingUpdate}
-                    onClick={onAutoUpdateNow}
+                    onClick={() => onAutoUpdateNow(activeInfo)}
                   >
                     <Rocket size={13} />
                     <span>
                       {isDownloadingUpdate || isApplyingUpdate
                         ? t.updates.updatingBtn
-                        : t.updates.autoUpdateNowBtn}
+                        : isDifferentMajorTrack
+                          ? ja
+                            ? `v${latestVersion} (v${activeMajor}系) を今すぐ適用`
+                            : `Switch / Update to v${latestVersion} (v${activeMajor}.x)`
+                          : t.updates.autoUpdateNowBtn}
                     </span>
                   </button>
                 )}
 
-                {(updateInfo.downloadUrl || updateInfo.autoUpdateUrl) && (
+                {(activeInfo.downloadUrl || activeInfo.autoUpdateUrl) && (
                   <button
                     type="button"
                     className="secondary-btn compact-btn"
                     disabled={isDownloadingUpdate || isApplyingUpdate}
                     onClick={() =>
                       onDownloadInstaller(
-                        updateInfo.downloadUrl || updateInfo.autoUpdateUrl || undefined
+                        activeInfo.downloadUrl || activeInfo.autoUpdateUrl || undefined
                       )
                     }
                   >
@@ -517,7 +747,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   type="button"
                   className="secondary-btn compact-btn"
                   onClick={() => {
-                    onOpenReleaseNotesInTab(updateInfo);
+                    onOpenReleaseNotesInTab(activeInfo);
                     onClose();
                   }}
                 >
@@ -525,12 +755,12 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   <span>{t.updates.openNotesInTabBtn}</span>
                 </button>
 
-                {onOpenInBuiltinBrowser && updateInfo.releaseUrl && (
+                {onOpenInBuiltinBrowser && activeInfo.releaseUrl && (
                   <button
                     type="button"
                     className="secondary-btn compact-btn"
                     onClick={() => {
-                      onOpenInBuiltinBrowser(updateInfo.releaseUrl);
+                      onOpenInBuiltinBrowser(activeInfo.releaseUrl);
                       onClose();
                     }}
                   >
@@ -542,7 +772,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 <button
                   type="button"
                   className="secondary-btn compact-btn"
-                  onClick={() => onOpenExternalUrl(updateInfo.releaseUrl)}
+                  onClick={() => onOpenExternalUrl(activeInfo.releaseUrl)}
                 >
                   <ExternalLink size={13} />
                   <span>{t.updates.openOnGithubBtn}</span>
@@ -590,7 +820,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           )}
 
           {/* In-App Rich Markdown Release Notes Viewer */}
-          {updateInfo && (
+          {activeInfo && (
             <div className="update-notes-section">
               <div className="update-notes-header">
                 <h4>{t.updates.releaseNotesHeading.replace('{version}', latestVersion)}</h4>
@@ -599,7 +829,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                     type="button"
                     className="mini-pill-btn"
                     onClick={() => {
-                      onOpenReleaseNotesInTab(updateInfo);
+                      onOpenReleaseNotesInTab(activeInfo);
                       onClose();
                     }}
                   >
@@ -609,7 +839,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   <button
                     type="button"
                     className="mini-pill-btn"
-                    onClick={() => onOpenExternalUrl(updateInfo.releaseUrl)}
+                    onClick={() => onOpenExternalUrl(activeInfo.releaseUrl)}
                   >
                     <ExternalLink size={11} />
                     <span>GitHub</span>
@@ -624,7 +854,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 />
               ) : (
                 <pre className="update-notes-content">
-                  {updateInfo.notes?.trim() ? updateInfo.notes : t.updates.noReleaseNotes}
+                  {activeInfo.notes?.trim() ? activeInfo.notes : t.updates.noReleaseNotes}
                 </pre>
               )}
             </div>

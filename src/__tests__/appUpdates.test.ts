@@ -6,7 +6,9 @@ import {
   formatAssetSize,
   isVersionSkipped,
   normalizeVersionString,
+  parseMajorVersion,
   resolvePrimaryAutoUpdateUrl,
+  selectUpdateMajorTrack,
   shouldShowAutoUpdateNotification,
   shouldTriggerPeriodicUpdateCheck,
 } from '../components/UpdateModal';
@@ -135,5 +137,72 @@ describe('App update & auto-update helpers', () => {
       )
     ).toBe('sha256:902be4c5d15dec9831dbd5c79161b15304277e0e03649f530205b78670986c28');
     expect(findExpectedSha256ForUrl(withAssets, 'https://example.com/other.dmg')).toBeNull();
+  });
+
+  it('switches between major version tracks (v1.x vs v2.x) in UpdateModal', () => {
+    expect(parseMajorVersion('v1.5.8')).toBe(1);
+    expect(parseMajorVersion('2.0.1')).toBe(2);
+
+    const multiTrackInfo: AppUpdateInfo = {
+      ...SAMPLE_UPDATE,
+      currentVersion: '1.5.7',
+      latestVersion: '1.5.8',
+      tracks: [
+        {
+          major: 1,
+          channelLabel: 'v1.x',
+          latestVersion: '1.5.8',
+          hasUpdate: true,
+          isCurrentMajor: true,
+          isMajorUpgrade: false,
+          releaseUrl: 'https://github.com/StayHomeLabNet/Onigiri-Editor/releases/tag/v1.5.8',
+          releaseName: 'Onigiri Editor v1.5.8',
+          publishedAt: '2026-11-30T00:00:00Z',
+          notes: 'v1.5.8 security fixes',
+          downloadUrl: 'https://example.com/v1.5.8.dmg',
+          autoUpdateUrl: 'https://example.com/v1.5.8.app.tar.gz',
+          canInPlaceUpdate: true,
+          assets: [],
+        },
+        {
+          major: 2,
+          channelLabel: 'v2.x',
+          latestVersion: '2.0.1',
+          hasUpdate: true,
+          isCurrentMajor: false,
+          isMajorUpgrade: true,
+          releaseUrl: 'https://github.com/StayHomeLabNet/Onigiri-Editor/releases/tag/v2.0.1',
+          releaseName: 'Onigiri Editor v2.0.1',
+          publishedAt: '2026-11-30T00:00:00Z',
+          notes: 'v2.0.1 AI Agent mode',
+          downloadUrl: 'https://example.com/v2.0.1.dmg',
+          autoUpdateUrl: 'https://example.com/v2.0.1.app.tar.gz',
+          canInPlaceUpdate: true,
+          assets: [
+            {
+              name: 'Onigiri.Editor_2.0.1_universal.dmg',
+              downloadUrl: 'https://example.com/v2.0.1.dmg',
+              size: 22_000_000,
+              platform: 'macos',
+              kind: 'dmg',
+              digest: 'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+            },
+          ],
+        },
+      ],
+    };
+
+    const v1Selected = selectUpdateMajorTrack(multiTrackInfo, 1);
+    expect(v1Selected?.latestVersion).toBe('1.5.8');
+    expect(v1Selected?.notes).toBe('v1.5.8 security fixes');
+
+    const v2Selected = selectUpdateMajorTrack(multiTrackInfo, 2);
+    expect(v2Selected?.latestVersion).toBe('2.0.1');
+    expect(v2Selected?.notes).toBe('v2.0.1 AI Agent mode');
+    expect(v2Selected?.downloadUrl).toBe('https://example.com/v2.0.1.dmg');
+
+    expect(findExpectedSha256ForUrl(multiTrackInfo, 'https://example.com/v2.0.1.dmg')).toBe(
+      'sha256:1111111111111111111111111111111111111111111111111111111111111111'
+    );
   });
 });
