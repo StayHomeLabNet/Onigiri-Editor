@@ -6570,6 +6570,10 @@ export function App() {
             t={t}
             surface={workspaceSurface}
             onSurfaceChange={handleSurfaceChange}
+            onSelectEditorMode={(nextMode) => {
+              handleModeChange(nextMode);
+              handleSurfaceChange('editor');
+            }}
             workspaceRoot={harness.activeThread?.workspaceRoot || workspaceRoot}
             branch={harness.activeThread?.branch || gitBranch}
             onChooseFolder={handleOpenFolder}

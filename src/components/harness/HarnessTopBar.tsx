@@ -9,20 +9,21 @@ import {
   MoonStar,
   PanelLeft,
   PanelRight,
-  PenLine,
   Settings,
+  Sparkles,
   Sun,
   Terminal,
 } from 'lucide-react';
 import { localeNames, localeShortLabels, SUPPORTED_LOCALES } from '../../i18n';
 import type { Translations } from '../../i18n/types';
-import type { Locale, ThemeId, WorkspaceSurface } from '../../types';
+import type { AppMode, Locale, ThemeId, WorkspaceSurface } from '../../types';
 import { formatShortcut } from '../../utils/platform';
 
 interface HarnessTopBarProps {
   t: Translations;
   surface: WorkspaceSurface;
   onSurfaceChange: (surface: WorkspaceSurface) => void;
+  onSelectEditorMode?: (mode: AppMode) => void;
   workspaceRoot: string | null;
   branch?: string | null;
   onChooseFolder: () => void;
@@ -44,6 +45,7 @@ export const HarnessTopBar: React.FC<HarnessTopBarProps> = ({
   t,
   surface,
   onSurfaceChange,
+  onSelectEditorMode,
   workspaceRoot,
   branch,
   onChooseFolder,
@@ -121,21 +123,51 @@ export const HarnessTopBar: React.FC<HarnessTopBarProps> = ({
       </div>
 
       <div className="harness-topbar-center">
-        <div className="topbar-surface-switch" role="tablist">
+        <div className="segmented-control mode-switch" role="tablist">
           <button
             type="button"
-            className={`topbar-surface-btn ${surface === 'editor' ? 'is-active' : ''}`}
-            onClick={() => onSurfaceChange('editor')}
-            data-tooltip={formatShortcut('⌘⇧H')}
+            className="seg-btn"
+            onClick={() => {
+              if (onSelectEditorMode) onSelectEditorMode('simple');
+              else onSurfaceChange('editor');
+            }}
+            data-tooltip={t.modes.simpleHint}
+            aria-label={t.modes.simple}
           >
-            <PenLine size={13} />
-            <span>{t.harness.editorLabel}</span>
+            {t.modes.simple}
           </button>
           <button
             type="button"
-            className={`topbar-surface-btn ${surface === 'harness' ? 'is-active' : ''}`}
+            className="seg-btn"
+            onClick={() => {
+              if (onSelectEditorMode) onSelectEditorMode('basic');
+              else onSurfaceChange('editor');
+            }}
+            data-tooltip={t.modes.basicHint}
+            aria-label={t.modes.basic}
+          >
+            {t.modes.basic}
+          </button>
+          <button
+            type="button"
+            className="seg-btn"
+            onClick={() => {
+              if (onSelectEditorMode) onSelectEditorMode('advanced');
+              else onSurfaceChange('editor');
+            }}
+            data-tooltip={t.modes.advancedHint}
+            aria-label={t.modes.advanced}
+          >
+            <Sparkles size={13} />
+            {t.modes.advanced}
+          </button>
+          <button
+            type="button"
+            className={`seg-btn ${surface === 'harness' ? 'is-active' : ''}`}
             onClick={() => onSurfaceChange('harness')}
             data-tooltip={t.harness.modeHint}
+            data-tooltip-shortcut={formatShortcut('⌘⇧H')}
+            aria-label={t.harness.modeLabel}
           >
             <Bot size={13} />
             <span>{t.harness.modeLabel}</span>

@@ -531,26 +531,25 @@ export const TopBar: React.FC<TopBarProps> = ({
             <Sparkles size={13} />
             {t.modes.advanced}
           </button>
+          {onEnterHarness && (
+            <button
+              type="button"
+              className="seg-btn"
+              onClick={onEnterHarness}
+              data-tooltip={t.harness.modeHint}
+              data-tooltip-shortcut={formatShortcut('⌘⇧H')}
+              aria-label={t.harness.modeLabel}
+            >
+              <Bot size={13} />
+              <span>{t.harness.modeLabel}</span>
+              {(harnessRunning || harnessUnread) && (
+                <span
+                  className={`topbar-harness-badge-dot ${harnessRunning ? 'is-running' : ''}`}
+                />
+              )}
+            </button>
+          )}
         </div>
-
-        {onEnterHarness && (
-          <button
-            type="button"
-            className="topbar-harness-jump-btn"
-            onClick={onEnterHarness}
-            data-tooltip={t.harness.modeHint}
-            data-tooltip-shortcut={formatShortcut('⌘⇧H')}
-            aria-label={t.harness.modeLabel}
-          >
-            <Bot size={14} />
-            <span className="topbar-layout-label">{t.harness.modeLabel}</span>
-            {(harnessRunning || harnessUnread) && (
-              <span
-                className={`topbar-harness-badge-dot ${harnessRunning ? 'is-running' : ''}`}
-              />
-            )}
-          </button>
-        )}
 
         {mode !== 'simple' && (
           <div className="segmented-control layout-switch" ref={layoutSwitchRef}>
