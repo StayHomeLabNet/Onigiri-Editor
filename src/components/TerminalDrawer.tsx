@@ -30,6 +30,7 @@ import {
   listenTerminalPtyData,
   listenTerminalPtyExit,
   openInExternalBrowser,
+  readClipboardText,
   readWorkspaceFileIfExists,
   type ShellProfile,
   terminalListProfiles,
@@ -287,6 +288,7 @@ interface TerminalPaneApi {
   getSelection: () => string;
   getSelectionOrTail: (maxLines?: number) => string;
   getTail: (maxLines?: number) => string;
+  paste: (text: string) => void;
   sendCommand: (cmd: string) => void;
   respawn: () => void;
 }
@@ -526,6 +528,15 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
 
     const isMac =
       typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+    const lastPaste = { text: '', at: 0 };
+    const onNativePaste = (ev: ClipboardEvent) => {
+      const txt = ev.clipboardData?.getData('text/plain') || '';
+      if (txt) {
+        lastPaste.text = txt;
+        lastPaste.at = Date.now();
+      }
+    };
+    el.addEventListener('paste', onNativePaste, true);
 
     term.attachCustomKeyEventHandler((ev) => {
       if (ev.type !== 'keydown') return true;
@@ -594,14 +605,17 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
         if (sel) void writeClipboardText(sel);
         return false;
       }
-      // Paste: Cmd+V on macOS or Ctrl+Shift+V on Windows/Linux
+      // Paste: Cmd+V on macOS or Ctrl+Shift+V on Windows/Linux (using native Tauri clipboard reader)
       if (primaryMod && keyLower === 'v') {
-        navigator.clipboard
-          ?.readText()
-          .then((txt) => {
-            if (txt) void terminalPtyWrite(session.id, txt);
-          })
-          .catch(() => {});
+        ev.preventDefault();
+        void readClipboardText().then((txt) => {
+          if (!txt) return;
+          const now = Date.now();
+          if (lastPaste.text === txt && now - lastPaste.at < 200) return;
+          lastPaste.text = txt;
+          lastPaste.at = now;
+          term.paste(txt);
+        });
         return false;
       }
       return true;
@@ -708,6 +722,9 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
         return readXtermTailLines(term, maxLines);
       },
       getTail: (maxLines = 50) => readXtermTailLines(term, maxLines),
+      paste: (text: string) => {
+        if (text) term.paste(text);
+      },
       sendCommand: (cmd: string) => {
         if (!cmd.trim()) return;
         if (sessionExitedRef.current) {
@@ -739,6 +756,7 @@ const TerminalPaneView: React.FC<TerminalPaneViewProps> = ({
         pendingFlushTimerRef.current = null;
       }
       ro?.disconnect();
+      el.removeEventListener('paste', onNativePaste, true);
       registerApi(session.id, null);
       osc7Disposable.dispose();
       fileLinkDisposable.dispose();
@@ -1207,10 +1225,15 @@ export const TerminalDrawer = forwardRef<TerminalDrawerHandle, TerminalDrawerPro
       const sid = sessionId || activeSession?.id || '';
       if (!sid) return;
       try {
-        const txt = await navigator.clipboard.readText();
+        const txt = await readClipboardText();
         if (txt) {
-          await terminalPtyWrite(sid, txt);
-          apiMapRef.current.get(sid)?.focus();
+          const api = apiMapRef.current.get(sid);
+          if (api) {
+            api.paste(txt);
+            api.focus();
+          } else {
+            await terminalPtyWrite(sid, txt);
+          }
         }
       } catch {
         // clipboard denied
