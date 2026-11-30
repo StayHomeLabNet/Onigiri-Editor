@@ -688,6 +688,23 @@ export interface AppUpdateAsset {
   digest?: string | null;
 }
 
+export interface AppUpdateTrack {
+  major: number;
+  channelLabel: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  isCurrentMajor: boolean;
+  isMajorUpgrade: boolean;
+  releaseUrl: string;
+  releaseName: string;
+  publishedAt: string | null;
+  notes: string;
+  downloadUrl: string | null;
+  autoUpdateUrl?: string | null;
+  canInPlaceUpdate?: boolean;
+  assets?: AppUpdateAsset[];
+}
+
 export interface AppUpdateInfo {
   currentVersion: string;
   latestVersion: string;
@@ -700,6 +717,7 @@ export interface AppUpdateInfo {
   autoUpdateUrl?: string | null;
   canInPlaceUpdate?: boolean;
   assets?: AppUpdateAsset[];
+  tracks?: AppUpdateTrack[];
   checkedAtMs?: number;
   etag?: string | null;
   notModified?: boolean;

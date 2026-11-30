@@ -127,7 +127,7 @@ export interface AppModalsProps {
   onConfirmSaveAllAndUpdate: () => void;
   onConfirmRestartWithoutSaving: () => void;
   onCancelPendingRestart: () => void;
-  onAutoUpdateNow: () => void;
+  onAutoUpdateNow: UpdateModalProps['onAutoUpdateNow'];
   onDownloadUpdateInstaller: UpdateModalProps['onDownloadInstaller'];
   onApplyDownloadedUpdate: UpdateModalProps['onApplyDownloadedUpdate'];
   onRevealDownloadedUpdate: UpdateModalProps['onRevealDownloadedUpdate'];

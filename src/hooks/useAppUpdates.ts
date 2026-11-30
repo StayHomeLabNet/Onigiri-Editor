@@ -173,11 +173,17 @@ export function useAppUpdates({
         return null;
       }
       const expectedSha256 = findExpectedSha256ForUrl(updateInfo, url);
+      const matchedTrack = updateInfo?.tracks?.find(
+        (tr) =>
+          tr.downloadUrl === url ||
+          tr.autoUpdateUrl === url ||
+          tr.assets?.some((a) => a.downloadUrl === url)
+      );
       setIsDownloadingUpdate(true);
       try {
         const res = await downloadAppUpdate(url, fileName, expectedSha256);
         setDownloadedUpdate(res);
-        setDownloadedVersion(updateInfo?.latestVersion ?? null);
+        setDownloadedVersion(matchedTrack?.latestVersion ?? updateInfo?.latestVersion ?? null);
         if (!silent) {
           notify(t.updates.downloadedToast.replace('{name}', res.fileName));
         }
@@ -286,33 +292,37 @@ export function useAppUpdates({
     ]
   );
 
-  const handleAutoUpdateNow = useCallback(async () => {
-    if (!isTauri() || !updateInfo) return;
-    if (
-      downloadedUpdate?.filePath &&
-      (!downloadedVersion ||
+  const handleAutoUpdateNow = useCallback(
+    async (overrideInfo?: AppUpdateInfo) => {
+      const targetInfo = overrideInfo || updateInfo;
+      if (!isTauri() || !targetInfo) return;
+      if (
+        downloadedUpdate?.filePath &&
+        downloadedVersion &&
         normalizeVersionString(downloadedVersion) ===
-          normalizeVersionString(updateInfo.latestVersion))
-    ) {
-      await handleApplyDownloadedUpdate(downloadedUpdate.filePath, true);
-      return;
-    }
-    const autoUrl = resolvePrimaryAutoUpdateUrl(updateInfo);
-    if (!autoUrl) {
-      void openInExternalBrowser(updateInfo.releaseUrl);
-      return;
-    }
-    const res = await handleDownloadUpdateInstaller(autoUrl, undefined, false);
-    if (res?.filePath) {
-      await handleApplyDownloadedUpdate(res.filePath, true);
-    }
-  }, [
-    downloadedUpdate,
-    downloadedVersion,
-    handleApplyDownloadedUpdate,
-    handleDownloadUpdateInstaller,
-    updateInfo,
-  ]);
+          normalizeVersionString(targetInfo.latestVersion)
+      ) {
+        await handleApplyDownloadedUpdate(downloadedUpdate.filePath, true);
+        return;
+      }
+      const autoUrl = resolvePrimaryAutoUpdateUrl(targetInfo);
+      if (!autoUrl) {
+        void openInExternalBrowser(targetInfo.releaseUrl);
+        return;
+      }
+      const res = await handleDownloadUpdateInstaller(autoUrl, undefined, false);
+      if (res?.filePath) {
+        await handleApplyDownloadedUpdate(res.filePath, true);
+      }
+    },
+    [
+      downloadedUpdate,
+      downloadedVersion,
+      handleApplyDownloadedUpdate,
+      handleDownloadUpdateInstaller,
+      updateInfo,
+    ]
+  );
 
   const handleOpenReleaseNotesInTab = useCallback(
     (info: AppUpdateInfo) => {
