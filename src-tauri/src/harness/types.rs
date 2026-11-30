@@ -18,6 +18,20 @@ pub struct HarnessThread {
     pub status: String,
     #[serde(default)]
     pub unread: bool,
+    #[serde(default)]
+    pub pinned: bool,
+    #[serde(default)]
+    pub settled: bool,
+    #[serde(default)]
+    pub archived: bool,
+    #[serde(default)]
+    pub snoozed_until: Option<u64>,
+    #[serde(default)]
+    pub parent_thread_id: Option<String>,
+    #[serde(default)]
+    pub pr_urls: Vec<String>,
+    #[serde(default)]
+    pub issue_urls: Vec<String>,
     pub created_at: u64,
     pub updated_at: u64,
     #[serde(default)]
@@ -131,6 +145,35 @@ pub enum TimelineEntry {
         timestamp: u64,
     },
     #[serde(rename_all = "camelCase")]
+    QuestionRequest {
+        id: String,
+        turn_id: String,
+        question_id: String,
+        question: String,
+        #[serde(default)]
+        options: Vec<String>,
+        #[serde(default)]
+        multi_select: bool,
+        #[serde(default)]
+        answer: Option<String>,
+        timestamp: u64,
+    },
+    #[serde(rename_all = "camelCase")]
+    DelegatedTask {
+        id: String,
+        turn_id: String,
+        child_thread_id: String,
+        title: String,
+        #[serde(default)]
+        role: Option<String>,
+        #[serde(default)]
+        isolation: String,
+        status: String,
+        #[serde(default)]
+        summary: Option<String>,
+        timestamp: u64,
+    },
+    #[serde(rename_all = "camelCase")]
     Notice {
         id: String,
         turn_id: String,
@@ -150,6 +193,8 @@ impl TimelineEntry {
             TimelineEntry::PlanCard { id, .. } => id,
             TimelineEntry::TurnDiff { id, .. } => id,
             TimelineEntry::ApprovalRequest { id, .. } => id,
+            TimelineEntry::QuestionRequest { id, .. } => id,
+            TimelineEntry::DelegatedTask { id, .. } => id,
             TimelineEntry::Notice { id, .. } => id,
         }
     }
@@ -163,6 +208,16 @@ pub struct HarnessCreateThreadRequest {
     pub provider: String,
     pub model: String,
     pub permission_mode: Option<String>,
+    #[serde(default)]
+    pub worktree_path: Option<String>,
+    #[serde(default)]
+    pub branch: Option<String>,
+    #[serde(default)]
+    pub create_worktree: Option<bool>,
+    #[serde(default)]
+    pub base_ref: Option<String>,
+    #[serde(default)]
+    pub parent_thread_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -174,6 +229,22 @@ pub struct HarnessUpdateThreadRequest {
     pub model: Option<String>,
     pub permission_mode: Option<String>,
     pub unread: Option<bool>,
+    #[serde(default)]
+    pub pinned: Option<bool>,
+    #[serde(default)]
+    pub settled: Option<bool>,
+    #[serde(default)]
+    pub archived: Option<bool>,
+    #[serde(default)]
+    pub snoozed_until: Option<u64>,
+    #[serde(default)]
+    pub clear_snooze: bool,
+    #[serde(default)]
+    pub pr_urls: Option<Vec<String>>,
+    #[serde(default)]
+    pub issue_urls: Option<Vec<String>>,
+    #[serde(default)]
+    pub clear_session: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -203,6 +274,58 @@ pub struct HarnessSendMessageRequest {
     pub images: Vec<crate::ai::AiImageAttachment>,
     #[serde(default)]
     pub execute_plan_entry_id: Option<String>,
+    #[serde(default)]
+    pub fresh_context: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessWorktreeInfo {
+    pub path: String,
+    #[serde(default)]
+    pub branch: Option<String>,
+    #[serde(default)]
+    pub head_sha: Option<String>,
+    #[serde(default)]
+    pub is_main: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessTransferRequest {
+    pub thread_id: String,
+    pub action: String, // "fork" | "merge_back"
+    #[serde(default)]
+    pub target_thread_id: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub up_to_entry_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessScheduledTask {
+    pub id: String,
+    pub title: String,
+    pub prompt: String,
+    pub workspace_root: String,
+    #[serde(default)]
+    pub thread_id: Option<String>,
+    pub schedule_type: String, // "interval" | "fixed_time" | "once"
+    #[serde(default)]
+    pub every_ms: Option<u64>,
+    #[serde(default)]
+    pub time_of_day: Option<String>,
+    #[serde(default)]
+    pub run_at: Option<u64>,
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub last_run_at: Option<u64>,
+    #[serde(default)]
+    pub next_run_at: Option<u64>,
+    pub created_at: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]

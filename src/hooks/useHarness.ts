@@ -6,8 +6,11 @@ import type {
   EditorSettings,
   HarnessEventPayload,
   HarnessPermissionMode,
+  HarnessQueuedMessage,
+  HarnessScheduledTask,
   HarnessThread,
   HarnessTimelineEntry,
+  HarnessWorktreeInfo,
 } from '../types';
 import { appendAiAuditEntry } from '../utils/aiAuditLog';
 import { buildAiMemoryPromptBlock } from '../utils/aiMemory';
@@ -18,13 +21,19 @@ import {
   harnessAcceptTurn,
   harnessCancelTurn,
   harnessCreateThread,
+  harnessDeleteSchedule,
   harnessDeleteThread,
   harnessGetTimeline,
+  harnessListSchedules,
   harnessListThreads,
+  harnessListWorktrees,
   harnessRespondApproval,
   harnessRevertTurn,
+  harnessSaveSchedule,
   harnessSendMessage,
+  harnessTransferThread,
   harnessUpdateThread,
+  harnessWorktreeHandoff,
   isTauri,
   listenHarnessEvents,
 } from '../utils/platform';
@@ -55,11 +64,16 @@ export function useHarness({
   const [timelineByThread, setTimelineByThread] = useState<Record<string, HarnessTimelineEntry[]>>(
     {}
   );
+  const [queuedByThread, setQueuedByThread] = useState<Record<string, HarnessQueuedMessage[]>>({});
+  const [schedules, setSchedules] = useState<HarnessScheduledTask[]>([]);
   const [capabilities, setCapabilities] = useState<AiCapabilities | null>(null);
   const [loadingCapabilities, setLoadingCapabilities] = useState(false);
 
   const activeThreadIdRef = useRef<string | null>(activeThreadId);
   activeThreadIdRef.current = activeThreadId;
+
+  const queuedByThreadRef = useRef(queuedByThread);
+  queuedByThreadRef.current = queuedByThread;
 
   const onWsChangedRef = useRef(onWorkspaceFilesChanged);
   onWsChangedRef.current = onWorkspaceFilesChanged;
@@ -118,6 +132,9 @@ export function useHarness({
     if (!isTauri()) return;
     void refreshThreads();
     void refreshCapabilities();
+    void harnessListSchedules()
+      .then((list) => setSchedules(list))
+      .catch(() => {});
   }, [refreshThreads, refreshCapabilities]);
 
   useEffect(() => {
@@ -191,6 +208,8 @@ export function useHarness({
     const handleCleared = () => {
       setThreads([]);
       setTimelineByThread({});
+      setQueuedByThread({});
+      setSchedules([]);
       setActiveThreadId(null);
     };
     window.addEventListener('onigiri:ai-threads-cleared', handleCleared);
@@ -212,6 +231,11 @@ export function useHarness({
     [activeThreadId, timelineByThread]
   );
 
+  const activeQueue = useMemo(
+    () => (activeThreadId ? queuedByThread[activeThreadId] ?? [] : []),
+    [activeThreadId, queuedByThread]
+  );
+
   const selectThread = useCallback(
     (threadId: string) => {
       setActiveThreadId(threadId);
@@ -228,6 +252,11 @@ export function useHarness({
         provider?: AiProviderId | string;
         model?: string;
         permissionMode?: HarnessPermissionMode;
+        worktreePath?: string;
+        branch?: string;
+        createWorktree?: boolean;
+        baseRef?: string;
+        parentThreadId?: string;
       }
     ): Promise<HarnessThread> => {
       const provider = (opts?.provider || aiConfig.provider) as AiProviderId;
@@ -242,6 +271,11 @@ export function useHarness({
         provider,
         model,
         permissionMode: opts?.permissionMode ?? 'auto-edits',
+        worktreePath: opts?.worktreePath,
+        branch: opts?.branch,
+        createWorktree: opts?.createWorktree,
+        baseRef: opts?.baseRef,
+        parentThreadId: opts?.parentThreadId,
       });
       setThreads((prev) => [created, ...prev.filter((t) => t.id !== created.id)]);
       setTimelineByThread((prev) => ({ ...prev, [created.id]: [] }));
@@ -259,6 +293,15 @@ export function useHarness({
         provider?: string;
         model?: string;
         permissionMode?: HarnessPermissionMode;
+        unread?: boolean;
+        pinned?: boolean;
+        settled?: boolean;
+        archived?: boolean;
+        snoozedUntil?: number;
+        clearSnooze?: boolean;
+        prUrls?: string[];
+        issueUrls?: string[];
+        clearSession?: boolean;
       }
     ) => {
       const updated = await harnessUpdateThread({ threadId, ...patch });
@@ -298,6 +341,7 @@ export function useHarness({
       contextFiles?: string[];
       images?: Array<{ path: string; name: string; mimeType: string; base64: string }>;
       executePlanEntryId?: string;
+      freshContext?: boolean;
     }) => {
       let targetThreadId = params.threadId || activeThreadIdRef.current;
       const existing = targetThreadId ? threads.find((t) => t.id === targetThreadId) : null;
@@ -353,6 +397,7 @@ export function useHarness({
         dirtyPaths: dirtyFilePaths,
         images: params.images ?? [],
         executePlanEntryId: params.executePlanEntryId,
+        freshContext: params.freshContext ?? false,
       });
 
       appendAiAuditEntry(
@@ -379,7 +424,7 @@ export function useHarness({
   }, []);
 
   const respondApproval = useCallback(
-    async (approvalId: string, decision: 'allow' | 'allow_session' | 'deny') => {
+    async (approvalId: string, decision: 'allow' | 'allow_session' | 'deny' | string) => {
       await harnessRespondApproval(approvalId, decision);
     },
     []
@@ -393,11 +438,226 @@ export function useHarness({
     await harnessAcceptTurn(threadId, diffEntryId);
   }, []);
 
+  const enqueuePrompt = useCallback(
+    (
+      threadId: string,
+      item: {
+        text: string;
+        contextFiles?: string[];
+        images?: Array<{ path: string; name: string; mimeType: string; base64: string }>;
+        freshContext?: boolean;
+      }
+    ) => {
+      const entry: HarnessQueuedMessage = {
+        id: `qmsg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        text: item.text,
+        contextFiles: item.contextFiles ?? [],
+        images: item.images ?? [],
+        freshContext: item.freshContext,
+        createdAt: Date.now(),
+      };
+      setQueuedByThread((prev) => ({
+        ...prev,
+        [threadId]: [...(prev[threadId] ?? []), entry],
+      }));
+      return entry;
+    },
+    []
+  );
+
+  const editQueuedPrompt = useCallback((threadId: string, itemId: string, text: string) => {
+    setQueuedByThread((prev) => ({
+      ...prev,
+      [threadId]: (prev[threadId] ?? []).map((q) => (q.id === itemId ? { ...q, text } : q)),
+    }));
+  }, []);
+
+  const cancelQueuedPrompt = useCallback((threadId: string, itemId: string) => {
+    setQueuedByThread((prev) => ({
+      ...prev,
+      [threadId]: (prev[threadId] ?? []).filter((q) => q.id !== itemId),
+    }));
+  }, []);
+
+  const reorderQueuedPrompt = useCallback(
+    (threadId: string, itemId: string, direction: 'up' | 'down') => {
+      setQueuedByThread((prev) => {
+        const list = [...(prev[threadId] ?? [])];
+        const idx = list.findIndex((q) => q.id === itemId);
+        if (idx < 0) return prev;
+        const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (swapIdx < 0 || swapIdx >= list.length) return prev;
+        const tmp = list[idx];
+        list[idx] = list[swapIdx];
+        list[swapIdx] = tmp;
+        return { ...prev, [threadId]: list };
+      });
+    },
+    []
+  );
+
+  const steerPrompt = useCallback(
+    async (params: {
+      threadId: string;
+      workspaceRoot: string;
+      content: string;
+      provider?: string;
+      model?: string;
+      permissionMode?: HarnessPermissionMode;
+      contextFiles?: string[];
+      images?: Array<{ path: string; name: string; mimeType: string; base64: string }>;
+      freshContext?: boolean;
+    }) => {
+      await harnessCancelTurn(params.threadId).catch(() => {});
+      await new Promise((r) => setTimeout(r, 260));
+      return sendPrompt(params);
+    },
+    [sendPrompt]
+  );
+
+  const promoteQueuedToSteer = useCallback(
+    async (threadId: string, itemId: string, workspaceRoot: string) => {
+      const list = queuedByThreadRef.current[threadId] ?? [];
+      const target = list.find((q) => q.id === itemId);
+      if (!target) return;
+      setQueuedByThread((prev) => ({
+        ...prev,
+        [threadId]: (prev[threadId] ?? []).filter((q) => q.id !== itemId),
+      }));
+      await steerPrompt({
+        threadId,
+        workspaceRoot,
+        content: target.text,
+        contextFiles: target.contextFiles,
+        images: target.images,
+        freshContext: target.freshContext,
+      });
+    },
+    [steerPrompt]
+  );
+
+  // Auto-dequeue next queued prompt when a thread settles to completed / idle / cancelled
+  useEffect(() => {
+    for (const t of threads) {
+      if (t.status === 'running' || t.status === 'waiting_approval') continue;
+      const qList = queuedByThread[t.id];
+      if (qList && qList.length > 0) {
+        const nextItem = qList[0];
+        setQueuedByThread((prev) => ({
+          ...prev,
+          [t.id]: (prev[t.id] ?? []).slice(1),
+        }));
+        void sendPrompt({
+          threadId: t.id,
+          workspaceRoot: t.worktreePath || t.workspaceRoot,
+          content: nextItem.text,
+          provider: t.provider,
+          model: t.model,
+          permissionMode: t.permissionMode,
+          contextFiles: nextItem.contextFiles,
+          images: nextItem.images,
+          freshContext: nextItem.freshContext,
+        }).catch(() => {});
+        break;
+      }
+    }
+  }, [threads, queuedByThread, sendPrompt]);
+
+  const transferThread = useCallback(
+    async (request: {
+      threadId: string;
+      action: 'fork' | 'merge_back';
+      targetThreadId?: string;
+      title?: string;
+      upToEntryId?: string;
+    }) => {
+      const resultThread = await harnessTransferThread(request);
+      await refreshThreads();
+      setActiveThreadId(resultThread.id);
+      await loadThreadTimeline(resultThread.id);
+      return resultThread;
+    },
+    [refreshThreads, setActiveThreadId, loadThreadTimeline]
+  );
+
+  const listWorktrees = useCallback(async (workspaceRoot: string): Promise<HarnessWorktreeInfo[]> => {
+    return harnessListWorktrees(workspaceRoot);
+  }, []);
+
+  const handoffToWorktree = useCallback(
+    async (threadId: string, branch: string, baseRef?: string) => {
+      const updated = await harnessWorktreeHandoff(threadId, branch, baseRef);
+      setThreads((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      await loadThreadTimeline(threadId);
+      return updated;
+    },
+    [loadThreadTimeline]
+  );
+
+  const saveSchedule = useCallback(async (task: HarnessScheduledTask) => {
+    const nextList = await harnessSaveSchedule(task);
+    setSchedules(nextList);
+    return nextList;
+  }, []);
+
+  const deleteSchedule = useCallback(async (scheduleId: string) => {
+    const nextList = await harnessDeleteSchedule(scheduleId);
+    setSchedules(nextList);
+    return nextList;
+  }, []);
+
+  const runScheduleNow = useCallback(
+    async (task: HarnessScheduledTask) => {
+      const now = Date.now();
+      const updatedTask: HarnessScheduledTask = {
+        ...task,
+        lastRunAt: now,
+        enabled: task.scheduleType === 'once' ? false : task.enabled,
+        nextRunAt:
+          task.scheduleType === 'interval' && task.everyMs
+            ? now + Math.max(60_000, task.everyMs)
+            : task.nextRunAt,
+      };
+      await saveSchedule(updatedTask);
+      return sendPrompt({
+        threadId: task.threadId || null,
+        workspaceRoot: task.workspaceRoot,
+        content: task.prompt,
+      });
+    },
+    [saveSchedule, sendPrompt]
+  );
+
+  // Background ticker for due scheduled tasks & snooze expiry
+  useEffect(() => {
+    if (!isTauri()) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      // Auto-unsnooze expired threads
+      for (const th of threads) {
+        if (th.snoozedUntil && th.snoozedUntil <= now) {
+          void updateThreadSettings(th.id, { clearSnooze: true }).catch(() => {});
+        }
+      }
+      // Run due schedules
+      for (const sc of schedules) {
+        if (sc.enabled && sc.nextRunAt && sc.nextRunAt <= now) {
+          void runScheduleNow(sc).catch(() => {});
+          break;
+        }
+      }
+    }, 20_000);
+    return () => window.clearInterval(timer);
+  }, [threads, schedules, updateThreadSettings, runScheduleNow]);
+
   return {
     threads,
     activeThreadId,
     activeThread,
     activeTimeline,
+    activeQueue,
+    queuedByThread,
+    schedules,
     capabilities,
     loadingCapabilities,
     refreshCapabilities,
@@ -407,6 +667,18 @@ export function useHarness({
     updateThreadSettings,
     removeThread,
     sendPrompt,
+    steerPrompt,
+    enqueuePrompt,
+    editQueuedPrompt,
+    cancelQueuedPrompt,
+    reorderQueuedPrompt,
+    promoteQueuedToSteer,
+    transferThread,
+    listWorktrees,
+    handoffToWorktree,
+    saveSchedule,
+    deleteSchedule,
+    runScheduleNow,
     cancelTurn,
     respondApproval,
     revertTurn,

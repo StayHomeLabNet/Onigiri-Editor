@@ -1636,19 +1636,20 @@ tags: [Onigiri Editor, AIAgent, Markdown, Terminal, KnowledgeGraph, Git, DevPrev
 
 ## Detailed Feature Guide
 
-### 🤖 1. AI Agent Workspace (v2.0 Exclusive, Thread-Based Autonomous Workflow)
+### 🤖 1. AI Agent Workspace (v2.0 Exclusive, T3 Code-Grade Thread & Worktree Workflow)
 Switch anytime with \`⌘ + ⇧ + H\` (\`Ctrl + Shift + H\`) or **AI Agent** in the TopBar (Desktop app).
-- [x] **Thread Management & Context**:
-  - Run multiple parallel threads per workspace folder. Attach your currently open editor file in one click (**Attach Active File**) and send prompts with \`⌘ + Enter\`.
-  - Hand off tasks directly from Editor AI Chat via **Send to AI Agent**.
-- [x] **4 Permission Modes**:
-  - **Plan (Read-Only)**: Investigates the codebase and proposes an **Execution Plan** first—click **Execute This Plan** when ready.
-  - **Approve Edits**: Prompts **Allow** / **Allow for This Turn** / **Deny** before file writes or commands.
-  - **Auto-Edit**: Applies edits automatically for fast review afterward.
-  - **Full Access**: Delegates investigation, command execution, and edits end-to-end.
-- [x] **Turn-Level Diffs & One-Click Rollback**:
-  - Changed files are grouped per turn. Inspect them in the right-hand **Workbench** (**Diff**, **Preview**, **Files**, **Browser**) or open them in the editor.
-  - Warns if the editor has unsaved changes; click **Accept Changes** to finalize or **Revert This Turn** to roll back cleanly.
+- [x] **Thread Organization, Search, Fork & Merge Back**:
+  - **Search & Filter Tabs**: Search threads by title, branch, PR/Issue, or folder, and filter by **Active / Settled / Snoozed / Archived / All**.
+  - Supports **Pin / Unpin, Settle / Unsettle, Snooze 1h, Archive, Unread toggle, and inline Rename**.
+  - **Fork & Merge Back**: Fork any thread (or from any specific turn checkpoint) into a new branch thread, and merge its conclusion & changed-file summary back into the parent thread in one click.
+- [x] **Git Worktree Isolation, Subagent Delegation, PR/Issue Links & Schedules**:
+  - **Worktree Creation & Handoff**: Create threads directly in an isolated Git Worktree branch or hand off an active thread to a new worktree so multiple threads can edit files in parallel without conflicts.
+  - **Delegate Subtasks, PR/Issue Links & Scheduled Tasks**: Delegate subtasks to child agent threads (with role \`implementation\`/\`research\`/\`review\`/\`test\` and \`shared\` or \`worktree\` isolation), link PRs & Issues, and configure recurring or one-shot scheduled agent runs.
+- [x] **Queued Messages, Mid-Turn Steering, \`@File\` / Image Attachments & Slash Commands**:
+  - Compose while a turn is running to **Queue** follow-up prompts (auto-runs on turn completion, with edit/reorder/cancel/promote-to-steer) or **Steer** (interrupt & send immediately).
+  - Attach multiple workspace files via \`@\` search, attach the active editor file, paste/drop images, toggle **\`/clear\` (Fresh Context)**, and use slash commands (\`/plan\`, \`/approve\`, \`/auto\`, \`/full\`, \`/clear\`, \`/fork\`, \`/worktree\`, \`/delegate\`, \`/schedule\`).
+- [x] **4 Permission Modes, Interactive Question Cards & Turn-Level Diffs**:
+  - Switch between **Plan (Read-Only)** (with 1-click **Execute This Plan**), **Approve Edits**, **Auto-Edit**, and **Full Access**, answer interactive multi-choice **Question Cards** from the agent, inspect changes in the **Workbench (Diff / Preview / Files / Browser)**, and **Accept Changes** or **Revert This Turn** cleanly.
 
 ### ✍️ 2. Markdown Writing, Visual Editing & Code Utilities
 - [x] **Bidirectional Live Editing & Real-Time Sync Highlights**:

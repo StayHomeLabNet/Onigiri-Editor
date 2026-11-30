@@ -12,9 +12,11 @@ import type {
   GitStatusResult,
   HarnessEventPayload,
   HarnessPermissionMode,
+  HarnessScheduledTask,
   HarnessStorageSummary,
   HarnessThread,
   HarnessTimelineEntry,
+  HarnessWorktreeInfo,
   ImageAssetPayload,
   Locale,
   MigrateTempImagesResult,
@@ -1599,6 +1601,11 @@ export async function harnessCreateThread(request: {
   provider: string;
   model: string;
   permissionMode?: HarnessPermissionMode;
+  worktreePath?: string;
+  branch?: string;
+  createWorktree?: boolean;
+  baseRef?: string;
+  parentThreadId?: string;
 }): Promise<HarnessThread> {
   if (!isTauri()) {
     throw new Error('AI Agent requires the desktop application');
@@ -1614,6 +1621,14 @@ export async function harnessUpdateThread(request: {
   model?: string;
   permissionMode?: HarnessPermissionMode;
   unread?: boolean;
+  pinned?: boolean;
+  settled?: boolean;
+  archived?: boolean;
+  snoozedUntil?: number;
+  clearSnooze?: boolean;
+  prUrls?: string[];
+  issueUrls?: string[];
+  clearSession?: boolean;
 }): Promise<HarnessThread> {
   if (!isTauri()) {
     throw new Error('AI Agent requires the desktop application');
@@ -1648,6 +1663,7 @@ export async function harnessSendMessage(request: {
   dirtyPaths?: string[];
   images?: Array<{ path: string; name: string; mimeType: string; base64: string }>;
   executePlanEntryId?: string;
+  freshContext?: boolean;
 }): Promise<HarnessThread> {
   if (!isTauri()) {
     throw new Error('AI Agent requires the desktop application');
@@ -1664,11 +1680,79 @@ export async function harnessCancelTurn(threadId: string): Promise<boolean> {
 
 export async function harnessRespondApproval(
   approvalId: string,
-  decision: 'allow' | 'allow_session' | 'deny'
+  decision: 'allow' | 'allow_session' | 'deny' | string
 ): Promise<boolean> {
   if (!isTauri()) return false;
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<boolean>('harness_respond_approval', { approvalId, decision });
+}
+
+export async function harnessListWorktrees(
+  workspaceRoot: string
+): Promise<HarnessWorktreeInfo[]> {
+  if (!isTauri() || !workspaceRoot) return [];
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<HarnessWorktreeInfo[]>('harness_list_worktrees', { workspaceRoot });
+  } catch {
+    return [];
+  }
+}
+
+export async function harnessWorktreeHandoff(
+  threadId: string,
+  branch: string,
+  baseRef?: string
+): Promise<HarnessThread> {
+  if (!isTauri()) {
+    throw new Error('AI Agent requires the desktop application');
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<HarnessThread>('harness_worktree_handoff', {
+    threadId,
+    branch,
+    baseRef: baseRef || null,
+  });
+}
+
+export async function harnessTransferThread(request: {
+  threadId: string;
+  action: 'fork' | 'merge_back';
+  targetThreadId?: string;
+  title?: string;
+  upToEntryId?: string;
+}): Promise<HarnessThread> {
+  if (!isTauri()) {
+    throw new Error('AI Agent requires the desktop application');
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<HarnessThread>('harness_transfer_thread', { request });
+}
+
+export async function harnessListSchedules(): Promise<HarnessScheduledTask[]> {
+  if (!isTauri()) return [];
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<HarnessScheduledTask[]>('harness_list_schedules');
+  } catch {
+    return [];
+  }
+}
+
+export async function harnessSaveSchedule(
+  task: HarnessScheduledTask
+): Promise<HarnessScheduledTask[]> {
+  if (!isTauri()) return [];
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<HarnessScheduledTask[]>('harness_save_schedule', { task });
+}
+
+export async function harnessDeleteSchedule(
+  scheduleId: string
+): Promise<HarnessScheduledTask[]> {
+  if (!isTauri()) return [];
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<HarnessScheduledTask[]>('harness_delete_schedule', { scheduleId });
 }
 
 export async function harnessRevertTurn(

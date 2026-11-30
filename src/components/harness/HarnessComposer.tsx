@@ -1,13 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
+  AtSign,
   Bot,
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Cpu,
+  Edit3,
   FileCode2,
+  Image as ImageIcon,
   KeyRound,
   Paperclip,
+  RotateCcw,
   Search,
   Send,
   Shield,
@@ -15,7 +22,9 @@ import {
   Square,
   Star,
   Terminal,
+  Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import type { Translations } from '../../i18n/types';
 import type {
@@ -23,11 +32,22 @@ import type {
   AiProviderConfig,
   AiProviderId,
   HarnessPermissionMode,
+  HarnessQueuedMessage,
+  Locale,
+  WorkspaceEntry,
 } from '../../types';
 import { formatShortcut } from '../../utils/platform';
 
+export interface AttachedImageItem {
+  path: string;
+  name: string;
+  mimeType: string;
+  base64: string;
+}
+
 interface HarnessComposerProps {
   t: Translations;
+  locale?: Locale;
   disabled: boolean;
   isRunning: boolean;
   provider: string;
@@ -35,14 +55,29 @@ interface HarnessComposerProps {
   permissionMode: HarnessPermissionMode;
   aiConfig: AiProviderConfig;
   capabilities: AiCapabilities | null;
+  workspaceEntries?: WorkspaceEntry[];
   activeEditorFilePath?: string | null;
   activeEditorFileTitle?: string;
   initialDraft?: string;
+  queuedMessages?: HarnessQueuedMessage[];
   onClearInitialDraft?: () => void;
   onSelectProviderAndModel: (provider: AiProviderId, model: string) => void;
   onChangePermissionMode: (mode: HarnessPermissionMode) => void;
-  onSend: (content: string, contextFiles: string[]) => void;
+  onSend: (
+    content: string,
+    contextFiles: string[],
+    opts?: {
+      images?: AttachedImageItem[];
+      freshContext?: boolean;
+      mode?: 'auto' | 'queue' | 'steer';
+    }
+  ) => void;
   onStop: () => void;
+  onEditQueued?: (itemId: string, newText: string) => void;
+  onCancelQueued?: (itemId: string) => void;
+  onReorderQueued?: (itemId: string, direction: 'up' | 'down') => void;
+  onPromoteQueuedToSteer?: (itemId: string) => void;
+  onSlashAction?: (action: 'fork' | 'worktree' | 'delegate' | 'schedule') => void;
 }
 
 interface ProviderMeta {
@@ -222,6 +257,7 @@ function isProviderDetected(
 
 export const HarnessComposer: React.FC<HarnessComposerProps> = ({
   t,
+  locale = 'ja',
   disabled,
   isRunning,
   provider,
@@ -229,25 +265,43 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
   permissionMode,
   aiConfig,
   capabilities,
+  workspaceEntries = [],
   activeEditorFilePath,
   activeEditorFileTitle,
   initialDraft,
+  queuedMessages = [],
   onClearInitialDraft,
   onSelectProviderAndModel,
   onChangePermissionMode,
   onSend,
   onStop,
+  onEditQueued,
+  onCancelQueued,
+  onReorderQueued,
+  onPromoteQueuedToSteer,
+  onSlashAction,
 }) => {
+  const ja = locale === 'ja';
   const [text, setText] = useState('');
   const [attachActiveFile, setAttachActiveFile] = useState(false);
+  const [extraFiles, setExtraFiles] = useState<string[]>([]);
+  const [attachedImages, setAttachedImages] = useState<AttachedImageItem[]>([]);
+  const [freshContext, setFreshContext] = useState(false);
+
   const [modelPopoverOpen, setModelPopoverOpen] = useState(false);
   const [permPopoverOpen, setPermPopoverOpen] = useState(false);
+  const [filePickerOpen, setFilePickerOpen] = useState(false);
+  const [fileSearchQuery, setFileSearchQuery] = useState('');
   const [railFilter, setRailFilter] = useState<'all' | AiProviderId>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [editingQueueId, setEditingQueueId] = useState<string | null>(null);
+  const [editingQueueText, setEditingQueueText] = useState('');
 
   const modelPickerRef = useRef<HTMLDivElement | null>(null);
   const permPickerRef = useRef<HTMLDivElement | null>(null);
+  const filePickerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (initialDraft && initialDraft.trim().length > 0) {
@@ -257,7 +311,7 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
   }, [initialDraft, onClearInitialDraft]);
 
   useEffect(() => {
-    if (!modelPopoverOpen && !permPopoverOpen) return;
+    if (!modelPopoverOpen && !permPopoverOpen && !filePickerOpen) return;
     const handleMouseDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (modelPopoverOpen && modelPickerRef.current && !modelPickerRef.current.contains(target)) {
@@ -266,11 +320,15 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
       if (permPopoverOpen && permPickerRef.current && !permPickerRef.current.contains(target)) {
         setPermPopoverOpen(false);
       }
+      if (filePickerOpen && filePickerRef.current && !filePickerRef.current.contains(target)) {
+        setFilePickerOpen(false);
+      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setModelPopoverOpen(false);
         setPermPopoverOpen(false);
+        setFilePickerOpen(false);
       }
     };
     window.addEventListener('mousedown', handleMouseDown);
@@ -279,7 +337,7 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
       window.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [modelPopoverOpen, permPopoverOpen]);
+  }, [modelPopoverOpen, permPopoverOpen, filePickerOpen]);
 
   useEffect(() => {
     if (modelPopoverOpen) {
@@ -338,6 +396,75 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
     return rows;
   }, [railFilter, railProviders, capabilities, aiConfig.models, searchQuery]);
 
+  const filteredWorkspaceFiles = useMemo(() => {
+    const q = fileSearchQuery.trim().toLowerCase();
+    const filesOnly = workspaceEntries.filter((e) => !e.isDir);
+    if (!q) return filesOnly.slice(0, 80);
+    return filesOnly
+      .filter(
+        (e) =>
+          e.relativePath.toLowerCase().includes(q) ||
+          e.name.toLowerCase().includes(q)
+      )
+      .slice(0, 80);
+  }, [workspaceEntries, fileSearchQuery]);
+
+  const slashCommands = useMemo(() => {
+    const trimmed = text.trim();
+    if (!trimmed.startsWith('/') || trimmed.includes(' ') || trimmed.includes('\n')) {
+      return [];
+    }
+    const q = trimmed.slice(1).toLowerCase();
+    const all = [
+      {
+        cmd: '/plan',
+        desc: ja ? '計画（読み取り専用）モードに切替' : 'Switch to Plan (read-only) mode',
+        run: () => onChangePermissionMode('plan'),
+      },
+      {
+        cmd: '/approve',
+        desc: ja ? '編集ごとに承認モードに切替' : 'Switch to Approve Edits mode',
+        run: () => onChangePermissionMode('approve-edits'),
+      },
+      {
+        cmd: '/auto',
+        desc: ja ? '自動編集モードに切替' : 'Switch to Auto-Edit mode',
+        run: () => onChangePermissionMode('auto-edits'),
+      },
+      {
+        cmd: '/full',
+        desc: ja ? 'フルアクセスモードに切替' : 'Switch to Full Access mode',
+        run: () => onChangePermissionMode('full-access'),
+      },
+      {
+        cmd: '/clear',
+        desc: ja ? '新規コンテキストで次のターンを開始' : 'Start next turn with Fresh Context',
+        run: () => setFreshContext(true),
+      },
+      {
+        cmd: '/fork',
+        desc: ja ? 'このスレッドを新しいスレッドへフォーク' : 'Fork current thread',
+        run: () => onSlashAction?.('fork'),
+      },
+      {
+        cmd: '/worktree',
+        desc: ja ? 'Git Worktree へスレッドをハンドオフ' : 'Hand off thread to a Git Worktree',
+        run: () => onSlashAction?.('worktree'),
+      },
+      {
+        cmd: '/delegate',
+        desc: ja ? '子エージェントにサブタスクを委任' : 'Delegate subtask to a child agent',
+        run: () => onSlashAction?.('delegate'),
+      },
+      {
+        cmd: '/schedule',
+        desc: ja ? 'スケジュール定期実行を設定' : 'Configure scheduled agent tasks',
+        run: () => onSlashAction?.('schedule'),
+      },
+    ];
+    return all.filter((c) => c.cmd.slice(1).startsWith(q));
+  }, [text, ja, onChangePermissionMode, onSlashAction]);
+
   const permOptions: Array<{ id: HarnessPermissionMode; label: string }> = [
     { id: 'plan', label: t.harness.permPlan },
     { id: 'approve-edits', label: t.harness.permApprove },
@@ -351,13 +478,54 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
     ? model.trim()
     : `${currentProviderMeta.shortLabel} (Auto)`;
 
-  const handleSubmit = () => {
+  const readImageFile = (file: File) => {
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = dataUrl.indexOf(',');
+      const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+      if (!base64) return;
+      const fileWithPath = file as File & { path?: string };
+      setAttachedImages((prev) => [
+        ...prev,
+        {
+          path: fileWithPath.path || file.name,
+          name: file.name || `image-${Date.now()}.png`,
+          mimeType: file.type || 'image/png',
+          base64,
+        },
+      ]);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = (sendMode: 'auto' | 'queue' | 'steer' = 'auto') => {
     const trimmed = text.trim();
-    if (!trimmed || disabled || isRunning) return;
-    const files =
-      attachActiveFile && activeEditorFilePath ? [activeEditorFilePath] : [];
-    onSend(trimmed, files);
+    if ((!trimmed && attachedImages.length === 0) || disabled) return;
+
+    // Check if user typed an exact slash command
+    if (slashCommands.length === 1 && slashCommands[0].cmd === trimmed.toLowerCase()) {
+      slashCommands[0].run();
+      setText('');
+      return;
+    }
+
+    const fileSet = new Set<string>(extraFiles);
+    if (attachActiveFile && activeEditorFilePath) {
+      fileSet.add(activeEditorFilePath);
+    }
+    const effectiveMode: 'auto' | 'queue' | 'steer' =
+      sendMode === 'auto' && isRunning ? 'queue' : sendMode;
+
+    onSend(trimmed, Array.from(fileSet), {
+      images: attachedImages,
+      freshContext,
+      mode: effectiveMode,
+    });
     setText('');
+    setAttachedImages([]);
+    setFreshContext(false);
   };
 
   const renderProviderIcon = (kind: ProviderMeta['kind']) => {
@@ -368,27 +536,318 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
 
   return (
     <div className="harness-composer-wrap">
-      <div className="harness-composer-box">
-        {attachActiveFile && activeEditorFilePath && (
-          <div className="harness-context-chips" style={{ marginTop: 0 }}>
-            <span className="harness-file-chip">
-              <FileCode2 size={11} />
-              <span>{activeEditorFileTitle || activeEditorFilePath.split(/[/\\]/).pop()}</span>
-              <button
-                type="button"
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'inherit',
-                  padding: 0,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                }}
-                onClick={() => setAttachActiveFile(false)}
-              >
-                <X size={11} />
-              </button>
+      {/* Queued Messages Bar (T3 Queue) */}
+      {queuedMessages.length > 0 && (
+        <div
+          style={{
+            marginBottom: 8,
+            padding: '8px 10px',
+            borderRadius: 8,
+            border: '1px solid var(--border-subtle)',
+            background: 'var(--bg-elevated)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: 11,
+              fontWeight: 600,
+              color: 'var(--fg-secondary)',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Clock size={12} style={{ color: '#f59e0b' }} />
+              <span>
+                {ja
+                  ? `送信キュー (${queuedMessages.length} 件待機中 — 現在のターン完了後に自動実行)`
+                  : `Queued Messages (${queuedMessages.length} waiting — auto-runs after current turn)`}
+              </span>
             </span>
+          </div>
+
+          {queuedMessages.map((qm, idx) => (
+            <div
+              key={qm.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '5px 8px',
+                borderRadius: 6,
+                background: 'var(--bg-primary)',
+                border: '1px solid var(--border-subtle)',
+                fontSize: 12,
+              }}
+            >
+              <span style={{ fontSize: 10.5, color: 'var(--fg-muted)', fontWeight: 600 }}>
+                #{idx + 1}
+              </span>
+              {editingQueueId === qm.id ? (
+                <input
+                  type="text"
+                  value={editingQueueText}
+                  autoFocus
+                  onChange={(e) => setEditingQueueText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && editingQueueText.trim()) {
+                      onEditQueued?.(qm.id, editingQueueText.trim());
+                      setEditingQueueId(null);
+                    }
+                    if (e.key === 'Escape') setEditingQueueId(null);
+                  }}
+                  onBlur={() => {
+                    if (editingQueueText.trim()) {
+                      onEditQueued?.(qm.id, editingQueueText.trim());
+                    }
+                    setEditingQueueId(null);
+                  }}
+                  style={{
+                    flex: 1,
+                    fontSize: 12,
+                    padding: '2px 6px',
+                    borderRadius: 4,
+                    border: '1px solid var(--accent)',
+                    background: 'var(--bg-elevated)',
+                    color: 'var(--fg-primary)',
+                  }}
+                />
+              ) : (
+                <span
+                  style={{
+                    flex: 1,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    color: 'var(--fg-primary)',
+                  }}
+                  title={qm.text}
+                >
+                  {qm.text}
+                </span>
+              )}
+
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                {onPromoteQueuedToSteer && (
+                  <button
+                    type="button"
+                    className="mini-pill-btn"
+                    style={{ fontSize: 10.5, padding: '2px 6px' }}
+                    title={
+                      ja
+                        ? '現在のターンに割り込んで今すぐ送信 (Steer)'
+                        : 'Promote to Steer (interrupt & send now)'
+                    }
+                    onClick={() => onPromoteQueuedToSteer(qm.id)}
+                  >
+                    <Zap size={10} />
+                    <span>{ja ? '今すぐ割込' : 'Steer'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="icon-btn"
+                  style={{ width: 22, height: 22 }}
+                  disabled={idx === 0}
+                  onClick={() => onReorderQueued?.(qm.id, 'up')}
+                  title={ja ? '上へ移動' : 'Move up'}
+                >
+                  <ArrowUp size={11} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  style={{ width: 22, height: 22 }}
+                  disabled={idx === queuedMessages.length - 1}
+                  onClick={() => onReorderQueued?.(qm.id, 'down')}
+                  title={ja ? '下へ移動' : 'Move down'}
+                >
+                  <ArrowDown size={11} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  style={{ width: 22, height: 22 }}
+                  onClick={() => {
+                    setEditingQueueId(qm.id);
+                    setEditingQueueText(qm.text);
+                  }}
+                  title={ja ? '編集' : 'Edit'}
+                >
+                  <Edit3 size={11} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  style={{ width: 22, height: 22, color: '#ef4444' }}
+                  onClick={() => onCancelQueued?.(qm.id)}
+                  title={ja ? 'キャンセル' : 'Cancel'}
+                >
+                  <Trash2 size={11} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div
+        className="harness-composer-box"
+        onDragOver={(e) => {
+          e.preventDefault();
+        }}
+        onDrop={(e) => {
+          if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            let handledImage = false;
+            for (let i = 0; i < e.dataTransfer.files.length; i++) {
+              const f = e.dataTransfer.files[i];
+              if (f.type.startsWith('image/')) {
+                handledImage = true;
+                readImageFile(f);
+              } else {
+                const fp = (f as File & { path?: string }).path;
+                if (fp) {
+                  handledImage = true;
+                  setExtraFiles((prev) => (prev.includes(fp) ? prev : [...prev, fp]));
+                }
+              }
+            }
+            if (handledImage) e.preventDefault();
+          }
+        }}
+      >
+        {/* Slash Commands Suggestion Bar */}
+        {slashCommands.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 6,
+              padding: '4px 6px',
+              marginBottom: 6,
+              borderRadius: 6,
+              background: 'var(--bg-primary)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            {slashCommands.map((sc) => (
+              <button
+                key={sc.cmd}
+                type="button"
+                className="mini-pill-btn"
+                onClick={() => {
+                  sc.run();
+                  setText('');
+                }}
+              >
+                <strong style={{ color: 'var(--accent)' }}>{sc.cmd}</strong>
+                <span style={{ color: 'var(--fg-muted)', marginLeft: 4 }}>{sc.desc}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Attached Context Files, Images & Fresh Context Chips */}
+        {((attachActiveFile && activeEditorFilePath) ||
+          extraFiles.length > 0 ||
+          attachedImages.length > 0 ||
+          freshContext) && (
+          <div className="harness-context-chips" style={{ marginTop: 0, flexWrap: 'wrap' }}>
+            {freshContext && (
+              <span
+                className="harness-file-chip"
+                style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}
+              >
+                <RotateCcw size={11} />
+                <span>{ja ? '新規コンテキスト (/clear)' : 'Fresh Context (/clear)'}</span>
+                <button
+                  type="button"
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'inherit',
+                    padding: 0,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                  }}
+                  onClick={() => setFreshContext(false)}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            )}
+
+            {attachActiveFile && activeEditorFilePath && (
+              <span className="harness-file-chip">
+                <FileCode2 size={11} />
+                <span>{activeEditorFileTitle || activeEditorFilePath.split(/[/\\]/).pop()}</span>
+                <button
+                  type="button"
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'inherit',
+                    padding: 0,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                  }}
+                  onClick={() => setAttachActiveFile(false)}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            )}
+
+            {extraFiles.map((fp) => {
+              const name = fp.split(/[/\\]/).pop() || fp;
+              return (
+                <span key={fp} className="harness-file-chip" title={fp}>
+                  <FileCode2 size={11} />
+                  <span>{name}</span>
+                  <button
+                    type="button"
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      color: 'inherit',
+                      padding: 0,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                    }}
+                    onClick={() => setExtraFiles((prev) => prev.filter((x) => x !== fp))}
+                  >
+                    <X size={11} />
+                  </button>
+                </span>
+              );
+            })}
+
+            {attachedImages.map((img, i) => (
+              <span key={`${img.name}-${i}`} className="harness-file-chip">
+                <ImageIcon size={11} />
+                <span>{img.name}</span>
+                <button
+                  type="button"
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'inherit',
+                    padding: 0,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                  }}
+                  onClick={() =>
+                    setAttachedImages((prev) => prev.filter((_, idx) => idx !== i))
+                  }
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
           </div>
         )}
 
@@ -396,27 +855,67 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
           className="harness-composer-textarea"
           value={text}
           disabled={disabled}
-          placeholder={formatShortcut(t.harness.composerPlaceholder)}
-          onChange={(e) => setText(e.target.value)}
+          placeholder={formatShortcut(
+            isRunning
+              ? ja
+                ? '実行中に追加入力してキュー追加 (⌘+Enter) または割込送信… (/ でコマンド)'
+                : 'Type to queue next turn (⌘+Enter) or steer running turn… (/ for commands)'
+              : t.harness.composerPlaceholder
+          )}
+          onChange={(e) => {
+            const val = e.target.value;
+            setText(val);
+            if (val.endsWith('@')) {
+              setFilePickerOpen(true);
+              setFileSearchQuery('');
+            }
+          }}
+          onPaste={(e) => {
+            if (e.clipboardData && e.clipboardData.files && e.clipboardData.files.length > 0) {
+              for (let i = 0; i < e.clipboardData.files.length; i++) {
+                const f = e.clipboardData.files[i];
+                if (f.type.startsWith('image/')) {
+                  readImageFile(f);
+                }
+              }
+            }
+          }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
               e.preventDefault();
-              handleSubmit();
+              handleSubmit(isRunning ? 'queue' : 'auto');
             }
           }}
         />
 
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const files = e.target.files;
+            if (!files) return;
+            for (let i = 0; i < files.length; i++) {
+              readImageFile(files[i]);
+            }
+            e.target.value = '';
+          }}
+        />
+
         <div className="harness-composer-footer">
-          <div className="harness-composer-controls">
+          <div className="harness-composer-controls" style={{ flexWrap: 'wrap' }}>
             {/* Compact Model & Provider Picker Pill */}
             <div className="harness-picker-wrap" ref={modelPickerRef}>
               <button
                 type="button"
                 className={`harness-picker-pill ${modelPopoverOpen ? 'is-open' : ''}`}
-                disabled={disabled || isRunning}
+                disabled={disabled}
                 onClick={() => {
                   setPermPopoverOpen(false);
+                  setFilePickerOpen(false);
                   setModelPopoverOpen((v) => !v);
                 }}
                 title={`${currentProviderMeta.label}${model ? ` · ${model}` : ''}`}
@@ -539,9 +1038,10 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
               <button
                 type="button"
                 className={`harness-picker-pill is-subtle ${permPopoverOpen ? 'is-open' : ''}`}
-                disabled={disabled || isRunning}
+                disabled={disabled}
                 onClick={() => {
                   setModelPopoverOpen(false);
+                  setFilePickerOpen(false);
                   setPermPopoverOpen((v) => !v);
                 }}
               >
@@ -572,6 +1072,79 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
               )}
             </div>
 
+            {/* @File Picker Popover */}
+            <div className="harness-picker-wrap" ref={filePickerRef}>
+              <button
+                type="button"
+                className={`mini-pill-btn ${filePickerOpen || extraFiles.length > 0 ? 'is-active' : ''}`}
+                disabled={disabled}
+                onClick={() => {
+                  setModelPopoverOpen(false);
+                  setPermPopoverOpen(false);
+                  setFilePickerOpen((v) => !v);
+                }}
+                title={ja ? 'ワークスペース内のファイルを添付 (@)' : 'Attach workspace files (@)'}
+              >
+                <AtSign size={11} />
+                <span>{ja ? 'ファイル追加' : 'Add File'}</span>
+              </button>
+
+              {filePickerOpen && (
+                <div
+                  className="harness-perm-popover"
+                  style={{ minWidth: 260, maxHeight: 260, display: 'flex', flexDirection: 'column' }}
+                >
+                  <div className="harness-model-search-row" style={{ padding: '4px 8px' }}>
+                    <Search size={12} style={{ color: 'var(--fg-secondary)' }} />
+                    <input
+                      type="text"
+                      className="harness-model-search-input"
+                      autoFocus
+                      placeholder={ja ? 'ファイルを検索…' : 'Search files…'}
+                      value={fileSearchQuery}
+                      onChange={(e) => setFileSearchQuery(e.target.value)}
+                    />
+                  </div>
+                  <div style={{ overflowY: 'auto', maxHeight: 210 }}>
+                    {filteredWorkspaceFiles.length === 0 ? (
+                      <div style={{ padding: 10, fontSize: 11.5, color: 'var(--fg-muted)' }}>
+                        {ja ? 'ファイルが見つかりません' : 'No files found'}
+                      </div>
+                    ) : (
+                      filteredWorkspaceFiles.map((f) => {
+                        const isAdded = extraFiles.includes(f.path);
+                        return (
+                          <button
+                            key={f.path}
+                            type="button"
+                            className={`harness-model-row ${isAdded ? 'is-selected' : ''}`}
+                            onClick={() => {
+                              setExtraFiles((prev) =>
+                                prev.includes(f.path)
+                                  ? prev.filter((x) => x !== f.path)
+                                  : [...prev, f.path]
+                              );
+                              setText((prev) => (prev.endsWith('@') ? prev.slice(0, -1) : prev));
+                              setFilePickerOpen(false);
+                            }}
+                          >
+                            <FileCode2 size={12} />
+                            <span
+                              className="harness-model-row-name"
+                              style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}
+                            >
+                              {f.relativePath}
+                            </span>
+                            {isAdded && <Check size={12} style={{ color: 'var(--accent)' }} />}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {activeEditorFilePath && (
               <button
                 type="button"
@@ -584,20 +1157,70 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
                 <span>{t.harness.attachActiveFile}</span>
               </button>
             )}
+
+            <button
+              type="button"
+              className={`mini-pill-btn ${attachedImages.length > 0 ? 'is-active' : ''}`}
+              disabled={disabled}
+              onClick={() => imageInputRef.current?.click()}
+              title={ja ? '画像を添付（貼り付け・ドロップも可）' : 'Attach image (paste/drop supported)'}
+            >
+              <ImageIcon size={11} />
+              <span>{ja ? '画像' : 'Image'}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`mini-pill-btn ${freshContext ? 'is-active' : ''}`}
+              disabled={disabled}
+              onClick={() => setFreshContext((v) => !v)}
+              title={
+                ja
+                  ? '以前の文脈をリセットして新しいセッションとして送信 (/clear)'
+                  : 'Send with fresh context without prior conversation history (/clear)'
+              }
+            >
+              <RotateCcw size={11} />
+              <span>/clear</span>
+            </button>
           </div>
 
-          <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {isRunning ? (
-              <button type="button" className="harness-stop-btn" onClick={onStop}>
-                <Square size={12} />
-                <span>{t.harness.stopBtn}</span>
-              </button>
+              <>
+                {text.trim() && (
+                  <>
+                    <button
+                      type="button"
+                      className="secondary-btn compact-btn"
+                      onClick={() => handleSubmit('queue')}
+                      title={ja ? '現在のターン完了後に自動実行するキューへ追加' : 'Queue for next turn'}
+                    >
+                      <Clock size={12} />
+                      <span>{ja ? 'キュー追加' : 'Queue'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="primary-btn compact-btn"
+                      onClick={() => handleSubmit('steer')}
+                      title={ja ? '現在のターンを中断して今すぐ送信 (Steer/Restart)' : 'Interrupt and send now (Steer)'}
+                    >
+                      <Zap size={12} />
+                      <span>{ja ? '割込送信' : 'Steer'}</span>
+                    </button>
+                  </>
+                )}
+                <button type="button" className="harness-stop-btn" onClick={onStop}>
+                  <Square size={12} />
+                  <span>{t.harness.stopBtn}</span>
+                </button>
+              </>
             ) : (
               <button
                 type="button"
                 className="harness-send-btn"
-                disabled={disabled || !text.trim()}
-                onClick={handleSubmit}
+                disabled={disabled || (!text.trim() && attachedImages.length === 0)}
+                onClick={() => handleSubmit('auto')}
               >
                 <Send size={12} />
                 <span>{t.harness.sendBtn}</span>

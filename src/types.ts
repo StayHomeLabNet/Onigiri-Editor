@@ -735,9 +735,48 @@ export interface HarnessThread {
   providerSessionId?: string | null;
   status: HarnessThreadStatus;
   unread: boolean;
+  pinned?: boolean;
+  settled?: boolean;
+  archived?: boolean;
+  snoozedUntil?: number | null;
+  parentThreadId?: string | null;
+  prUrls?: string[];
+  issueUrls?: string[];
   createdAt: number;
   updatedAt: number;
   turnCount: number;
+}
+
+export interface HarnessWorktreeInfo {
+  path: string;
+  branch?: string | null;
+  headSha?: string | null;
+  isMain: boolean;
+}
+
+export interface HarnessQueuedMessage {
+  id: string;
+  text: string;
+  contextFiles: string[];
+  images: Array<{ path: string; name: string; mimeType: string; base64: string }>;
+  freshContext?: boolean;
+  createdAt: number;
+}
+
+export interface HarnessScheduledTask {
+  id: string;
+  title: string;
+  prompt: string;
+  workspaceRoot: string;
+  threadId?: string | null;
+  scheduleType: 'interval' | 'fixed_time' | 'once' | string;
+  everyMs?: number | null;
+  timeOfDay?: string | null;
+  runAt?: number | null;
+  enabled: boolean;
+  lastRunAt?: number | null;
+  nextRunAt?: number | null;
+  createdAt: number;
 }
 
 export interface TurnChangedFile {
@@ -821,6 +860,29 @@ export type HarnessTimelineEntry =
       diffPreview?: string | null;
       decision?: 'allow' | 'allow_session' | 'deny' | string | null;
       isDirtyConflict: boolean;
+      timestamp: number;
+    }
+  | {
+      kind: 'question_request';
+      id: string;
+      turnId: string;
+      questionId: string;
+      question: string;
+      options: string[];
+      multiSelect: boolean;
+      answer?: string | null;
+      timestamp: number;
+    }
+  | {
+      kind: 'delegated_task';
+      id: string;
+      turnId: string;
+      childThreadId: string;
+      title: string;
+      role?: string | null;
+      isolation: string;
+      status: string;
+      summary?: string | null;
       timestamp: number;
     }
   | {

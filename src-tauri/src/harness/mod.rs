@@ -17,8 +17,9 @@ use store::HarnessStore;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::{oneshot, watch};
 use types::{
-    HarnessCreateThreadRequest, HarnessEvent, HarnessSendMessageRequest, HarnessStorageSummary,
-    HarnessThread, HarnessUpdateThreadRequest, TimelineEntry,
+    HarnessCreateThreadRequest, HarnessEvent, HarnessScheduledTask, HarnessSendMessageRequest,
+    HarnessStorageSummary, HarnessThread, HarnessTransferRequest, HarnessUpdateThreadRequest,
+    HarnessWorktreeInfo, TimelineEntry,
 };
 
 pub struct HarnessState {
@@ -123,6 +124,9 @@ fn collect_prior_conversation(entries: &[TimelineEntry]) -> Vec<(String, String)
     let mut out = Vec::new();
     for entry in entries {
         match entry {
+            TimelineEntry::Notice { id, .. } if id.starts_with("notice-fresh-") => {
+                out.clear();
+            }
             TimelineEntry::UserMessage { content, .. } => {
                 if !content.trim().is_empty() {
                     out.push(("user".to_string(), content.clone()));
@@ -137,6 +141,67 @@ fn collect_prior_conversation(entries: &[TimelineEntry]) -> Vec<(String, String)
         }
     }
     out
+}
+
+fn create_git_worktree_dir(
+    store: &HarnessStore,
+    workspace_root: &str,
+    thread_id: &str,
+    branch: &str,
+    base_ref: Option<&str>,
+) -> Result<(String, String), String> {
+    let branch_trimmed = branch.trim();
+    if branch_trimmed.is_empty() {
+        return Err("Branch name is required for a Git worktree.".to_string());
+    }
+    let safe_branch: String = branch_trimmed
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let wt_root = store.worktrees_dir();
+    std::fs::create_dir_all(&wt_root)
+        .map_err(|e| format!("Failed to create worktrees dir: {}", e))?;
+    let wt_dir = wt_root.join(format!("{}-{}", thread_id, safe_branch));
+    if wt_dir.exists() {
+        let _ = std::fs::remove_dir_all(&wt_dir);
+    }
+    let wt_str = wt_dir.to_string_lossy().to_string();
+
+    // Check if branch already exists locally
+    let check_branch = std::process::Command::new("git")
+        .args(["-C", workspace_root, "rev-parse", "--verify", branch_trimmed])
+        .output();
+    let branch_exists = check_branch.map(|o| o.status.success()).unwrap_or(false);
+
+    let mut cmd = std::process::Command::new("git");
+    cmd.args(["-C", workspace_root, "worktree", "add"]);
+    if branch_exists {
+        cmd.args([&wt_str, branch_trimmed]);
+    } else {
+        cmd.args(["-b", branch_trimmed, &wt_str]);
+        if let Some(bref) = base_ref.map(str::trim).filter(|s| !s.is_empty()) {
+            cmd.arg(bref);
+        }
+    }
+
+    let output = cmd
+        .output()
+        .map_err(|e| format!("Failed to run git worktree add: {}", e))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(if stderr.is_empty() {
+            "git worktree add failed.".to_string()
+        } else {
+            stderr
+        });
+    }
+    Ok((wt_str, branch_trimmed.to_string()))
 }
 
 #[tauri::command]
@@ -164,7 +229,35 @@ pub fn harness_create_thread(
         now,
         (now % 65535) as u16 ^ (std::process::id() as u16)
     );
-    let branch = detect_git_branch(&ws);
+
+    let (worktree_path, branch) = if request.create_worktree.unwrap_or(false) {
+        let req_branch = request
+            .branch
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("agent/{}", &id[id.len().saturating_sub(8)..]));
+        let (wt_path, actual_branch) = create_git_worktree_dir(
+            &store,
+            &ws,
+            &id,
+            &req_branch,
+            request.base_ref.as_deref(),
+        )?;
+        (Some(wt_path), Some(actual_branch))
+    } else if let Some(existing_wt) = request
+        .worktree_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let br = detect_git_branch(existing_wt).or_else(|| request.branch.clone());
+        (Some(existing_wt.to_string()), br)
+    } else {
+        (None, detect_git_branch(&ws))
+    };
+
     let perm = request
         .permission_mode
         .as_deref()
@@ -182,7 +275,7 @@ pub fn harness_create_thread(
             .unwrap_or("New Thread")
             .to_string(),
         workspace_root: ws,
-        worktree_path: None,
+        worktree_path,
         branch,
         provider: request.provider,
         model: request.model,
@@ -190,6 +283,13 @@ pub fn harness_create_thread(
         provider_session_id: None,
         status: "idle".to_string(),
         unread: false,
+        pinned: false,
+        settled: false,
+        archived: false,
+        snoozed_until: None,
+        parent_thread_id: request.parent_thread_id,
+        pr_urls: Vec::new(),
+        issue_urls: Vec::new(),
         created_at: now,
         updated_at: now,
         turn_count: 0,
@@ -243,7 +343,35 @@ pub fn harness_update_thread(
         if let Some(unread) = request.unread {
             t.unread = unread;
         }
-        t.branch = detect_git_branch(&t.workspace_root);
+        if let Some(pinned) = request.pinned {
+            t.pinned = pinned;
+        }
+        if let Some(settled) = request.settled {
+            t.settled = settled;
+        }
+        if let Some(archived) = request.archived {
+            t.archived = archived;
+        }
+        if request.clear_snooze {
+            t.snoozed_until = None;
+        } else if let Some(until) = request.snoozed_until {
+            t.snoozed_until = Some(until);
+        }
+        if let Some(prs) = request.pr_urls {
+            t.pr_urls = prs;
+        }
+        if let Some(issues) = request.issue_urls {
+            t.issue_urls = issues;
+        }
+        if request.clear_session {
+            t.provider_session_id = None;
+        }
+        let eff_ws = t
+            .worktree_path
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&t.workspace_root);
+        t.branch = detect_git_branch(eff_ws);
         let cloned = t.clone();
         store.save_threads(&guard)?;
         cloned
@@ -562,9 +690,19 @@ pub async fn harness_send_message(
         if t.turn_count == 0 && (t.title == "New Thread" || t.title == "新しいスレッド") {
             t.title = derive_thread_title(&prompt_trimmed);
         }
+        if request.fresh_context {
+            t.provider_session_id = None;
+        }
 
-        // Enforce single concurrent write-thread per workspace folder
-        let ws_key = normalize_ws_key(&t.workspace_root);
+        let eff_ws = t
+            .worktree_path
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&t.workspace_root)
+            .to_string();
+
+        // Enforce single concurrent write-thread per effective workspace folder / worktree
+        let ws_key = normalize_ws_key(&eff_ws);
         let mut downgraded = false;
         if t.permission_mode != "plan" {
             let mut wl = state.active_write_workspaces.lock().unwrap();
@@ -580,8 +718,9 @@ pub async fn harness_send_message(
         t.turn_count += 1;
         t.status = "running".to_string();
         t.unread = false;
+        t.settled = false;
         t.updated_at = now;
-        t.branch = detect_git_branch(&t.workspace_root);
+        t.branch = detect_git_branch(&eff_ws);
         let cloned = t.clone();
         store.save_threads(&tg)?;
         (cloned, downgraded)
@@ -601,8 +740,30 @@ pub async fn harness_send_message(
         },
     );
 
+    if request.fresh_context {
+        let fresh_notice = TimelineEntry::Notice {
+            id: format!("notice-fresh-{}", turn_id),
+            turn_id: turn_id.clone(),
+            level: "info".to_string(),
+            message: "Started a fresh context session (/clear). Prior turns in this thread are excluded from provider context.".to_string(),
+            timestamp: now,
+        };
+        let _ = store.upsert_entry(&request.thread_id, fresh_notice.clone());
+        let _ = app.emit(
+            "harness-event",
+            HarnessEvent::EntryUpserted {
+                thread_id: request.thread_id.clone(),
+                entry: fresh_notice,
+            },
+        );
+    }
+
     let existing_timeline = store.load_timeline(&request.thread_id);
-    let prior_messages = collect_prior_conversation(&existing_timeline);
+    let prior_messages = if request.fresh_context {
+        Vec::new()
+    } else {
+        collect_prior_conversation(&existing_timeline)
+    };
 
     // Record user message
     let user_entry = TimelineEntry::UserMessage {
@@ -658,7 +819,12 @@ pub async fn harness_send_message(
 
     tokio::spawn(async move {
         let thread_id = thread_for_task.id.clone();
-        let ws_root = thread_for_task.workspace_root.clone();
+        let ws_root = thread_for_task
+            .worktree_path
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&thread_for_task.workspace_root)
+            .to_string();
         let ws_key = normalize_ws_key(&ws_root);
         let is_plan = effective_permission_mode == "plan";
 
@@ -853,7 +1019,12 @@ pub async fn harness_send_message(
                 t.status = final_status.to_string();
                 t.unread = true;
                 t.updated_at = now_ms();
-                t.branch = detect_git_branch(&t.workspace_root);
+                let eff_ws = t
+                    .worktree_path
+                    .as_deref()
+                    .filter(|s| !s.trim().is_empty())
+                    .unwrap_or(&t.workspace_root);
+                t.branch = detect_git_branch(eff_ws);
                 if let Some(sid) = new_sid {
                     t.provider_session_id = Some(sid);
                 }
@@ -871,4 +1042,345 @@ pub async fn harness_send_message(
     });
 
     Ok(thread_snapshot)
+}
+
+#[tauri::command]
+pub fn harness_list_worktrees(workspace_root: String) -> Result<Vec<HarnessWorktreeInfo>, String> {
+    let ws = workspace_root.trim();
+    if ws.is_empty() {
+        return Ok(Vec::new());
+    }
+    let output = std::process::Command::new("git")
+        .args(["-C", ws, "worktree", "list", "--porcelain"])
+        .output()
+        .map_err(|e| format!("Failed to run git worktree list: {}", e))?;
+    if !output.status.success() {
+        return Ok(Vec::new());
+    }
+    let raw = String::from_utf8_lossy(&output.stdout);
+    let mut list = Vec::new();
+    let mut cur_path: Option<String> = None;
+    let mut cur_head: Option<String> = None;
+    let mut cur_branch: Option<String> = None;
+
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            if let Some(p) = cur_path.take() {
+                let is_main = list.is_empty();
+                list.push(HarnessWorktreeInfo {
+                    path: p,
+                    branch: cur_branch.take(),
+                    head_sha: cur_head.take(),
+                    is_main,
+                });
+            }
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("worktree ") {
+            cur_path = Some(rest.trim().to_string());
+        } else if let Some(rest) = trimmed.strip_prefix("HEAD ") {
+            cur_head = Some(rest.trim().chars().take(8).collect());
+        } else if let Some(rest) = trimmed.strip_prefix("branch ") {
+            let b = rest.trim().strip_prefix("refs/heads/").unwrap_or(rest.trim());
+            cur_branch = Some(b.to_string());
+        }
+    }
+    if let Some(p) = cur_path.take() {
+        let is_main = list.is_empty();
+        list.push(HarnessWorktreeInfo {
+            path: p,
+            branch: cur_branch.take(),
+            head_sha: cur_head.take(),
+            is_main,
+        });
+    }
+    Ok(list)
+}
+
+#[tauri::command]
+pub fn harness_worktree_handoff(
+    app: AppHandle,
+    state: State<'_, HarnessState>,
+    thread_id: String,
+    branch: String,
+    base_ref: Option<String>,
+) -> Result<HarnessThread, String> {
+    let store = state.ensure_store(&app);
+    let ws_root = {
+        let guard = state.threads.lock().unwrap();
+        let t = guard
+            .iter()
+            .find(|t| t.id == thread_id)
+            .ok_or_else(|| "Thread not found.".to_string())?;
+        t.workspace_root.clone()
+    };
+
+    let (wt_path, actual_branch) =
+        create_git_worktree_dir(&store, &ws_root, &thread_id, &branch, base_ref.as_deref())?;
+
+    let updated = {
+        let mut guard = state.threads.lock().unwrap();
+        let t = guard
+            .iter_mut()
+            .find(|t| t.id == thread_id)
+            .ok_or_else(|| "Thread not found.".to_string())?;
+        t.worktree_path = Some(wt_path.clone());
+        t.branch = Some(actual_branch.clone());
+        t.updated_at = now_ms();
+        let cloned = t.clone();
+        store.save_threads(&guard)?;
+        cloned
+    };
+
+    let notice = TimelineEntry::Notice {
+        id: format!("notice-wt-{}", now_ms()),
+        turn_id: format!("wt-{}", now_ms()),
+        level: "info".to_string(),
+        message: format!(
+            "Handed off thread to isolated Git worktree on branch '{}' ({})",
+            actual_branch, wt_path
+        ),
+        timestamp: now_ms(),
+    };
+    let _ = store.upsert_entry(&thread_id, notice.clone());
+    let _ = app.emit(
+        "harness-event",
+        HarnessEvent::EntryUpserted {
+            thread_id: thread_id.clone(),
+            entry: notice,
+        },
+    );
+    let _ = app.emit(
+        "harness-event",
+        HarnessEvent::ThreadUpdated {
+            thread: updated.clone(),
+        },
+    );
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn harness_transfer_thread(
+    app: AppHandle,
+    state: State<'_, HarnessState>,
+    request: HarnessTransferRequest,
+) -> Result<HarnessThread, String> {
+    let store = state.ensure_store(&app);
+    let now = now_ms();
+    let source = {
+        let guard = state.threads.lock().unwrap();
+        guard
+            .iter()
+            .find(|t| t.id == request.thread_id)
+            .cloned()
+            .ok_or_else(|| "Source thread not found.".to_string())?
+    };
+    let source_entries = store.load_timeline(&source.id);
+
+    if request.action == "fork" {
+        let new_id = format!(
+            "hthread-{}-{:04x}",
+            now,
+            (now % 65535) as u16 ^ (std::process::id() as u16)
+        );
+        let forked_entries: Vec<TimelineEntry> =
+            if let Some(up_to) = request.up_to_entry_id.as_deref().filter(|s| !s.is_empty()) {
+                let mut slice = Vec::new();
+                for e in source_entries {
+                    let eid = e.id().to_string();
+                    slice.push(e);
+                    if eid == up_to {
+                        break;
+                    }
+                }
+                slice
+            } else {
+                source_entries
+            };
+
+        let mut forked_timeline = forked_entries;
+        forked_timeline.push(TimelineEntry::Notice {
+            id: format!("notice-fork-{}", now),
+            turn_id: format!("fork-{}", now),
+            level: "info".to_string(),
+            message: format!("Forked context from thread '{}'.", source.title),
+            timestamp: now,
+        });
+        store.save_timeline(&new_id, &forked_timeline)?;
+
+        let new_title = request
+            .title
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("{} (Fork)", source.title));
+
+        let new_thread = HarnessThread {
+            id: new_id,
+            title: new_title,
+            workspace_root: source.workspace_root.clone(),
+            worktree_path: source.worktree_path.clone(),
+            branch: source.branch.clone(),
+            provider: source.provider.clone(),
+            model: source.model.clone(),
+            permission_mode: source.permission_mode.clone(),
+            provider_session_id: None,
+            status: "idle".to_string(),
+            unread: false,
+            pinned: false,
+            settled: false,
+            archived: false,
+            snoozed_until: None,
+            parent_thread_id: Some(source.id.clone()),
+            pr_urls: source.pr_urls.clone(),
+            issue_urls: source.issue_urls.clone(),
+            created_at: now,
+            updated_at: now,
+            turn_count: source.turn_count,
+        };
+
+        let all_threads = {
+            let mut guard = state.threads.lock().unwrap();
+            guard.insert(0, new_thread.clone());
+            store.save_threads(&guard)?;
+            guard.clone()
+        };
+        let _ = app.emit(
+            "harness-event",
+            HarnessEvent::ThreadsChanged {
+                threads: all_threads,
+            },
+        );
+        Ok(new_thread)
+    } else if request.action == "merge_back" {
+        let target_id = request
+            .target_thread_id
+            .clone()
+            .or_else(|| source.parent_thread_id.clone())
+            .ok_or_else(|| "Target thread is required for merge_back.".to_string())?;
+
+        let last_assistant = source_entries
+            .iter()
+            .rev()
+            .find_map(|e| match e {
+                TimelineEntry::AssistantMessage { content, .. } if !content.trim().is_empty() => {
+                    Some(content.clone())
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| "(No assistant summary found)".to_string());
+
+        let changed_files: Vec<String> = source_entries
+            .iter()
+            .filter_map(|e| match e {
+                TimelineEntry::TurnDiff {
+                    files, reverted, ..
+                } if !*reverted => {
+                    Some(files.iter().map(|f| f.relative_path.clone()).collect::<Vec<_>>())
+                }
+                _ => None,
+            })
+            .flatten()
+            .collect();
+
+        let summary_md = if changed_files.is_empty() {
+            format!(
+                "**Merged Context from `{}`**\n\n{}",
+                source.title, last_assistant
+            )
+        } else {
+            format!(
+                "**Merged Context from `{}`**\n- Changed files: `{}`\n\n{}",
+                source.title,
+                changed_files.join("`, `"),
+                last_assistant
+            )
+        };
+
+        let merged_entry = TimelineEntry::AssistantMessage {
+            id: format!("merged-{}-{}", source.id, now),
+            turn_id: format!("merge-{}", now),
+            content: summary_md,
+            model: Some(format!("Merged ({})", source.title)),
+            streaming: false,
+            timestamp: now,
+        };
+        store.upsert_entry(&target_id, merged_entry.clone())?;
+        let _ = app.emit(
+            "harness-event",
+            HarnessEvent::EntryUpserted {
+                thread_id: target_id.clone(),
+                entry: merged_entry,
+            },
+        );
+
+        let updated_target = {
+            let mut guard = state.threads.lock().unwrap();
+            for t in guard.iter_mut() {
+                if t.id == source.id {
+                    t.settled = true;
+                    t.updated_at = now;
+                }
+            }
+            let target = guard
+                .iter_mut()
+                .find(|t| t.id == target_id)
+                .ok_or_else(|| "Target thread not found.".to_string())?;
+            target.updated_at = now;
+            let cloned = target.clone();
+            store.save_threads(&guard)?;
+            cloned
+        };
+        let all_threads = state.threads.lock().unwrap().clone();
+        let _ = app.emit(
+            "harness-event",
+            HarnessEvent::ThreadsChanged {
+                threads: all_threads,
+            },
+        );
+        Ok(updated_target)
+    } else {
+        Err(format!("Unsupported transfer action: {}", request.action))
+    }
+}
+
+#[tauri::command]
+pub fn harness_list_schedules(
+    app: AppHandle,
+    state: State<'_, HarnessState>,
+) -> Vec<HarnessScheduledTask> {
+    let store = state.ensure_store(&app);
+    store.load_schedules()
+}
+
+#[tauri::command]
+pub fn harness_save_schedule(
+    app: AppHandle,
+    state: State<'_, HarnessState>,
+    task: HarnessScheduledTask,
+) -> Result<Vec<HarnessScheduledTask>, String> {
+    let store = state.ensure_store(&app);
+    let mut schedules = store.load_schedules();
+    if let Some(existing) = schedules.iter_mut().find(|s| s.id == task.id) {
+        *existing = task;
+    } else {
+        schedules.insert(0, task);
+    }
+    store.save_schedules(&schedules)?;
+    Ok(schedules)
+}
+
+#[tauri::command]
+pub fn harness_delete_schedule(
+    app: AppHandle,
+    state: State<'_, HarnessState>,
+    schedule_id: String,
+) -> Result<Vec<HarnessScheduledTask>, String> {
+    let store = state.ensure_store(&app);
+    let mut schedules = store.load_schedules();
+    schedules.retain(|s| s.id != schedule_id);
+    store.save_schedules(&schedules)?;
+    Ok(schedules)
 }

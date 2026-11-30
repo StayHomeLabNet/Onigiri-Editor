@@ -7,12 +7,17 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCopy,
+  ExternalLink,
   FileCode2,
   FolderOpen,
   GitCompare,
+  GitFork,
+  HelpCircle,
+  Image as ImageIcon,
   Loader2,
   Play,
   RotateCcw,
+  Send,
   ShieldAlert,
   Sparkles,
   Terminal,
@@ -22,6 +27,7 @@ import type { Translations } from '../../i18n/types';
 import type {
   HarnessThread,
   HarnessTimelineEntry,
+  Locale,
   TurnChangedFile,
 } from '../../types';
 import { renderMarkdownToHtml } from '../../utils/markdown';
@@ -29,6 +35,7 @@ import { isTauri } from '../../utils/platform';
 
 interface ThreadTimelineProps {
   t: Translations;
+  locale?: Locale;
   workspaceRoot: string | null;
   activeFilePath?: string | null;
   thread: HarnessThread | null;
@@ -36,12 +43,14 @@ interface ThreadTimelineProps {
   onChooseFolder: () => void;
   onUseCurrentFileFolder?: () => void;
   onExecutePlan: (entryId: string, rawPlan: string) => void;
-  onRespondApproval: (approvalId: string, decision: 'allow' | 'allow_session' | 'deny') => void;
+  onRespondApproval: (approvalId: string, decision: 'allow' | 'allow_session' | 'deny' | string) => void;
   onAcceptDiff: (diffEntryId: string) => void;
   onRevertDiff: (diffEntryId: string) => void;
   onInspectFile: (filePath: string) => void;
   onInspectDiffFile: (file: TurnChangedFile) => void;
   onCopyText: (text: string) => void;
+  onForkFromEntry?: (entryId: string) => void;
+  onSelectChildThread?: (childThreadId: string) => void;
 }
 
 const MarkdownBubble: React.FC<{ markdown: string }> = ({ markdown }) => {
@@ -75,6 +84,7 @@ const MarkdownBubble: React.FC<{ markdown: string }> = ({ markdown }) => {
 
 export const ThreadTimeline: React.FC<ThreadTimelineProps> = ({
   t,
+  locale = 'ja',
   workspaceRoot,
   activeFilePath,
   thread,
@@ -88,9 +98,14 @@ export const ThreadTimeline: React.FC<ThreadTimelineProps> = ({
   onInspectFile,
   onInspectDiffFile,
   onCopyText,
+  onForkFromEntry,
+  onSelectChildThread,
 }) => {
+  const ja = locale === 'ja';
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [selectedQuestionOpts, setSelectedQuestionOpts] = useState<Record<string, string[]>>({});
+  const [customQuestionAnswers, setCustomQuestionAnswers] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -166,8 +181,21 @@ export const ThreadTimeline: React.FC<ThreadTimelineProps> = ({
               case 'user_message':
                 return (
                   <div key={entry.id} className="harness-user-card">
-                    <div>{entry.content}</div>
-                    {entry.contextFiles.length > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <div style={{ flex: 1 }}>{entry.content}</div>
+                      {onForkFromEntry && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ width: 22, height: 22, opacity: 0.7, flexShrink: 0 }}
+                          title={ja ? 'この時点からスレッドをフォーク' : 'Fork thread from this point'}
+                          onClick={() => onForkFromEntry(entry.id)}
+                        >
+                          <GitFork size={11} />
+                        </button>
+                      )}
+                    </div>
+                    {(entry.contextFiles.length > 0 || entry.imagesCount > 0) && (
                       <div className="harness-context-chips">
                         {entry.contextFiles.map((fp) => {
                           const name = fp.split(/[/\\]/).pop() || fp;
@@ -184,6 +212,14 @@ export const ThreadTimeline: React.FC<ThreadTimelineProps> = ({
                             </button>
                           );
                         })}
+                        {entry.imagesCount > 0 && (
+                          <span className="harness-file-chip">
+                            <ImageIcon size={11} />
+                            <span>
+                              {entry.imagesCount} {ja ? '枚の画像' : 'image(s)'}
+                            </span>
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
@@ -257,16 +293,29 @@ export const ThreadTimeline: React.FC<ThreadTimelineProps> = ({
                         <span>{entry.model || thread?.provider || 'Assistant'}</span>
                         {entry.streaming && <Loader2 size={11} className="harness-spin" />}
                       </span>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        style={{ width: 24, height: 24 }}
-                        onClick={() => onCopyText(entry.content)}
-                        title={t.actions.copy}
-                        aria-label={t.actions.copy}
-                      >
-                        <ClipboardCopy size={12} />
-                      </button>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        {onForkFromEntry && !entry.streaming && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 24, height: 24 }}
+                            onClick={() => onForkFromEntry(entry.id)}
+                            title={ja ? 'この回答までを新しいスレッドへフォーク' : 'Fork thread up to this response'}
+                          >
+                            <GitFork size={12} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ width: 24, height: 24 }}
+                          onClick={() => onCopyText(entry.content)}
+                          title={t.actions.copy}
+                          aria-label={t.actions.copy}
+                        >
+                          <ClipboardCopy size={12} />
+                        </button>
+                      </div>
                     </div>
                     <MarkdownBubble markdown={entry.content} />
                   </div>
@@ -435,6 +484,145 @@ export const ThreadTimeline: React.FC<ThreadTimelineProps> = ({
                         >
                           <RotateCcw size={12} />
                           <span>{t.harness.revertTurnBtn}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+
+              case 'question_request': {
+                const resolved = Boolean(entry.answer);
+                const selectedOpts = selectedQuestionOpts[entry.questionId] || [];
+                const customAns = customQuestionAnswers[entry.questionId] || '';
+
+                const toggleOpt = (opt: string) => {
+                  if (resolved) return;
+                  if (!entry.multiSelect) {
+                    onRespondApproval(entry.questionId, opt);
+                    return;
+                  }
+                  setSelectedQuestionOpts((prev) => {
+                    const cur = prev[entry.questionId] || [];
+                    const next = cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt];
+                    return { ...prev, [entry.questionId]: next };
+                  });
+                };
+
+                const submitQuestion = () => {
+                  const parts = [...selectedOpts];
+                  if (customAns.trim()) parts.push(customAns.trim());
+                  const finalAnswer = parts.join(', ');
+                  if (!finalAnswer) return;
+                  onRespondApproval(entry.questionId, finalAnswer);
+                };
+
+                return (
+                  <div key={entry.id} className="harness-approval-card">
+                    <div className="harness-card-head">
+                      <span className="harness-card-title">
+                        <HelpCircle size={15} style={{ color: 'var(--accent)' }} />
+                        <span>{ja ? 'AIエージェントからの確認・質問' : 'Question from AI Agent'}</span>
+                      </span>
+                      {entry.answer && (
+                        <span className="harness-branch-chip">{entry.answer}</span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 13, color: 'var(--fg-primary)', margin: '6px 0 10px' }}>
+                      {entry.question}
+                    </div>
+                    {!resolved && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {entry.options.length > 0 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {entry.options.map((opt) => {
+                              const isSel = selectedOpts.includes(opt);
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  className={isSel ? 'primary-btn compact-btn' : 'secondary-btn compact-btn'}
+                                  onClick={() => toggleOpt(opt)}
+                                >
+                                  {entry.multiSelect && isSel && <Check size={11} />}
+                                  <span>{opt}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <input
+                            type="text"
+                            value={customAns}
+                            onChange={(e) =>
+                              setCustomQuestionAnswers((prev) => ({
+                                ...prev,
+                                [entry.questionId]: e.target.value,
+                              }))
+                            }
+                            placeholder={
+                              ja ? '回答を入力（または上の選択肢をクリック）…' : 'Type an answer or pick an option above…'
+                            }
+                            style={{
+                              flex: 1,
+                              fontSize: 12,
+                              padding: '5px 8px',
+                              borderRadius: 6,
+                              border: '1px solid var(--border-subtle)',
+                              background: 'var(--bg-primary)',
+                              color: 'var(--fg-primary)',
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                submitQuestion();
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="primary-btn compact-btn"
+                            disabled={!customAns.trim() && selectedOpts.length === 0}
+                            onClick={submitQuestion}
+                          >
+                            <Send size={11} />
+                            <span>{ja ? '回答を送信' : 'Respond'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              case 'delegated_task':
+                return (
+                  <div key={entry.id} className="harness-plan-card">
+                    <div className="harness-card-head">
+                      <span className="harness-card-title">
+                        <Bot size={14} style={{ color: 'var(--accent)' }} />
+                        <span>
+                          {ja ? '委任サブエージェント' : 'Delegated Subagent'}: {entry.title}
+                        </span>
+                      </span>
+                      <span className="harness-branch-chip">
+                        {entry.role || 'general'} · {entry.isolation} · {entry.status}
+                      </span>
+                    </div>
+                    {entry.summary && (
+                      <div style={{ fontSize: 12.5, color: 'var(--fg-secondary)', marginTop: 4 }}>
+                        {entry.summary}
+                      </div>
+                    )}
+                    {onSelectChildThread && (
+                      <div className="harness-card-actions" style={{ marginTop: 8 }}>
+                        <button
+                          type="button"
+                          className="secondary-btn compact-btn"
+                          onClick={() => onSelectChildThread(entry.childThreadId)}
+                        >
+                          <ExternalLink size={12} />
+                          <span>{ja ? '子スレッドを開く' : 'Open Child Thread'}</span>
                         </button>
                       </div>
                     )}

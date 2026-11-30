@@ -6603,6 +6603,9 @@ export function App() {
             threads={harness.threads}
             activeThread={harness.activeThread}
             activeTimeline={harness.activeTimeline}
+            activeQueue={harness.activeQueue}
+            queuedByThread={harness.queuedByThread}
+            schedules={harness.schedules}
             capabilities={harness.capabilities}
             initialDraft={harnessInitialDraft}
             onClearInitialDraft={() => setHarnessInitialDraft('')}
@@ -6635,11 +6638,17 @@ export function App() {
                 void openWorkspaceFolderPath(target.workspaceRoot);
               }
             }}
-            onCreateThread={() => {
+            onCreateThread={(opts) => {
               const root = harness.activeThread?.workspaceRoot || workspaceRoot;
               if (root) {
-                void harness
-                  .createNewThread(root, { title: t.harness.newThread })
+                return harness
+                  .createNewThread(root, {
+                    title: opts?.title || t.harness.newThread,
+                    createWorktree: opts?.createWorktree,
+                    branch: opts?.branch,
+                    baseRef: opts?.baseRef,
+                    parentThreadId: opts?.parentThreadId,
+                  })
                   .catch((err) => notify(formatErrorMessage(err)));
               }
             }}
@@ -6648,6 +6657,18 @@ export function App() {
             }}
             onUpdateThreadSettings={harness.updateThreadSettings}
             onSendPrompt={harness.sendPrompt}
+            onSteerPrompt={harness.steerPrompt}
+            onEnqueuePrompt={harness.enqueuePrompt}
+            onEditQueuedPrompt={harness.editQueuedPrompt}
+            onCancelQueuedPrompt={harness.cancelQueuedPrompt}
+            onReorderQueuedPrompt={harness.reorderQueuedPrompt}
+            onPromoteQueuedToSteer={harness.promoteQueuedToSteer}
+            onTransferThread={harness.transferThread}
+            onListWorktrees={harness.listWorktrees}
+            onHandoffToWorktree={harness.handoffToWorktree}
+            onSaveSchedule={harness.saveSchedule}
+            onDeleteSchedule={harness.deleteSchedule}
+            onRunScheduleNow={harness.runScheduleNow}
             onCancelTurn={harness.cancelTurn}
             onRespondApproval={harness.respondApproval}
             onAcceptTurn={harness.acceptTurn}

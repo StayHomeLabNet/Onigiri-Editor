@@ -256,6 +256,29 @@ fn build_tool_schemas_json(is_plan: bool) -> Vec<Value> {
                 "required": ["query"]
             }
         }),
+        json!({
+            "name": "ask_user_question",
+            "description": "Ask the user a clarifying multiple-choice or open-ended question when a decision would materially change the result, and wait for their answer.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "question": {
+                        "type": "string",
+                        "description": "The question to ask the user."
+                    },
+                    "options": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Suggested answer options (put recommended option first)."
+                    },
+                    "multi_select": {
+                        "type": "boolean",
+                        "description": "Whether the user can select multiple options."
+                    }
+                },
+                "required": ["question"]
+            }
+        }),
     ];
 
     if !is_plan {
@@ -446,6 +469,81 @@ async fn wait_for_user_approval(
     Ok(decision)
 }
 
+async fn wait_for_user_question(
+    ctx: &mut ApiTurnContext,
+    question: &str,
+    options: Vec<String>,
+    multi_select: bool,
+) -> Result<String, String> {
+    let question_id = format!("qreq-{}-{}", ctx.turn_id, now_ms());
+    let entry_id = format!("entry-{}", question_id);
+    let (tx, rx) = oneshot::channel::<String>();
+
+    {
+        let mut guard = ctx
+            .approvals_lock
+            .lock()
+            .map_err(|_| "Question state lock poisoned".to_string())?;
+        guard.insert(question_id.clone(), tx);
+    }
+
+    emit_entry(
+        &ctx.app,
+        &ctx.store,
+        &ctx.thread_id,
+        TimelineEntry::QuestionRequest {
+            id: entry_id.clone(),
+            turn_id: ctx.turn_id.clone(),
+            question_id: question_id.clone(),
+            question: question.to_string(),
+            options: options.clone(),
+            multi_select,
+            answer: None,
+            timestamp: now_ms(),
+        },
+    );
+    set_thread_status(ctx, "waiting_approval");
+
+    let answer_res = tokio::select! {
+        _ = async {
+            while !*ctx.cancel_rx.borrow() {
+                if ctx.cancel_rx.changed().await.is_err() {
+                    std::future::pending::<()>().await;
+                }
+            }
+        } => {
+            if let Ok(mut guard) = ctx.approvals_lock.lock() {
+                guard.remove(&question_id);
+            }
+            Err("CLI_CANCELLED".to_string())
+        }
+        res = rx => {
+            res.map_err(|_| "Question request cancelled".to_string())
+        }
+    };
+
+    set_thread_status(ctx, "running");
+    let answer = answer_res?;
+
+    emit_entry(
+        &ctx.app,
+        &ctx.store,
+        &ctx.thread_id,
+        TimelineEntry::QuestionRequest {
+            id: entry_id,
+            turn_id: ctx.turn_id.clone(),
+            question_id,
+            question: question.to_string(),
+            options,
+            multi_select,
+            answer: Some(answer.clone()),
+            timestamp: now_ms(),
+        },
+    );
+
+    Ok(answer)
+}
+
 async fn execute_single_tool(
     ctx: &mut ApiTurnContext,
     call: &ParsedToolCall,
@@ -471,6 +569,10 @@ async fn execute_single_tool(
         "run_command" => {
             let cmd = call.args.get("command").and_then(|v| v.as_str()).unwrap_or("");
             format!("Run command: {}", truncate_chars(cmd, 100))
+        }
+        "ask_user_question" => {
+            let q = call.args.get("question").and_then(|v| v.as_str()).unwrap_or("");
+            format!("Ask user: {}", truncate_chars(q, 90))
         }
         other => other.to_string(),
     };
@@ -621,6 +723,38 @@ async fn execute_single_tool(
                 } else {
                     Ok((matches.join("\n"), None, false))
                 }
+            }
+        }
+
+        "ask_user_question" => {
+            let question = call
+                .args
+                .get("question")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            let options: Vec<String> = call
+                .args
+                .get("options")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.trim().to_string()))
+                        .filter(|s| !s.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default();
+            let multi_select = call
+                .args
+                .get("multi_select")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if question.is_empty() {
+                Ok(("Error: question cannot be empty.".to_string(), None, true))
+            } else {
+                let ans = wait_for_user_question(ctx, &question, options, multi_select).await?;
+                Ok((format!("User response: {}", ans), None, false))
             }
         }
 

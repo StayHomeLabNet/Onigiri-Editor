@@ -1,4 +1,4 @@
-use super::types::{HarnessStorageSummary, HarnessThread, TimelineEntry};
+use super::types::{HarnessScheduledTask, HarnessStorageSummary, HarnessThread, TimelineEntry};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -20,8 +20,16 @@ impl HarnessStore {
         self.base_dir.join("snapshots")
     }
 
+    pub fn worktrees_dir(&self) -> PathBuf {
+        self.base_dir.join("worktrees")
+    }
+
     fn threads_file(&self) -> PathBuf {
         self.base_dir.join("threads.json")
+    }
+
+    fn schedules_file(&self) -> PathBuf {
+        self.base_dir.join("schedules.json")
     }
 
     fn timelines_dir(&self) -> PathBuf {
@@ -62,6 +70,24 @@ impl HarnessStore {
         let tmp = self.base_dir.join("threads.json.tmp");
         fs::write(&tmp, json).map_err(|e| format!("Failed to write threads tmp: {}", e))?;
         fs::rename(&tmp, &target).map_err(|e| format!("Failed to commit threads.json: {}", e))
+    }
+
+    pub fn load_schedules(&self) -> Vec<HarnessScheduledTask> {
+        let path = self.schedules_file();
+        let Ok(raw) = fs::read_to_string(&path) else {
+            return Vec::new();
+        };
+        serde_json::from_str::<Vec<HarnessScheduledTask>>(&raw).unwrap_or_default()
+    }
+
+    pub fn save_schedules(&self, schedules: &[HarnessScheduledTask]) -> Result<(), String> {
+        self.ensure_dirs()?;
+        let json = serde_json::to_string_pretty(schedules)
+            .map_err(|e| format!("Failed to serialize schedules: {}", e))?;
+        let target = self.schedules_file();
+        let tmp = self.base_dir.join("schedules.json.tmp");
+        fs::write(&tmp, json).map_err(|e| format!("Failed to write schedules tmp: {}", e))?;
+        fs::rename(&tmp, &target).map_err(|e| format!("Failed to commit schedules.json: {}", e))
     }
 
     pub fn load_timeline(&self, thread_id: &str) -> Vec<TimelineEntry> {
