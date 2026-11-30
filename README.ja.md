@@ -11,13 +11,13 @@
     <a href="#主な機能">主な機能</a> ・
     <a href="#動作環境">動作環境</a> ・
     <a href="#ビルド">ビルド</a> ・
-    <a href="#v157-の更新内容">v1.5.7 の更新内容</a> ・
+    <a href="#v158-の更新内容">v1.5.8 の更新内容</a> ・
     <a href="#基本的な使い方">基本的な使い方</a> ・
     <a href="#ダウンロード">ダウンロード</a> ・
     <a href="#ライセンス">ライセンス</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-1.5.7-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-1.5.8-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 初回起動時は OS の言語設定を自動判定し、**8言語**（**English** / **日本語** / **简体中文** / **繁體中文** / **한국어** / **Español** / **Français** / **Deutsch**）の中から最適な UI とネイティブメニューバーで起動します。
 
-現在のバージョン: `v1.5.7`
+現在のバージョン: `v1.5.8`
 
 ## 主な機能
 
@@ -100,7 +100,23 @@ npx tsc --noEmit && npm run build
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
 
-## v1.5.7 の更新内容
+## v1.5.8 の更新内容
+
+- **セキュリティ強化（13件）**:
+  - **プレビュー／静的サーバーの保護**: `.env*`・`.git/`・秘密鍵（`*.pem`/`*.key`/`id_rsa` 等）・SQLite DB 等のドットファイル／機密ファイルを遮断し、`canonicalize()` によるシンボリックリンク境界検証・50MB 上限・`nosniff`/`no-referrer` ヘッダーを追加。LAN 公開時は安全な拡張子許可リストを強制します。
+  - **コマンド／シェルインジェクション対策**: Windows の URL 起動を `cmd /C start` から `rundll32 url.dll,FileProtocolHandler`＋厳密 URL 検証へ変更。セットアップスクリプトを `printf '%s\n'` シングルクォートエスケープ＆一意 `0o700` ファイル（`create_new`）化。Quick Scripts のシェルエスケープ、D&D パスの制御文字・改行除去＆シェル別クォート、ターミナルリンクの `http:`/`https:` 限定外部起動を実装。
+  - **CSP・XSS・SSRF 防御**: `tauri.conf.json` の `script-src` から `'unsafe-inline'` を除去し、`DiagramPreviewPane` / `SlidePresentationModal` に SVG サニタイズとエラー表示エスケープを適用。`fetch_url_content` でプライベート／ループバック／CGNAT／ULA／射影 IPv6 および DNS 解決後 IP を遮断し、ストリーミング 5MB 上限を強制。旧 `terminal_run_command` / `terminal_kill_command` を削除しました。
+  - **API キー保護・アップデータ・依存修正**: デスクトップ版 AI API キーを `localStorage` 平文保存からバックエンド保護ストレージ（Unix `0o600` / Windows DPAPI）へ移行。アップデータのキャッシュ済み SHA-256 自動検証と `tar` パストラバーサル検査を追加し、`capabilities/default.json` を `["main", "win-*"]` へ限定、`katex` を `0.19.1` へ更新（`npm audit` 脆弱性 0 件）。
+- **バグ・安定性修正（10件）**:
+  - **PTY ライフサイクル＆操作性**: `respawn()` 時の generation レースとゾンビ回収・アプリ終了時一括終了を修正。フォルダ選択後の初期タブ `cwd` 同期、分割ペインタブクリック時のレイアウト破損、イベントリスナーリーク、非表示タブへの誤リサイズを修正。`Ctrl+W`/`Ctrl+T` がシェル／vim に届くようショートカットをプラットフォーム別に分離し、Markdown `▶ Run` の初回出力待機＋複数行確認ダイアログ、プレビュー HTTP サーバーの `+` ファイル名 404 修正＆5秒タイムアウト、スクリーンショット一時ファイル RAII 削除、スプレッドシート `expandRange` の 50,000 セル上限を実装しました。
+
+<details>
+<summary>以前のリリース: v1.5.7</summary>
+
+- **本格 PTY 統合ターミナル（`portable-pty` + `xterm.js`）**: 対話シェル、マルチタブ、境界ドラッグ分割、シェル選択、OSC 7 `cwd` 追従、`file:line` ジャンプ、コードブロック `▶ Run`、サイドバー「統合ターミナルで開く」、AI チャット連携。
+- **最近開いたフォルダ・ファイルのピン留め＆右クリックメニュー**: ピン留め／解除ボタンおよび右クリックメニュー対応。
+
+</details>
 
 - **本格 PTY 統合ターミナル（`portable-pty` + `xterm.js`）**:
   - **フルインタラクティブシェル対応**: `vim`・`less`・`npm init`・各種 CLI などの対話操作、ANSI 256色 / Truecolor、macOS/Linux ログインシェル起動（`-l -i`）による PATH 引き継ぎ、Windows Shift_JIS/CP932 フォールバックに対応しました。

@@ -11,13 +11,13 @@
     <a href="#key-features">Key Features</a> ・
     <a href="#requirements">Requirements</a> ・
     <a href="#build">Build</a> ・
-    <a href="#whats-new-in-v157">What's New in v1.5.7</a> ・
+    <a href="#whats-new-in-v158">What's New in v1.5.8</a> ・
     <a href="#quick-start">Quick Start</a> ・
     <a href="#downloads">Downloads</a> ・
     <a href="#license">License</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-1.5.7-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-1.5.8-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 On first launch, it automatically detects the OS language across **8 supported languages** (**English**, **日本語**, **简体中文**, **繁體中文**, **한국어**, **Español**, **Français**, **Deutsch**) and switches both the UI and the native application menu bar accordingly.
 
-Current version: `v1.5.7`
+Current version: `v1.5.8`
 
 ## Key Features
 
@@ -100,7 +100,23 @@ npx tsc --noEmit && npm run build
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
 
-## What's New in v1.5.7
+## What's New in v1.5.8
+
+- **Security Hardening (13 Fixes)**:
+  - **Preview & Static Server Protection**: Blocks dotfiles and sensitive files (`.env*`, `.git/`, `*.pem`, `*.key`, `id_rsa`, SQLite DBs) in Live Preview and Project Static Servers, enforces `canonicalize()` symlink boundary checks, adds `X-Content-Type-Options: nosniff` / `Referrer-Policy: no-referrer`, and restricts LAN mode to an explicit safe asset extension allowlist.
+  - **Command & Shell Injection Prevention**: Replaced Windows `cmd /C start` URL launching with `rundll32 url.dll,FileProtocolHandler` + strict URL parsing; hardened setup scripts with `printf '%s\n'` single-quote escaping and unique `0o700` temp files (`create_new`); added shell escaping for Quick Scripts, newline/control-char stripping and per-shell quoting for D&D paths, and `http:`/`https:`-only `openInExternalBrowser` routing for terminal links.
+  - **CSP, XSS & SSRF Defense**: Removed `'unsafe-inline'` from `script-src` in `tauri.conf.json`, applied `sanitizeRenderedSvg` to `DiagramPreviewPane` and `SlidePresentationModal`, escaped Slide error fallbacks, blocked private/loopback/CGNAT/ULA/IPv4-mapped IPv6 & DNS-resolved SSRF targets with a streaming 5MB cap in `fetch_url_content`, and removed legacy `terminal_run_command` / `terminal_kill_command`.
+  - **Protected API Key Storage, Updater & Dependencies**: Migrated desktop AI API keys out of `localStorage` into backend protected storage (`0o600` on Unix / DPAPI `CurrentUser` on Windows), enforced cached SHA-256 verification and `tar` path-traversal inspection in the updater, scoped `capabilities/default.json` to `["main", "win-*"]`, and upgraded `katex` to `0.19.1` (`npm audit`: 0 vulnerabilities).
+- **Bug & Stability Fixes (10 Fixes)**:
+  - **PTY Lifecycle & Terminal UX**: Fixed `respawn()` generation races and zombie reaping, added app-exit PTY cleanup, synced newly opened `workspaceRoot` into unspawned initial tabs, fixed split-pane tab-click layout corruption, fixed listener leaks and hidden-tab `fontSize` resize, separated `Ctrl` vs `Cmd` / `Ctrl+Shift` shortcuts so `Ctrl+W`/`Ctrl+T` reach shell/vim, added first-output waiting and multi-line confirmation for Markdown `▶ Run`, fixed `+` filenames & 5s read timeouts in preview HTTP servers, added RAII temp cleanup for screenshots, and clamped spreadsheet `expandRange` to 50,000 cells to prevent OOM freezes.
+
+<details>
+<summary>Previous release: v1.5.7</summary>
+
+- **Full PTY Integrated Terminal (`portable-pty` + `xterm.js`)**: Interactive shell, multi-tab management, split panes with draggable divider, shell profiles, OSC 7 `cwd` tracking, `file:line` links, Markdown `▶ Run`, Sidebar **Open in Integrated Terminal**, and 1-click **Ask AI** prompt insertion.
+- **Recent Folders & Files Pinning / Context Menu**: Pin/Unpin toggle buttons and right-click context menus.
+
+</details>
 
 - **Full PTY Integrated Terminal (`portable-pty` + `xterm.js`)**:
   - **Real Interactive Shell**: Supports interactive CLIs (`vim`, `less`, `npm init`, `claude`, `codex`, etc.), ANSI 256-color/truecolor, login shell PATH inheritance (`-l -i` on macOS/Linux), and Windows Shift_JIS/CP932 fallback.
