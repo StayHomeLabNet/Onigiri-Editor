@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import type { ThemeId } from '../types';
 import type { Translations } from '../i18n/types';
-import { renderMarkdownToHtml, splitMarkdownSlides } from '../utils/markdown';
+import { escapeHtmlText, renderMarkdownToHtml, splitMarkdownSlides } from '../utils/markdown';
+import { sanitizeRenderedSvg } from '../utils/sanitizeSvg';
 import { resolveImageSrc } from '../utils/platform';
 
 interface SlidePresentationModalProps {
@@ -64,7 +65,7 @@ export const SlidePresentationModal: React.FC<SlidePresentationModalProps> = ({
         if (!cancelled) setRenderedSlides(htmlList);
       })
       .catch(() => {
-        if (!cancelled) setRenderedSlides(slides.map((s) => `<pre>${s}</pre>`));
+        if (!cancelled) setRenderedSlides(slides.map((s) => `<pre>${escapeHtmlText(s)}</pre>`));
       });
     return () => {
       cancelled = true;
@@ -113,7 +114,7 @@ export const SlidePresentationModal: React.FC<SlidePresentationModalProps> = ({
                 if (cancelled || !pre.parentElement) return;
                 const wrapper = document.createElement('div');
                 wrapper.className = 'slide-mermaid-wrap';
-                wrapper.innerHTML = svg;
+                wrapper.innerHTML = sanitizeRenderedSvg(svg);
                 pre.replaceWith(wrapper);
               })
               .catch(() => {

@@ -885,14 +885,28 @@ export function evaluateSpreadsheetGrid(rawRows: string[][]): EvaluatedGrid {
     }
   };
 
+  const maxDataRow = Math.max(0, rawRows.length - 1);
+  const maxDataCol = Math.max(
+    0,
+    rawRows.reduce((m, row) => Math.max(m, row.length), 0) - 1
+  );
+  const MAX_RANGE_CELLS = 50_000;
+
   const expandRange = (startRef: string, endRef: string): Scalar[] => {
     const s = parseCellRef(startRef);
     const e = parseCellRef(endRef);
     if (!s || !e) throw new FormulaEvalError('#REF!');
     const rMin = Math.min(s.row, e.row);
-    const rMax = Math.max(s.row, e.row);
+    const rMax = Math.min(Math.max(s.row, e.row), maxDataRow);
     const cMin = Math.min(s.col, e.col);
-    const cMax = Math.max(s.col, e.col);
+    const cMax = Math.min(Math.max(s.col, e.col), maxDataCol);
+    if (rMin > rMax || cMin > cMax) {
+      return [];
+    }
+    const cellCount = (rMax - rMin + 1) * (cMax - cMin + 1);
+    if (cellCount > MAX_RANGE_CELLS) {
+      throw new FormulaEvalError('#REF!');
+    }
     const out: Scalar[] = [];
     for (let r = rMin; r <= rMax; r++) {
       for (let c = cMin; c <= cMax; c++) {

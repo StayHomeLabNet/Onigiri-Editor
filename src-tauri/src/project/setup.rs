@@ -167,11 +167,16 @@ pub async fn assist_project_setup(
 
     match action.as_str() {
         "open-url" => {
-            let target_url = url
+            let raw_url = url
                 .as_deref()
                 .map(str::trim)
-                .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
                 .ok_or_else(|| "Invalid documentation/download URL".to_string())?;
+            let parsed_url = url::Url::parse(raw_url)
+                .map_err(|_| "Invalid documentation/download URL".to_string())?;
+            if !matches!(parsed_url.scheme(), "http" | "https") {
+                return Err("Invalid documentation/download URL".to_string());
+            }
+            let target_url = parsed_url.as_str();
             #[cfg(target_os = "macos")]
             {
                 Command::new("open")
@@ -181,7 +186,8 @@ pub async fn assist_project_setup(
             }
             #[cfg(target_os = "windows")]
             {
-                let mut c = new_background_command("cmd", &["/C", "start", "", target_url]);
+                let mut c =
+                    new_background_command("rundll32", &["url.dll,FileProtocolHandler", target_url]);
                 c.spawn()
                     .map_err(|e| format!("Failed to open URL: {}", e))?;
             }
@@ -354,25 +360,37 @@ fi
                 };
 
                 let quoted_root = root_path.replace('\'', "'\\''");
-                let script_path = env::temp_dir().join("onigiri_project_setup.command");
+                let quoted_cmd = cmd_str.replace('\'', "'\\''");
+                let quoted_path = extended_path().replace('\'', "'\\''");
+                let stamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let script_path = env::temp_dir().join(format!(
+                    "onigiri_project_setup_{}_{}.command",
+                    std::process::id(),
+                    stamp
+                ));
                 let script_body = format!(
-                    "#!/bin/zsh\nexport PATH=\"{}\"\ncd '{}' || exit 1\necho \"=== Onigiri Editor Project Setup ===\"\necho \"Folder: {}\"\necho \"> {}\"\necho \"\"\n{}\n{}\necho \"\"\necho \"完了したら Onigiri Editor に戻り「環境を再チェック」をクリックしてください。\"\n",
-                    extended_path().replace('"', "\\\""),
+                    "#!/bin/zsh\nexport PATH='{}'\ncd '{}' || exit 1\nprintf '%s\\n' '=== Onigiri Editor Project Setup ==='\nprintf 'Folder: %s\\n' '{}'\nprintf '> %s\\n\\n' '{}'\n{}\n{}\nprintf '\\n%s\\n' '完了したら Onigiri Editor に戻り「環境を再チェック」をクリックしてください。'\n",
+                    quoted_path,
                     quoted_root,
                     quoted_root,
-                    cmd_str.replace('"', "\\\""),
+                    quoted_cmd,
                     brew_bootstrap,
                     cmd_str
                 );
-                fs::write(&script_path, script_body)
-                    .map_err(|e| format!("Failed to write setup script: {}", e))?;
                 {
-                    use std::os::unix::fs::PermissionsExt;
-                    let mut perms = fs::metadata(&script_path)
-                        .map_err(|e| e.to_string())?
-                        .permissions();
-                    perms.set_mode(0o755);
-                    fs::set_permissions(&script_path, perms).map_err(|e| e.to_string())?;
+                    use std::io::Write;
+                    use std::os::unix::fs::OpenOptionsExt;
+                    let mut f = fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .mode(0o700)
+                        .open(&script_path)
+                        .map_err(|e| format!("Failed to write setup script: {}", e))?;
+                    f.write_all(script_body.as_bytes())
+                        .map_err(|e| format!("Failed to write setup script: {}", e))?;
                 }
                 Command::new("open")
                     .args(["-a", "Terminal", &script_path.to_string_lossy()])
@@ -450,24 +468,36 @@ fi
             #[cfg(all(unix, not(target_os = "macos")))]
             {
                 let quoted_root = root_path.replace('\'', "'\\''");
-                let script_path = env::temp_dir().join("onigiri_project_setup.sh");
+                let quoted_cmd = cmd_str.replace('\'', "'\\''");
+                let quoted_path = extended_path().replace('\'', "'\\''");
+                let stamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                let script_path = env::temp_dir().join(format!(
+                    "onigiri_project_setup_{}_{}.sh",
+                    std::process::id(),
+                    stamp
+                ));
                 let script_body = format!(
-                    "#!/usr/bin/env bash\nexport PATH=\"{}\"\ncd '{}' || exit 1\necho \"=== Onigiri Editor Project Setup ===\"\necho \"Folder: {}\"\necho \"> {}\"\necho \"\"\n{}\necho \"\"\necho \"Done. Press Enter to close and click Re-check in Onigiri Editor.\"\nread -r _\n",
-                    extended_path().replace('"', "\\\""),
+                    "#!/usr/bin/env bash\nexport PATH='{}'\ncd '{}' || exit 1\nprintf '%s\\n' '=== Onigiri Editor Project Setup ==='\nprintf 'Folder: %s\\n' '{}'\nprintf '> %s\\n\\n' '{}'\n{}\nprintf '\\n%s\\n' 'Done. Press Enter to close and click Re-check in Onigiri Editor.'\nread -r _\n",
+                    quoted_path,
                     quoted_root,
                     quoted_root,
-                    cmd_str.replace('"', "\\\""),
+                    quoted_cmd,
                     cmd_str
                 );
-                fs::write(&script_path, script_body)
-                    .map_err(|e| format!("Failed to write setup script: {}", e))?;
                 {
-                    use std::os::unix::fs::PermissionsExt;
-                    let mut perms = fs::metadata(&script_path)
-                        .map_err(|e| e.to_string())?
-                        .permissions();
-                    perms.set_mode(0o755);
-                    fs::set_permissions(&script_path, perms).map_err(|e| e.to_string())?;
+                    use std::io::Write;
+                    use std::os::unix::fs::OpenOptionsExt;
+                    let mut f = fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .mode(0o700)
+                        .open(&script_path)
+                        .map_err(|e| format!("Failed to write setup script: {}", e))?;
+                    f.write_all(script_body.as_bytes())
+                        .map_err(|e| format!("Failed to write setup script: {}", e))?;
                 }
                 let script_str = script_path.to_string_lossy().to_string();
                 launch_linux_terminal(&script_str)?;

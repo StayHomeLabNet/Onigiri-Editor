@@ -31,6 +31,7 @@ chardetng = "0.1"
 regex = "1"
 if-addrs = "0.15"
 sha2 = "0.10"
+portable-pty = "0.9.0"
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 tauri-plugin-single-instance = "2"

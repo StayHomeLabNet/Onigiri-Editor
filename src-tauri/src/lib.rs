@@ -1261,6 +1261,35 @@ async fn index_workspace_notes(root_path: String) -> Result<Vec<WorkspaceNoteInd
         .map_err(|e| format!("Workspace note indexing task failed: {}", e))?
 }
 
+fn is_blocked_ssrf_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => {
+            let octets = v4.octets();
+            let is_cgnat = octets[0] == 100 && (64..=127).contains(&octets[1]);
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_multicast()
+                || v4.is_broadcast()
+                || is_cgnat
+        }
+        std::net::IpAddr::V6(v6) => {
+            if let Some(mapped) = v6.to_ipv4_mapped() {
+                return is_blocked_ssrf_ip(std::net::IpAddr::V4(mapped));
+            }
+            let seg0 = v6.segments()[0];
+            let is_link_local = (seg0 & 0xffc0) == 0xfe80;
+            let is_unique_local = (seg0 & 0xfe00) == 0xfc00;
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || is_link_local
+                || is_unique_local
+        }
+    }
+}
+
 fn validate_fetch_url(parsed: &url::Url) -> Result<(), String> {
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err("Only http:// and https:// URLs are supported".to_string());
@@ -1270,24 +1299,39 @@ fn validate_fetch_url(parsed: &url::Url) -> Result<(), String> {
     };
     match host {
         url::Host::Domain(domain) => {
-            let lower = domain.to_ascii_lowercase();
-            if lower == "metadata.google.internal"
+            let lower = domain.trim_end_matches('.').to_ascii_lowercase();
+            if lower == "localhost"
+                || lower.ends_with(".localhost")
+                || lower == "metadata.google.internal"
                 || lower == "metadata.azure.internal"
                 || lower.ends_with(".metadata.google.internal")
             {
-                return Err("Access to cloud metadata endpoints is blocked".to_string());
+                return Err("Access to local or cloud metadata endpoints is blocked".to_string());
             }
         }
         url::Host::Ipv4(ip) => {
-            if ip.is_link_local() || ip.is_unspecified() || ip.is_multicast() || ip.is_broadcast() {
-                return Err("Access to link-local or unspecified IP addresses is blocked".to_string());
+            if is_blocked_ssrf_ip(std::net::IpAddr::V4(ip)) {
+                return Err("Access to local, private, or link-local IP addresses is blocked".to_string());
             }
         }
         url::Host::Ipv6(ip) => {
-            let seg0 = ip.segments()[0];
-            let is_link_local = (seg0 & 0xffc0) == 0xfe80;
-            if is_link_local || ip.is_unspecified() || ip.is_multicast() {
-                return Err("Access to link-local or unspecified IPv6 addresses is blocked".to_string());
+            if is_blocked_ssrf_ip(std::net::IpAddr::V6(ip)) {
+                return Err("Access to local, private, or link-local IPv6 addresses is blocked".to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn validate_fetch_url_resolved(parsed: &url::Url) -> Result<(), String> {
+    validate_fetch_url(parsed)?;
+    if let Some(host_str) = parsed.host_str() {
+        let port = parsed.port_or_known_default().unwrap_or(80);
+        if let Ok(addrs) = tokio::net::lookup_host((host_str, port)).await {
+            for addr in addrs {
+                if is_blocked_ssrf_ip(addr.ip()) {
+                    return Err("Access to resolved local or private IP addresses is blocked".to_string());
+                }
             }
         }
     }
@@ -1298,7 +1342,7 @@ fn validate_fetch_url(parsed: &url::Url) -> Result<(), String> {
 async fn fetch_url_content(url: String) -> Result<FetchedUrlContent, String> {
     let trimmed = url.trim();
     let parsed = url::Url::parse(trimmed).map_err(|e| format!("Invalid URL: {}", e))?;
-    validate_fetch_url(&parsed)?;
+    validate_fetch_url_resolved(&parsed).await?;
 
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
@@ -1315,11 +1359,13 @@ async fn fetch_url_content(url: String) -> Result<FetchedUrlContent, String> {
         .build()
         .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
 
-    let resp = client
+    let mut resp = client
         .get(parsed)
         .send()
         .await
         .map_err(|e| format!("Failed to fetch URL: {}", e))?;
+
+    validate_fetch_url_resolved(resp.url()).await?;
 
     let status = resp.status().as_u16();
     if !resp.status().is_success() {
@@ -1334,18 +1380,23 @@ async fn fetch_url_content(url: String) -> Result<FetchedUrlContent, String> {
         .unwrap_or("text/html")
         .to_string();
 
+    const MAX_FETCH_BYTES: usize = 5 * 1024 * 1024;
     if let Some(len) = resp.content_length() {
-        if len > 5 * 1024 * 1024 {
+        if len > MAX_FETCH_BYTES as u64 {
             return Err("Response is larger than 5MB".to_string());
         }
     }
 
-    let bytes = resp
-        .bytes()
+    let mut bytes: Vec<u8> = Vec::new();
+    while let Some(chunk) = resp
+        .chunk()
         .await
-        .map_err(|e| format!("Failed to read response body: {}", e))?;
-    if bytes.len() > 5 * 1024 * 1024 {
-        return Err("Response is larger than 5MB".to_string());
+        .map_err(|e| format!("Failed to read response body: {}", e))?
+    {
+        if bytes.len().saturating_add(chunk.len()) > MAX_FETCH_BYTES {
+            return Err("Response is larger than 5MB".to_string());
+        }
+        bytes.extend_from_slice(&chunk);
     }
 
     let charset_label = content_type
@@ -3179,8 +3230,13 @@ pub fn run() {
             project::get_project_dev_server_status,
             project::find_free_project_port,
             project::assist_project_setup,
-            terminal::terminal_run_command,
-            terminal::terminal_kill_command,
+            terminal::terminal_pty_spawn,
+            terminal::terminal_pty_write,
+            terminal::terminal_pty_resize,
+            terminal::terminal_pty_close,
+            terminal::terminal_list_profiles,
+            ai::save_ai_api_keys,
+            ai::load_ai_api_keys,
             set_global_hotkey,
             clear_app_caches,
             reset_window_state,
@@ -3223,12 +3279,14 @@ pub fn run() {
                 window_state::capture_main_window_state(app_handle, true);
                 window_state::flush_window_state(app_handle);
                 project::stop_project_dev_server_sync(app_handle);
+                terminal::close_all_pty_sessions_sync(app_handle);
                 updates::run_pending_update_on_exit_sync(app_handle);
             }
             tauri::RunEvent::ExitRequested { .. } => {
                 window_state::capture_main_window_state(app_handle, true);
                 window_state::flush_window_state(app_handle);
                 project::stop_project_dev_server_sync(app_handle);
+                terminal::close_all_pty_sessions_sync(app_handle);
             }
             _ => {}
         }

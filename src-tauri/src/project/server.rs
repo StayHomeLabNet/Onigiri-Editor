@@ -189,12 +189,66 @@ fn guess_static_mime(path: &Path) -> &'static str {
     }
 }
 
+const MAX_PROJECT_STATIC_BYTES: u64 = 50 * 1024 * 1024;
+
+fn percent_decode_static_path(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                out.push(((hi << 4) | lo) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn is_sensitive_static_path(path: &Path) -> bool {
+    for comp in path.components() {
+        if let Component::Normal(os_name) = comp {
+            let name = os_name.to_string_lossy();
+            let lower = name.to_ascii_lowercase();
+            if name.starts_with('.') {
+                return true;
+            }
+            if matches!(
+                lower.as_str(),
+                "id_rsa"
+                    | "id_ed25519"
+                    | "id_ecdsa"
+                    | "id_dsa"
+                    | "credentials"
+                    | "credentials.json"
+                    | "secrets.json"
+                    | "secrets.yaml"
+                    | "secrets.yml"
+            ) || lower.ends_with(".pem")
+                || lower.ends_with(".key")
+                || lower.ends_with(".p12")
+                || lower.ends_with(".pfx")
+                || lower.ends_with(".sqlite")
+                || lower.ends_with(".sqlite3")
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 fn resolve_safe_static_file(root: &Path, req_path: &str) -> Option<PathBuf> {
+    let canon_root = std::fs::canonicalize(root).ok()?;
     let raw_rel = req_path.split('?').next().unwrap_or("/").trim_start_matches('/');
-    let decoded = url::form_urlencoded::parse(format!("p={}", raw_rel).as_bytes())
-        .find(|(k, _)| k == "p")
-        .map(|(_, v)| v.to_string())
-        .unwrap_or_else(|| raw_rel.to_string());
+    let decoded = percent_decode_static_path(raw_rel);
 
     let mut clean_rel = PathBuf::new();
     for comp in Path::new(&decoded).components() {
@@ -204,20 +258,23 @@ fn resolve_safe_static_file(root: &Path, req_path: &str) -> Option<PathBuf> {
             _ => return None,
         }
     }
+    if is_sensitive_static_path(&clean_rel) {
+        return None;
+    }
 
     let candidate = if clean_rel.as_os_str().is_empty() {
         ["index.html", "public/index.html", "dist/index.html", "build/index.html"]
             .iter()
-            .map(|r| root.join(r))
+            .map(|r| canon_root.join(r))
             .find(|p| p.is_file())?
     } else {
-        let joined = root.join(&clean_rel);
+        let joined = canon_root.join(&clean_rel);
         if joined.is_file() {
             joined
         } else if joined.is_dir() && joined.join("index.html").is_file() {
             joined.join("index.html")
         } else {
-            let html_alt = root.join(format!("{}.html", clean_rel.to_string_lossy()));
+            let html_alt = canon_root.join(format!("{}.html", clean_rel.to_string_lossy()));
             if html_alt.is_file() {
                 html_alt
             } else {
@@ -226,7 +283,21 @@ fn resolve_safe_static_file(root: &Path, req_path: &str) -> Option<PathBuf> {
         }
     };
 
-    Some(candidate)
+    let canon_target = std::fs::canonicalize(&candidate).ok()?;
+    if !canon_target.is_file() || !canon_target.starts_with(&canon_root) {
+        return None;
+    }
+    let rel_inside = canon_target.strip_prefix(&canon_root).ok()?;
+    if is_sensitive_static_path(rel_inside) {
+        return None;
+    }
+    if let Ok(meta) = std::fs::metadata(&canon_target) {
+        if meta.len() > MAX_PROJECT_STATIC_BYTES {
+            return None;
+        }
+    }
+
+    Some(canon_target)
 }
 
 async fn write_static_http_response(
@@ -236,7 +307,7 @@ async fn write_static_http_response(
     body: &[u8],
 ) {
     let header = format!(
-        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n",
         status,
         content_type,
         body.len()
@@ -248,8 +319,8 @@ async fn write_static_http_response(
 
 async fn handle_static_connection(mut stream: TcpStream, root: PathBuf) {
     let mut buf = [0u8; 4096];
-    let n = match stream.read(&mut buf).await {
-        Ok(n) if n > 0 => n,
+    let n = match tokio::time::timeout(Duration::from_secs(5), stream.read(&mut buf)).await {
+        Ok(Ok(n)) if n > 0 => n,
         _ => return,
     };
     let req = String::from_utf8_lossy(&buf[..n]);

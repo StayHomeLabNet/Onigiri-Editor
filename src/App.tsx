@@ -181,6 +181,8 @@ import {
   indexWorkspaceNotes,
   isMacOs,
   isTauri,
+  loadAiApiKeys,
+  saveAiApiKeys,
   listenGlobalHotkey,
   migrateTempImagesOnSave,
   openFolderDialog,
@@ -240,7 +242,7 @@ import {
 } from './utils/session';
 import { TopBar } from './components/TopBar';
 import { TooltipLayer } from './components/TooltipLayer';
-import { TerminalDrawer } from './components/TerminalDrawer';
+import { TerminalDrawer, type TerminalDrawerHandle } from './components/TerminalDrawer';
 import { type AiSendPreviewRequest } from './components/AiSendPreviewModal';
 import { AppModals } from './components/AppModals';
 import { FormatToolbar } from './components/FormatToolbar';
@@ -597,6 +599,10 @@ export function App() {
     }
   });
   const [showTerminal, setShowTerminal] = useState(false);
+  const terminalRef = useRef<TerminalDrawerHandle | null>(null);
+  const [aiChatPendingDraft, setAiChatPendingDraft] = useState<{ seq: number; text: string } | null>(
+    null
+  );
 
   useEffect(() => {
     try {
@@ -1458,8 +1464,43 @@ export function App() {
     localStorage.setItem('onigiri-markdown.cleanOpts', JSON.stringify(cleanOptions));
   }, [cleanOptions]);
 
+  const aiKeysHydratedRef = useRef(false);
+
   useEffect(() => {
-    localStorage.setItem('onigiri-markdown.aiConfig', JSON.stringify(aiConfig));
+    if (!isTauri()) {
+      aiKeysHydratedRef.current = true;
+      return;
+    }
+    let cancelled = false;
+    void loadAiApiKeys().then((secureKeys) => {
+      if (cancelled) return;
+      aiKeysHydratedRef.current = true;
+      setAiConfig((prev) => {
+        const legacyKeys = prev.apiKeys || {};
+        const merged: Record<string, string> = { ...legacyKeys, ...secureKeys };
+        const hasLegacy = Object.values(legacyKeys).some((v) => typeof v === 'string' && v.trim());
+        if (hasLegacy) {
+          void saveAiApiKeys(merged);
+        }
+        return { ...prev, apiKeys: merged };
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isTauri()) {
+      // Never persist plaintext API keys in localStorage on desktop; store in protected backend keystore
+      const sanitizedConfig: AiProviderConfig = { ...aiConfig, apiKeys: {} };
+      localStorage.setItem('onigiri-markdown.aiConfig', JSON.stringify(sanitizedConfig));
+      if (aiKeysHydratedRef.current) {
+        void saveAiApiKeys(aiConfig.apiKeys || {});
+      }
+    } else {
+      localStorage.setItem('onigiri-markdown.aiConfig', JSON.stringify(aiConfig));
+    }
   }, [aiConfig]);
 
   useEffect(() => {
@@ -6621,21 +6662,6 @@ export function App() {
             }}
             onNotify={notify}
           />
-          {(settings.integratedTerminalEnabled ?? true) && (
-            <TerminalDrawer
-              open={showTerminal}
-              locale={locale}
-              initialCwd={harness.activeThread?.workspaceRoot || workspaceRoot}
-              onAskAi={(errSnippet) => {
-                const prompt =
-                  locale === 'ja'
-                    ? `以下のターミナル出力のエラー原因と修正方法を調査して対応してください：\n\n\`\`\`\n${errSnippet}\n\`\`\``
-                    : `Diagnose and fix the error in the following terminal output:\n\n\`\`\`\n${errSnippet}\n\`\`\``;
-                setHarnessInitialDraft(prompt);
-              }}
-              onClose={() => setShowTerminal(false)}
-            />
-          )}
         </>
       ) : (
         <>
@@ -6937,6 +6963,10 @@ export function App() {
             onDeleteEntry={handleDeleteEntry}
             onRevealEntry={(p) => void handleRevealPath(p)}
             onCopyEntryPath={(p) => void handleCopyPath(p)}
+            onOpenInTerminal={(dirPath) => {
+              setShowTerminal(true);
+              terminalRef.current?.openInCwd(dirPath);
+            }}
             onSearchWorkspace={handleSearchWorkspace}
             onReplaceInWorkspace={handleReplaceInWorkspace}
             headings={headings}
@@ -7730,6 +7760,14 @@ export function App() {
                       editorSyncLine={activeTab.cursorLine}
                       editorSelectionRange={editorSelectionRange}
                       onActiveBlockLinesChange={setPreviewSyncLineRange}
+                      onRunInTerminal={
+                        mode === 'advanced' && (settings.integratedTerminalEnabled ?? true)
+                          ? (cmd) => {
+                              setShowTerminal(true);
+                              terminalRef.current?.runCommand(cmd);
+                            }
+                          : undefined
+                      }
                     />
                   )}
                 </div>
@@ -7807,6 +7845,7 @@ export function App() {
             activeDocTitle={activeTab.title}
             activeFilePath={activeTab.filePath}
             pendingDropFiles={aiPendingDropFiles}
+            pendingChatDraft={aiChatPendingDraft}
             onDropWorkspacePathsToAi={(paths) => {
               void (async () => {
                 const items: AiDroppedAttachment[] = [];
@@ -7951,31 +7990,52 @@ export function App() {
           />
         )}
       </div>
+        </>
+      )}
 
-      {!zenMode && mode === 'advanced' && (settings.integratedTerminalEnabled ?? true) && (
+      {(settings.integratedTerminalEnabled ?? true) && (
         <TerminalDrawer
-          open={showTerminal}
+          ref={terminalRef}
+          open={
+            showTerminal &&
+            (workspaceSurface === 'harness' || (!zenMode && mode === 'advanced'))
+          }
           locale={locale}
-          initialCwd={workspaceRoot}
+          theme={theme}
+          initialCwd={
+            workspaceSurface === 'harness'
+              ? harness.activeThread?.workspaceRoot || workspaceRoot
+              : workspaceRoot
+          }
+          onOpenFileAtLine={(fp, ln) => {
+            void handleOpenFileAtLine(fp, ln);
+            if (workspaceSurface === 'harness') {
+              handleSurfaceChange('editor');
+            }
+          }}
+          onNotify={notify}
           onAskAi={(errSnippet) => {
-            setShowInspector(true);
-            setInspectorTab('chat');
-            const prompt =
-              locale === 'ja'
-                ? `以下のターミナル出力のエラー原因と修正方法を教えてください：\n\n\`\`\`\n${errSnippet}\n\`\`\``
-                : `Please diagnose the error in the following terminal output and suggest a fix:\n\n\`\`\`\n${errSnippet}\n\`\`\``;
-            void writeClipboardText(prompt);
-            notify(
-              locale === 'ja'
-                ? 'AI解析用プロンプトをクリップボードにコピーし、AIチャットを開きました'
-                : 'Copied AI diagnosis prompt to clipboard and opened AI Chat'
-            );
+            if (workspaceSurface === 'harness') {
+              const prompt =
+                locale === 'ja'
+                  ? `以下のターミナル出力のエラー原因と修正方法を調査して対応してください：\n\n\`\`\`\n${errSnippet}\n\`\`\``
+                  : `Diagnose and fix the error in the following terminal output:\n\n\`\`\`\n${errSnippet}\n\`\`\``;
+              setHarnessInitialDraft(prompt);
+            } else {
+              const prompt =
+                locale === 'ja'
+                  ? `以下のターミナル出力のエラー原因と修正方法を教えてください：\n\n\`\`\`\n${errSnippet}\n\`\`\``
+                  : `Please diagnose the error in the following terminal output and suggest a fix:\n\n\`\`\`\n${errSnippet}\n\`\`\``;
+              setShowInspector(true);
+              setInspectorTab('chat');
+              setAiChatPendingDraft((prev) => ({ seq: (prev?.seq ?? 0) + 1, text: prompt }));
+            }
           }}
           onClose={() => setShowTerminal(false)}
         />
       )}
 
-      {!zenMode && (settings.showStatusBar ?? true) && (
+      {workspaceSurface !== 'harness' && !zenMode && (settings.showStatusBar ?? true) && (
         <StatusBar
           t={t}
           locale={locale}
@@ -8025,8 +8085,6 @@ export function App() {
           terminalOpen={showTerminal}
           onToggleTerminal={() => setShowTerminal((v) => !v)}
         />
-      )}
-        </>
       )}
 
       <AppModals

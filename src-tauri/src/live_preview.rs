@@ -370,24 +370,143 @@ fn canonical_allowed_roots(doc_dir: Option<&str>, workspace_root: Option<&str>) 
     roots
 }
 
-fn is_within_allowed_roots(candidate: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
+const MAX_SERVED_ASSET_BYTES: u64 = 50 * 1024 * 1024;
+
+fn percent_decode_url_path(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                out.push(((hi << 4) | lo) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn is_sensitive_or_hidden_path(path: &Path) -> bool {
+    for comp in path.components() {
+        if let std::path::Component::Normal(os_name) = comp {
+            let name = os_name.to_string_lossy();
+            let lower = name.to_ascii_lowercase();
+            // Reject any dotfile or dot-directory (.env, .git, .ssh, .aws, .npmrc, etc.)
+            if name.starts_with('.') {
+                return true;
+            }
+            if matches!(
+                lower.as_str(),
+                "id_rsa"
+                    | "id_ed25519"
+                    | "id_ecdsa"
+                    | "id_dsa"
+                    | "authorized_keys"
+                    | "known_hosts"
+                    | "credentials"
+                    | "credentials.json"
+                    | "secrets.json"
+                    | "secrets.yaml"
+                    | "secrets.yml"
+            ) {
+                return true;
+            }
+            if lower.ends_with(".pem")
+                || lower.ends_with(".key")
+                || lower.ends_with(".p12")
+                || lower.ends_with(".pfx")
+                || lower.ends_with(".kdbx")
+                || lower.ends_with(".keystore")
+                || lower.ends_with(".jks")
+                || lower.ends_with(".sqlite")
+                || lower.ends_with(".sqlite3")
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn is_allowed_lan_asset_ext(path: &Path) -> bool {
+    matches!(
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .as_deref(),
+        Some(
+            "html"
+                | "htm"
+                | "css"
+                | "js"
+                | "mjs"
+                | "cjs"
+                | "json"
+                | "map"
+                | "txt"
+                | "md"
+                | "svg"
+                | "png"
+                | "jpg"
+                | "jpeg"
+                | "gif"
+                | "webp"
+                | "avif"
+                | "ico"
+                | "bmp"
+                | "woff"
+                | "woff2"
+                | "ttf"
+                | "otf"
+                | "wasm"
+                | "pdf"
+                | "mp4"
+                | "webm"
+                | "mp3"
+                | "wav"
+                | "ogg"
+        )
+    )
+}
+
+fn is_within_allowed_roots(candidate: &Path, roots: &[PathBuf], allow_lan: bool) -> Option<PathBuf> {
     let canon = std::fs::canonicalize(candidate).ok()?;
     if !canon.is_file() {
         return None;
     }
-    if roots.iter().any(|r| canon.starts_with(r)) {
-        Some(canon)
-    } else {
-        None
+    let matched_root = roots.iter().find(|r| canon.starts_with(r))?;
+    let rel_inside_root = canon.strip_prefix(matched_root).ok()?;
+    if is_sensitive_or_hidden_path(rel_inside_root) {
+        return None;
     }
+    if allow_lan && !is_allowed_lan_asset_ext(&canon) {
+        return None;
+    }
+    if let Ok(meta) = std::fs::metadata(&canon) {
+        if meta.len() > MAX_SERVED_ASSET_BYTES {
+            return None;
+        }
+    }
+    Some(canon)
 }
 
 fn resolve_static_candidate(
     req_path: &str,
     doc_dir: Option<&str>,
     workspace_root: Option<&str>,
+    allow_lan: bool,
 ) -> Option<PathBuf> {
     let rel = safe_relative_subpath(req_path)?;
+    if is_sensitive_or_hidden_path(&rel) {
+        return None;
+    }
     let roots = canonical_allowed_roots(doc_dir, workspace_root);
     let mut bases: Vec<PathBuf> = Vec::new();
     if let Some(d) = doc_dir {
@@ -401,7 +520,7 @@ fn resolve_static_candidate(
     }
     for base in bases {
         let candidate = base.join(&rel);
-        if let Some(safe) = is_within_allowed_roots(&candidate, &roots) {
+        if let Some(safe) = is_within_allowed_roots(&candidate, &roots, allow_lan) {
             return Some(safe);
         }
     }
@@ -412,6 +531,7 @@ fn resolve_asset_candidate(
     raw_path: &str,
     doc_dir: Option<&str>,
     workspace_root: Option<&str>,
+    allow_lan: bool,
 ) -> Option<PathBuf> {
     let mut cleaned = raw_path.trim();
     if let Some(rest) = cleaned.strip_prefix("file://") {
@@ -433,20 +553,20 @@ fn resolve_asset_candidate(
     }
 
     if cleaned.starts_with('/') {
-        if let Some(found) = resolve_static_candidate(cleaned, doc_dir, workspace_root) {
+        if let Some(found) = resolve_static_candidate(cleaned, doc_dir, workspace_root, allow_lan) {
             return Some(found);
         }
     }
 
     let p = Path::new(cleaned);
     if p.is_absolute() {
-        return is_within_allowed_roots(p, &roots);
+        return is_within_allowed_roots(p, &roots, allow_lan);
     }
 
     for base_opt in [doc_dir, workspace_root] {
         if let Some(base) = base_opt {
             let candidate = Path::new(base).join(p);
-            if let Some(safe) = is_within_allowed_roots(&candidate, &roots) {
+            if let Some(safe) = is_within_allowed_roots(&candidate, &roots, allow_lan) {
                 return Some(safe);
             }
         }
@@ -637,10 +757,14 @@ async fn write_http_response(
     let _ = stream.flush().await;
 }
 
-async fn handle_connection(mut stream: TcpStream, state: Arc<RwLock<LivePreviewContent>>) {
+async fn handle_connection(
+    mut stream: TcpStream,
+    state: Arc<RwLock<LivePreviewContent>>,
+    allow_lan: bool,
+) {
     let mut buf = [0u8; 4096];
-    let n = match stream.read(&mut buf).await {
-        Ok(n) if n > 0 => n,
+    let n = match tokio::time::timeout(std::time::Duration::from_secs(5), stream.read(&mut buf)).await {
+        Ok(Ok(n)) if n > 0 => n,
         _ => return,
     };
     let req_line = String::from_utf8_lossy(&buf[..n])
@@ -681,6 +805,7 @@ async fn handle_connection(mut stream: TcpStream, state: Arc<RwLock<LivePreviewC
                 &raw_path,
                 doc_dir.as_deref(),
                 workspace_root.as_deref(),
+                allow_lan,
             ) else {
                 write_http_response(&mut stream, "404 Not Found", "text/plain", b"Not Found").await;
                 return;
@@ -698,14 +823,12 @@ async fn handle_connection(mut stream: TcpStream, state: Arc<RwLock<LivePreviewC
         _ => {
             let mut snapshot = state.read().await.clone();
             if path != "/" && path != "/index.html" {
-                let decoded_path = url::form_urlencoded::parse(format!("p={}", path).as_bytes())
-                    .find(|(k, _)| k == "p")
-                    .map(|(_, v)| v.to_string())
-                    .unwrap_or_else(|| path.to_string());
+                let decoded_path = percent_decode_url_path(path);
                 if let Some(static_file) = resolve_static_candidate(
                     &decoded_path,
                     snapshot.doc_dir.as_deref(),
                     snapshot.workspace_root.as_deref(),
+                    allow_lan,
                 ) {
                     if let Ok(bytes) = tokio::fs::read(&static_file).await {
                         let mime = guess_mime(&static_file);
@@ -781,7 +904,7 @@ async fn start_server_internal(
                         Ok((stream, _)) => {
                             let st = shared.clone();
                             tokio::spawn(async move {
-                                handle_connection(stream, st).await;
+                                handle_connection(stream, st, allow_lan).await;
                             });
                         }
                         Err(_) => break,
@@ -880,13 +1003,19 @@ mod tests {
         std::fs::write(&shared_img, b"png").unwrap();
         std::fs::write(&outside_secret, b"secret").unwrap();
 
+        let dot_env = ws.join(".env");
+        std::fs::write(&dot_env, b"API_KEY=secret").unwrap();
+
         let doc_str = doc_dir.to_string_lossy().to_string();
         let ws_str = ws.to_string_lossy().to_string();
 
-        assert!(resolve_asset_candidate("pic.png", Some(&doc_str), Some(&ws_str)).is_some());
-        assert!(resolve_asset_candidate("../images/shared.png", Some(&doc_str), Some(&ws_str)).is_some());
-        assert!(resolve_asset_candidate("../../secret.txt", Some(&doc_str), Some(&ws_str)).is_none());
-        assert!(resolve_asset_candidate(&outside_secret.to_string_lossy(), Some(&doc_str), Some(&ws_str)).is_none());
+        assert!(resolve_asset_candidate("pic.png", Some(&doc_str), Some(&ws_str), false).is_some());
+        assert!(resolve_asset_candidate("../images/shared.png", Some(&doc_str), Some(&ws_str), true).is_some());
+        assert!(resolve_asset_candidate("../../secret.txt", Some(&doc_str), Some(&ws_str), false).is_none());
+        assert!(resolve_asset_candidate(&outside_secret.to_string_lossy(), Some(&doc_str), Some(&ws_str), false).is_none());
+        assert!(resolve_asset_candidate("../.env", Some(&doc_str), Some(&ws_str), false).is_none());
+        assert!(resolve_static_candidate("/.env", Some(&doc_str), Some(&ws_str), true).is_none());
+        assert_eq!(percent_decode_url_path("/a+b%20c.png"), "/a+b c.png");
 
         let _ = std::fs::remove_dir_all(&base);
     }

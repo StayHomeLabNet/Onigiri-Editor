@@ -1462,58 +1462,110 @@ export async function listenGlobalHotkey(handler: () => void): Promise<() => voi
   }
 }
 
-export interface TerminalOutputEvent {
-  runId: string;
-  stream: 'stdout' | 'stderr';
-  chunk: string;
+export async function saveAiApiKeys(keys: Record<string, string>): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('save_ai_api_keys', { keys });
+  } catch {
+    // ignore
+  }
 }
 
-export interface TerminalExitEvent {
-  runId: string;
+export async function loadAiApiKeys(): Promise<Record<string, string>> {
+  if (!isTauri()) return {};
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<Record<string, string>>('load_ai_api_keys');
+  } catch {
+    return {};
+  }
+}
+
+export interface PtyDataEvent {
+  sessionId: string;
+  data: string;
+}
+
+export interface PtyExitEvent {
+  sessionId: string;
   exitCode: number;
-  cwd: string;
-  cancelled: boolean;
 }
 
-export interface TerminalRunResult {
-  cwd: string;
-  immediateOutput?: string | null;
-  immediateExitCode?: number | null;
+export interface ShellProfile {
+  id: string;
+  label: string;
+  program: string;
+  args: string[];
 }
 
-export async function terminalRunCommand(
-  runId: string,
-  command: string,
-  cwd?: string | null
-): Promise<TerminalRunResult> {
+export async function terminalListProfiles(): Promise<ShellProfile[]> {
+  if (!isTauri()) return [];
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<ShellProfile[]>('terminal_list_profiles');
+  } catch {
+    return [];
+  }
+}
+
+export async function terminalPtySpawn(
+  sessionId: string,
+  cwd?: string | null,
+  cols = 80,
+  rows = 24,
+  profileId?: string | null
+): Promise<string> {
   if (!isTauri()) {
     throw new Error('Integrated terminal requires the desktop application');
   }
   const { invoke } = await import('@tauri-apps/api/core');
-  return invoke<TerminalRunResult>('terminal_run_command', {
-    runId,
-    command,
+  return invoke<string>('terminal_pty_spawn', {
+    sessionId,
     cwd: cwd || null,
+    cols,
+    rows,
+    profileId: profileId || null,
   });
 }
 
-export async function terminalKillCommand(runId: string): Promise<boolean> {
-  if (!isTauri() || !runId) return false;
+export async function terminalPtyWrite(sessionId: string, data: string): Promise<void> {
+  if (!isTauri() || !sessionId) return;
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('terminal_pty_write', { sessionId, data });
+}
+
+export async function terminalPtyResize(
+  sessionId: string,
+  cols: number,
+  rows: number
+): Promise<void> {
+  if (!isTauri() || !sessionId) return;
   try {
     const { invoke } = await import('@tauri-apps/api/core');
-    return await invoke<boolean>('terminal_kill_command', { runId });
+    await invoke('terminal_pty_resize', { sessionId, cols, rows });
+  } catch {
+    // ignore resize race
+  }
+}
+
+export async function terminalPtyClose(sessionId: string): Promise<boolean> {
+  if (!isTauri() || !sessionId) return false;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<boolean>('terminal_pty_close', { sessionId });
   } catch {
     return false;
   }
 }
 
-export async function listenTerminalOutput(
-  handler: (event: TerminalOutputEvent) => void
+export async function listenTerminalPtyData(
+  handler: (event: PtyDataEvent) => void
 ): Promise<() => void> {
   if (!isTauri()) return () => {};
   try {
     const { listen } = await import('@tauri-apps/api/event');
-    return await listen<TerminalOutputEvent>('terminal-output', (ev) => {
+    return await listen<PtyDataEvent>('terminal-pty-data', (ev) => {
       handler(ev.payload);
     });
   } catch {
@@ -1521,13 +1573,13 @@ export async function listenTerminalOutput(
   }
 }
 
-export async function listenTerminalExit(
-  handler: (event: TerminalExitEvent) => void
+export async function listenTerminalPtyExit(
+  handler: (event: PtyExitEvent) => void
 ): Promise<() => void> {
   if (!isTauri()) return () => {};
   try {
     const { listen } = await import('@tauri-apps/api/event');
-    return await listen<TerminalExitEvent>('terminal-exit', (ev) => {
+    return await listen<PtyExitEvent>('terminal-pty-exit', (ev) => {
       handler(ev.payload);
     });
   } catch {

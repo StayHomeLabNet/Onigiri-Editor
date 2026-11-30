@@ -2,6 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import mermaid from 'mermaid';
 import { AlertTriangle, Download, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Locale, ThemeId } from '../../types';
+import { sanitizeRenderedSvg } from '../../utils/sanitizeSvg';
 import { exportSvgStringToPng } from './SvgPreviewPane';
 
 interface DiagramPreviewPaneProps {
@@ -114,7 +115,7 @@ export const DiagramPreviewPane: React.FC<DiagramPreviewPaneProps> = ({
       .render(`ext-diagram-${renderId}-${Date.now()}`, trimmed)
       .then(({ svg }) => {
         if (!cancelled) {
-          setSvgMarkup(svg);
+          setSvgMarkup(sanitizeRenderedSvg(svg));
           setErrorMsg(null);
         }
       })

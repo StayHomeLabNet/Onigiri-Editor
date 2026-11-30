@@ -172,6 +172,7 @@ interface AiChatPanelProps {
   workspaceNoteIndex?: WorkspaceNoteIndexEntry[];
   activeFilePath?: string | null;
   pendingDropFiles?: { seq: number; items: AiDroppedAttachment[] } | null;
+  pendingDraft?: { seq: number; text: string } | null;
   onRequestDiffPreview?: (req: DiffPreviewRequest) => void;
   onSendToHarness?: (draftText: string) => void;
 }
@@ -330,6 +331,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
   workspaceNoteIndex = [],
   activeFilePath,
   pendingDropFiles,
+  pendingDraft,
   onRequestDiffPreview,
   onSendToHarness,
 }) => {
@@ -487,8 +489,17 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
 
   const threadRef = useRef<HTMLDivElement | null>(null);
   const progressLogRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const activeRequestIdRef = useRef<string | null>(null);
   const cancellingRef = useRef(false);
+
+  useEffect(() => {
+    if (!pendingDraft || !pendingDraft.text) return;
+    setInput(pendingDraft.text);
+    window.setTimeout(() => {
+      inputRef.current?.focus();
+    }, 30);
+  }, [pendingDraft]);
 
   const runDetect = useCallback(async () => {
     setDetecting(true);
@@ -2769,6 +2780,7 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
         }}
       >
         <textarea
+          ref={inputRef}
           rows={3}
           className="textarea-input ai-chat-input"
           value={input}

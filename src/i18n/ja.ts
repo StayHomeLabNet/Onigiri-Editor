@@ -352,7 +352,7 @@ export const ja: Translations = {
       wordGoal: '目標文字数（0で非表示）',
       customCss: 'カスタムCSS（プレビュー用）',
       customCssPlaceholder: '.markdown-body h1 { color: #6366f1; }',
-      activeLineSyncHighlight: '編集中ペインの対応行・ブロックを相手側にマーク表示（カーソル行の背景ハイライト）',
+      activeLineSyncHighlight: '編集中の対応行・ブロックをもう一方のペインにハイライト表示（エディタ ⇔ プレビュー）',
       previewSelectionSyncHighlight: 'エディタ上の文字選択範囲をプレビュー側にもハイライト表示',
       oeditLineCopyEnabled: 'スマート行コピー（選択なしで ⌘+C / Ctrl+C 時に行全体コピー）',
       oeditLineCopyTrigger: '行コピーの発動条件',
