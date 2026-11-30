@@ -1606,119 +1606,120 @@ export const en: Translations = {
     cancelRestartBtn: 'Cancel',
   },
   sampleDocument: `---
-title: Welcome to Onigiri Editor — AI-Era Hybrid Editor
+title: Welcome to Onigiri Editor v2.0.1 — AI-Era Hybrid Editor with AI Agent
 author: Onigiri Editor Team
-tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
+tags: [Onigiri Editor, AIAgent, Markdown, Terminal, KnowledgeGraph, Git, DevPreview]
 ---
 
-# Welcome to Onigiri Editor 🍙
+# Welcome to Onigiri Editor v2.0.1 🍙
 
-**Onigiri Editor** brings together **bidirectional visual Markdown editing**, **AI Chat & Custom Toolbar Actions**, **PKM & Knowledge Graph**, **Git source control**, **100+ language code editing**, and **auto-detected dev server & built-in Web Browser preview** in one cross-platform workspace.
+**Onigiri Editor** brings together **bidirectional visual Markdown editing**, an **autonomous AI Agent workspace (threads, plans & turn-level diffs)**, **AI Chat & Custom Toolbar Actions**, a **full PTY Integrated Terminal**, **PKM & Knowledge Graph**, **Git source control**, **100+ language code editing**, and **auto-detected dev server & built-in Web Browser preview** in one cross-platform workspace.
 
 > [!TIP]
-> - **Switch Modes Anytime (\`⌘ + \\\` / \`Ctrl + \\\`)**: Toggle between **Simple** (clean writing focus with Format Toolbar), **Basic** (bidirectional split preview & AI), and **Advanced** (multi-tab, file explorer, Git, integrated terminal).
+> - **Switch Modes Anytime (\`⌘ + \\\` / \`Ctrl + \\\`)**: Toggle between **Simple** (clean writing focus with Format Toolbar), **Basic** (bidirectional split preview & AI Chat), and **Advanced** (multi-tab, file explorer, Git, integrated terminal). Press **\`⌘ + ⇧ + H\` / \`Ctrl + Shift + H\`** (or click **AI Agent** in the TopBar) to switch to the **AI Agent** workspace.
 > - **Feature Finder Guide (\`?\`)**: Click **\`?\`** in the TopBar or open the **Command Palette (\`⌘ + K\` / \`Ctrl + K\`)** to search any capability in English or Japanese and launch it directly.
 > - **Quick Open (\`⌘ + P\` / \`Ctrl + P\`)**: Jump to workspace files or type \`@\` to jump to any heading.
-> - **Settings (\`⌘ + ,\` / \`Ctrl + ,\`)**: Customize 112+ keybindings, AI Custom buttons, snapshots, and JSON settings backups.
+> - **Settings (\`⌘ + ,\` / \`Ctrl + ,\`)**: Customize 112+ keybindings, AI providers & Custom buttons, snapshots, and JSON settings backups.
 
 ---
 
-## Highlights
-
-### ✍️ 1. Writing, Visual Editing & Preview
-- [x] **Bidirectional Live Editing & Real-Time Sync Highlights**: Edit in CodeMirror 6 (left) or TipTap visual preview (right) with live sync. Both **cursor-line block highlight** and **character-level inline selection sync** highlight matching content in the preview (toggleable in **Settings → Editor**)
-- [x] **Rich Authoring Assistants**:
-  - Floating **Selection Bubble Menu** above selected text (Bold, Italic, Code, Link, Inline AI Edit, quick AI Custom buttons)
-  - Automatic **Markdown Table GUI Toolbar** when the cursor is inside a table (add/remove rows & columns, align, numeric sort, format)
-  - Interactive **Preview Image Controls**: float left/right with text wrap, cycle widths (200 / 280 / 380px), edit Alt text, or delete directly in preview
-  - Line-start \`/\` **Slash Commands**, **Custom Snippets**, **Auto TOC**, **Single-Line-Break (\`<br>\`) preview**
-  - **Citations / Link Cards (with optional thumbnails) / BibTeX & DOI Lookup / Footnotes**, **URL auto-title paste**, **Daily Notes & Templates**, **URL Web Clipper**, and **Slide Presentation Mode**
-- [x] **Pro Code & Text Utilities (including Context Menu)**:
-  - **Multi-Cursor (\`⌘ + D\` / \`Option + Click\`)**, **Box Selection (\`Option + Drag\` / \`Alt + Drag\`)**, **Line Bookmarks (\`⌘ + F2\` / \`F2\`)**, **Go to Line (\`⌘ + L\`)**
-  - **Find & Regex Replace** (with in-selection scope & fold-unfold support), **Code Folding**, **Whitespace / Ideographic Space / EOL Symbols**, **Column Ruler**, **Focus Mode**, and **Typewriter Scroll**
-  - **Right-Click Transforms & Data Tools**: Upper/Lower/Title case, trim leading spaces, insert quotes, **JSON Format / Minify / Sort Keys**, **JSON ⇔ YAML**, **\`.env\` Formatter**, **Copy as Rich Text**
-  - **Encoding & Line Ending Control**: New/reopen with UTF-8 / Shift_JIS / EUC-JP, LF/CRLF toggle, live character/word/reading-time counters
-
-### 🤖 2. AI Harness, Multi-Provider Routing & Guardrails
-- [x] **Unified AI Harness (\`⌘ + ⇧ + E\` for Inline Selection Edit)**:
-  - Orchestrate **Apple Foundation Models (on-device, macOS 26+)**, **Codex CLI**, **Claude Code CLI**, **Gemini CLI**, **Antigravity CLI**, **OpenAI / Anthropic / Gemini APIs**, **Ollama**, and **LM Studio** from one workspace with live progress streaming, cancellation, and actionable error diagnostics
-- [x] **AI Output Cleanup (\`AI Cleanup\` button)**:
-  - One-click rule-based cleanup for pasted AI output: aligns **GFM table column widths**, normalizes bullets & heading spacing, strips zero-width/NBSP characters, normalizes smart quotes—all while preserving fenced code blocks. Also supports **auto-converting pasted HTML to Markdown**
-- [x] **Toolbar AI Custom Buttons & Submenus**:
-  - Register up to 5 primary buttons + 10 submenu items each, with **per-button / per-item model overrides (Subscription CLI / Cloud API / Local AI)** and prompt variables (\`{{selection}}\`, \`{{clipboard}}\`, \`{{date}}\`, etc.), preloaded with an **AI Translate** preset
-- [x] **AI Chat (with \`@file\` mentions), AI Ghost Text Autocomplete (\`Tab\` to accept, live loading indicator) & Proofreading**:
-  - Protected by read-only sandbox execution, **AI Send Content Preview & Secret Redaction** (masks API keys/tokens), and **line-by-line Diff Preview** before applying edits
-
-### 🛡️ 3. Safety, Asset Management & Compatibility
-- [x] **Auto Snapshots & Quick Scratchpad**:
-  - **Auto Snapshot Timeline & Partial Chunk Restore** (on save & periodic intervals)
-  - **Quick Scratchpad** (no-save-needed notes) with **Global Summon Hotkey (\`⌘ + ⇧ + Space\`)**
-  - **Session Restore** across restarts & external file change detection
-- [x] **Image Optimization & Dialect Diagnostics**:
-  - Auto-resize & compress pasted/dropped images into \`assets/\`, **All Images Size Inventory**, and **Unused Image Cleaner**
-  - **Markdown Compatibility Check** (diagnose dialect differences for GitHub / Zenn / Qiita / Notion / Obsidian)
-
-### 🕸️ 4. Knowledge Graph, Git, Dev Tools & Export
-- [x] **PKM & Knowledge Graph**:
-  - \`[[WikiLinks]]\`, Backlinks, \`#tag\` browser, and **interactive Knowledge Graph & broken-link diagnostics**
-- [x] **Git Source Control & Dev Workspace (Advanced Mode)**:
-  - **Git Sidebar Tab** (stage/unstage/discard, inline diff, **AI Commit Message**, Pull/Push) & **Compare with Git HEAD**
-  - **Multi-Tab & Side-by-Side Split Compare**, **Cross-Folder Regex Grep Replace (\`⌘ + ⇧ + G\`)**
-  - **Integrated Terminal Drawer**, **Multi-Server Dev Launcher (QR / LAN sharing & AI log diagnosis)**, and **Built-in Web Browser** (with 1-click \`✕\` close)
-  - **CSV / TSV Table Preview (Virtualized for Multi-MB Files & Bidirectional Sync)**: Smooth virtual scrolling for large CSVs, sticky row numbers, auto right-aligned numeric columns with \`Σ / Avg / Min / Max\` stats, delimiter switcher (Auto / , / Tab / ;), text wrap toggle, **bidirectional editor ⇔ table cell/substring highlight**, double-click cell copy (toggleable in Settings), and Copy-as-Markdown-Table
-- [x] **Export & Customization**:
-  - **Word (\`.docx\`)**, **PDF / HTML (Page Setup, Design Themes & Headers/Footers)**, **Mermaid & KaTeX SVG/PNG export & zoom**
-  - **Keyboard Macros (\`⌘ + ⇧ + M\` / \`F8\`)**, **4 Themes (Light / Dark / Sepia / Midnight) + Custom CSS**, and **8-Language UI**
-
----
-
-### 1. Try Interactive Features Right Here
-
-1. **Test Inline Selection Sync & Bubble Menu**: Select any phrase in the sample quote below on the **editor side**—the floating Bubble Menu appears above your selection and the matching text highlights in the live preview!
-   > こんにちは！下の「AI翻訳」ボタンや選択メニューを使って、この文章を英語に翻訳してみてください。
-2. **Test the Markdown Table GUI Toolbar**: Click inside any cell of the table below to bring up the table editing bar above the editor.
+## Choosing Your Workspace Mode
 
 | Mode | Best For | Layout & Capabilities |
 | :--- | :--- | :--- |
-| **Simple** | Quick notes & fast code edits | Clean single-pane editor with hidden header bar & visible format toolbar |
-| **Basic** | Daily writing & visual editing | Editor + bidirectional live preview + format toolbar + AI Chat |
-| **Advanced** | Dev workflows, PKM & Git | Multi-tab & side-by-side diff, Wiki Graph, Git panel, dev server & terminal |
+| **Simple** | Quick notes & distraction-free writing | Clean single-pane editor with hidden header bar & format toolbar; switch/close tabs via the top-right open-tabs popover & \`✕\` button |
+| **Basic** | Daily writing & visual editing | Editor + bidirectional live preview + format toolbar + AI Chat / Options + open-tabs popover |
+| **Advanced** | Dev workflows, PKM & Git | Multi-tab & side-by-side compare, file explorer, Wiki Graph, Git panel, dev server & full PTY integrated terminal |
+| **AI Agent** | Multi-file investigation & edits | Thread sidebar, Plan approval, turn-level Diff accept/revert, Workbench (Diff/Preview/Files/Browser) & shared PTY terminal |
 
 ---
 
-### 2. Workflow Overview (Mermaid)
+## Detailed Feature Guide
+
+### 🤖 1. AI Agent Workspace (v2.0 Exclusive, Thread-Based Autonomous Workflow)
+Switch anytime with \`⌘ + ⇧ + H\` (\`Ctrl + Shift + H\`) or **AI Agent** in the TopBar (Desktop app).
+- [x] **Thread Management & Context**:
+  - Run multiple parallel threads per workspace folder. Attach your currently open editor file in one click (**Attach Active File**) and send prompts with \`⌘ + Enter\`.
+  - Hand off tasks directly from Editor AI Chat via **Send to AI Agent**.
+- [x] **4 Permission Modes**:
+  - **Plan (Read-Only)**: Investigates the codebase and proposes an **Execution Plan** first—click **Execute This Plan** when ready.
+  - **Approve Edits**: Prompts **Allow** / **Allow for This Turn** / **Deny** before file writes or commands.
+  - **Auto-Edit**: Applies edits automatically for fast review afterward.
+  - **Full Access**: Delegates investigation, command execution, and edits end-to-end.
+- [x] **Turn-Level Diffs & One-Click Rollback**:
+  - Changed files are grouped per turn. Inspect them in the right-hand **Workbench** (**Diff**, **Preview**, **Files**, **Browser**) or open them in the editor.
+  - Warns if the editor has unsaved changes; click **Accept Changes** to finalize or **Revert This Turn** to roll back cleanly.
+
+### ✍️ 2. Markdown Writing, Visual Editing & Code Utilities
+- [x] **Bidirectional Live Editing & Real-Time Sync Highlights**:
+  - Edit in CodeMirror 6 (left) or TipTap visual preview (right) with live sync. Both **cursor-line block highlight** and **character-level inline selection sync** highlight matching content in the preview (toggleable in **Settings → Editor**).
+- [x] **Rich Authoring Assistants**:
+  - Floating **Selection Bubble Menu** (Bold, Italic, Code, Link, Inline AI Edit, quick AI Custom buttons), automatic **Markdown Table GUI Toolbar** (add/remove rows & columns, align, numeric sort, format), and interactive **Preview Image Controls** (float left/right, cycle 200/280/380px widths, edit Alt, delete).
+  - Line-start \`/\` **Slash Commands**, **Custom Snippets**, **Auto TOC**, **Single-Line-Break (\`<br>\`) preview**, **Citations / Link Cards / BibTeX & DOI Lookup / Footnotes**, **URL auto-title paste**, **Daily Notes & Templates**, **URL Web Clipper**, and **Slide Presentation Mode**.
+- [x] **Pro Code & Text Utilities**:
+  - **Multi-Cursor (\`⌘ + D\` / \`Option + Click\`)**, **Box Selection (\`Option + Drag\` / \`Alt + Drag\`)**, **Line Bookmarks (\`⌘ + F2\` / \`F2\`)**, **Go to Line (\`⌘ + L\`)**.
+  - **Freely Draggable Find & Regex Replace Bar** (with in-selection scope & fold-unfold support), **Code Folding**, **Whitespace / Ideographic Space / EOL Symbols**, **Column Ruler**, **Zen Mode (\`⌘ + ⇧ + F\`)**, **Focus Mode**, and **Typewriter Scroll**.
+  - **Right-Click Transforms & Encoding**: Upper/Lower/Title case, trim spaces, insert quotes, **JSON Format/Minify/Sort Keys**, **JSON ⇔ YAML**, **\`.env\` Formatter**, **Copy as Rich Text**, UTF-8 / Shift_JIS / EUC-JP new/reopen, LF/CRLF toggle.
+
+### 💻 3. Full PTY Integrated Terminal & Runbook Workflow
+Powered by \`portable-pty\` + \`xterm.js\` and shared seamlessly across **Editor**, **AI Agent**, and **Zen Mode**.
+- [x] **Real Interactive Shell & Session Persistence**:
+  - Supports \`vim\`, \`less\`, \`npm init\`, \`claude\`, \`codex\`, ANSI 256-color/truecolor, macOS/Linux login shell PATH inheritance (\`-l -i\`), and Windows Shift_JIS/CP932 fallback.
+  - Running processes stay alive when hiding the drawer, switching **Editor ⇄ AI Agent**, or entering **Zen Mode**.
+- [x] **Multi-Tab, Split Panes & Platform-Safe Controls**:
+  - Double-click tabs to rename, pick shell profiles (\`zsh\`, \`bash\`, \`sh\`, \`PowerShell\`, \`cmd\`, \`Git Bash\`, \`WSL\`), split side-by-side with a draggable divider, restart exited shells with \`Enter\`, zoom font (\`⌘+\`/\`⌘-\`/\`⌘0\`), search (\`⌘F\`), paste multi-line text safely from other apps, and send \`Ctrl+W\`/\`Ctrl+T\` straight to your shell/vim.
+- [x] **Editor & Sidebar Integration**:
+  - **\`▶ Run\` on Markdown Code Blocks**: Execute \`bash\`/\`sh\`/\`zsh\`/\`pwsh\` blocks directly (with multi-line confirmation).
+  - **Sidebar \`Open in Integrated Terminal\`**: Right-click any folder/file to open a terminal tab at its directory.
+  - Live OSC 7 \`cwd\` tracking, clickable \`file:line\` links, drag-and-drop quoted paths, \`pnpm\`/\`yarn\`/\`bun\`/\`npm\` Quick Scripts, and **Ask AI** on selected terminal output.
+
+### 🧠 4. In-Editor AI Assistance & Security Guardrails
+- [x] **Unified Multi-Provider AI (\`⌘ + ⇧ + E\` Inline Edit)**:
+  - **Apple Foundation Models (macOS 26+ on-device)**, **Codex CLI**, **Claude Code CLI**, **Gemini CLI**, **Antigravity CLI**, **OpenAI / Anthropic / Gemini APIs**, **Ollama**, and **LM Studio**.
+- [x] **AI Cleanup, HTML→Markdown & Custom Toolbar Buttons**:
+  - One-click **AI Cleanup** fixes pasted tables, bullets, heading spacing, zero-width chars, and smart quotes while protecting code blocks. Register up to 5 Custom Buttons × 10 submenu items with per-item model overrides (includes **AI Translate** preset).
+- [x] **Protected Keystore & Privacy**:
+  - Desktop AI API keys are stored in backend protected storage (\`0o600\` on Unix / DPAPI on Windows). Includes **AI Send Content Preview & Secret Redaction** and **line-by-line Diff Preview**.
+
+### 📊 5. Spreadsheet Preview, Knowledge Graph, Git & Dev Server
+- [x] **CSV / TSV / Spreadsheet Preview**: Virtualized multi-MB scrolling, sticky row numbers, numeric stats (\`Σ / Avg / Min / Max\`), delimiter switcher, **initial cell selection & Undo/Redo**, **bidirectional editor ⇔ table highlight**, double-click copy, and Copy-as-Markdown-Table.
+- [x] **PKM & Knowledge Graph**: \`[[WikiLinks]]\`, Backlinks, \`#tag\` browser, and **interactive Knowledge Graph & broken-link diagnostics**.
+- [x] **Git, Pinning & Dev Server (Advanced Mode)**:
+  - **Git Panel** (stage/unstage/discard, inline diff, **AI Commit Message**, Pull/Push) & **Compare with Git HEAD**; **Cross-Folder Grep Replace (\`⌘ + ⇧ + G\`)**; **Pin toggle & context menu** for recent folders/files.
+  - **Multi-Server Dev Launcher & Built-in Browser**: Monorepo auto-detection, QR/LAN sharing (protected by dotfile/secret blocking, \`canonicalize()\` symlink checks & safe extension allowlists), AI log diagnosis, and 1-click \`✕\` browser close.
+
+### 🛡️ 6. Snapshots, Assets, Compatibility & Export
+- [x] **Auto Snapshots, Quick Scratchpad (\`⌘ + ⇧ + Space\`) & Session Restore**: Partial chunk restore and external change detection.
+- [x] **Image Optimization & Dialect Check**: Auto-resize/compress pasted images into \`assets/\`, unused image cleaner, and Markdown compatibility check (GitHub / Zenn / Qiita / Notion / Obsidian).
+- [x] **Export & Customization**: **Word (\`.docx\`)**, **PDF / HTML**, **Mermaid & KaTeX SVG/PNG export**, **Keyboard Macros (\`⌘ + ⇧ + M\` / \`F8\`)**, **4 Themes + Custom CSS**, **8-Language UI**, and **SHA-256 verified auto-updater**.
+
+---
+
+## Try Interactive Features Right Here
+
+1. **Test Inline Selection Sync & Bubble Menu**: Select any phrase in the quote below on the **editor side**—the floating Bubble Menu appears above your selection and the matching text highlights in the live preview!
+   > こんにちは！下の「AI翻訳」ボタンや選択メニューを使って、この文章を英語に翻訳してみてください。
+2. **Test the Markdown Table GUI Toolbar**: Click inside any cell of the "Choosing Your Workspace Mode" table above to open the table editing bar.
+3. **Test \`▶ Run\` on Shell Code Blocks**: Click **▶ Run** in the top-right corner of the code block below to execute it in the integrated terminal.
+
+\`\`\`bash
+echo "Hello from Onigiri Editor PTY Terminal! 🍙"
+pwd
+\`\`\`
+
+4. **Mermaid Diagram, LaTeX Math & Syntax Highlighting**:
 
 > [!NOTE]
 > GitHub-style \`[!NOTE]\`, \`[!TIP]\`, \`[!IMPORTANT]\`, \`[!WARNING]\`, and \`[!CAUTION]\` callouts, Mermaid diagrams, and KaTeX blocks can be exported directly to **SVG or PNG** from the preview.
 
 \`\`\`mermaid
 flowchart LR
-  Write["✍️ Write / Slash / Auto-Optimize Images"] --> Knowledge["🕸️ WikiLinks & Knowledge Graph"]
-  Knowledge --> AI["🤖 AI Custom / Ghost Text / Proofread"]
-  AI --> Check["🛡️ Compat Check & Auto Snapshots"]
-  Check --> Git["🌿 Git Panel & Inline Diff"]
+  Write["✍️ Write / Slash / Optimize Images"] --> Knowledge["🕸️ WikiLinks & Knowledge Graph"]
+  Knowledge --> Agent["🤖 AI Agent / Custom AI / Proofread"]
+  Agent --> Terminal["💻 PTY Terminal & Dev Server"]
+  Terminal --> Git["🌿 Git Panel & Inline Diff"]
   Git --> Export["📦 Word / HTML / PDF / Slides"]
 \`\`\`
-
----
-
-### 3. Handy Shortcuts (112+ Commands Customizable in Settings → Keybindings)
-
-| Action | macOS | Windows / Linux |
-| :--- | :--- | :--- |
-| Cycle Mode (Simple / Basic / Advanced) | \`⌘ + \\\` | \`Ctrl + \\\` |
-| Quick Open (Files / \`@Headings\`) | \`⌘ + P\` | \`Ctrl + P\` |
-| Command Palette | \`⌘ + K\` | \`Ctrl + K\` |
-| Cross-Folder Grep & Replace | \`⌘ + ⇧ + G\` | \`Ctrl + Shift + G\` |
-| Inline AI Edit on Selection | \`⌘ + ⇧ + E\` | \`Ctrl + Shift + E\` |
-| Toggle / Jump Line Bookmark | \`⌘ + F2\` / \`F2\` | \`Ctrl + F2\` / \`F2\` |
-| Record / Play Keyboard Macro | \`⌘ + ⇧ + M\` / \`F8\` | \`Ctrl + Shift + M\` / \`F8\` |
-| Zen Mode / Box Selection | \`⌘ + ⇧ + F\` / \`Option + Drag\` | \`Ctrl + Shift + F\` / \`Alt + Drag\` |
-| Global Summon Hotkey (opt-in in Settings) | \`⌘ + ⇧ + Space\` | \`Ctrl + Shift + Space\` |
-
----
-
-### 4. LaTeX Math & Multi-Language Syntax Highlighting
 
 Scaled Dot-Product Attention:
 
@@ -1730,7 +1731,24 @@ $$
 export function greetOnigiri(name: string): string {
   return \`Hello, \${name} 🍙\`;
 }
-console.log(greetOnigiri('Onigiri Editor'));
+console.log(greetOnigiri('Onigiri Editor v2.0.1'));
 \`\`\`
+
+---
+
+## Handy Shortcuts (112+ Commands Customizable in Settings → Keybindings)
+
+| Action | macOS | Windows / Linux |
+| :--- | :--- | :--- |
+| Cycle Mode (Simple / Basic / Advanced) | \`⌘ + \\\` | \`Ctrl + \\\` |
+| Switch to / from AI Agent | \`⌘ + ⇧ + H\` | \`Ctrl + Shift + H\` |
+| Quick Open (Files / \`@Headings\`) | \`⌘ + P\` | \`Ctrl + P\` |
+| Command Palette | \`⌘ + K\` | \`Ctrl + K\` |
+| Cross-Folder Grep & Replace | \`⌘ + ⇧ + G\` | \`Ctrl + Shift + G\` |
+| Inline AI Edit on Selection | \`⌘ + ⇧ + E\` | \`Ctrl + Shift + E\` |
+| Toggle / Jump Line Bookmark | \`⌘ + F2\` / \`F2\` | \`Ctrl + F2\` / \`F2\` |
+| Record / Play Keyboard Macro | \`⌘ + ⇧ + M\` / \`F8\` | \`Ctrl + Shift + M\` / \`F8\` |
+| Zen Mode / Box Selection | \`⌘ + ⇧ + F\` / \`Option + Drag\` | \`Ctrl + Shift + F\` / \`Alt + Drag\` |
+| Global Summon Hotkey (opt-in in Settings) | \`⌘ + ⇧ + Space\` | \`Ctrl + Shift + Space\` |
 `,
 };
