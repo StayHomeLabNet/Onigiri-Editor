@@ -1,18 +1,13 @@
-Onigiri Editor `v2.0.0` introduces **AI Harness Mode**—a thread-centric, agentic AI workspace built right into Onigiri Editor alongside your Markdown & code editor—plus **Excel-like CSV/TSV spreadsheet Undo/Redo** and UI refinements.
+Onigiri Editor `v2.0.1` upgrades the **Integrated Terminal** to a full **`portable-pty` + `xterm.js`** interactive terminal shared seamlessly across **Editor**, **AI Agent**, and **Zen Mode**, and delivers **23 security & stability fixes**.
 
-### Highlights (`v2.0.0`)
-- **AI Harness Mode (`AI Harness` ⇄ `Editor` Switcher)**:
-  - **Thread-Centric Agentic Workspace**: Create and manage multiple persistent AI threads per project folder with a timeline view showing prompts, thinking process, tool execution, proposed plans, and workspace diffs.
-  - **4 Permission Modes**: Switch between **Plan (Read-only)**, **Approve Edits**, **Auto-Edit**, and **Full Access** directly from the composer, with interactive approval gates (`Allow` / `Allow for Turn` / `Deny`) and 1-click **`Execute This Plan`** on proposed plans.
-  - **Turn-Level Snapshots, Diff Review & Rollback**: Automatically snapshots modified workspace files per turn, highlights dirty-editor conflicts, and lets you **`Keep Changes`** or **`Revert This Turn`** anytime.
-  - **Live Workbench Pane**: Inspect **Preview**, **Diff**, **Files**, and **Browser** tabs side-by-side with the agent timeline, attach the active editor file, or jump straight into the Editor from any file.
-  - **CLI & Cloud API Runners**: Supports Codex CLI, Claude Code CLI, Gemini CLI, Antigravity CLI, OpenAI, Anthropic, Gemini API, Ollama, and LM Studio.
-- **CSV / TSV Spreadsheet Undo/Redo & Zen Mode Polish**:
-  - Added full **Undo (`⌘Z` / `Ctrl+Z`) / Redo (`⇧⌘Z` / `Ctrl+Y`)** history (up to 100 steps with selection restoration) for all spreadsheet edits, AutoFill, paste, cut, and row/column actions, accessible via keyboard shortcuts, right-click menu, and the native **Edit** menu.
-  - Auto-selects an initial cell on table load and prevents the Zen Mode exit button from overlapping the right-pane **External Browser** button.
-- **Recent Folders & Files Pinning / Context Menu**:
-  - Added a right-side **Pin / Unpin** icon button to every item in **Recent Folders** and **Recent Files** (pinned items stay at the top and are preserved even when clicking **Clear History**).
-  - Added a right-click context menu on recent items with **Open**, **Pin / Unpin**, **Copy Path**, **Reveal in File Manager**, and **Remove from History**.
+### Highlights (`v2.0.1`)
+- **Full PTY Integrated Terminal (`portable-pty` + `xterm.js`)**:
+  - **Real Interactive Shell**: Supports interactive CLIs (`vim`, `less`, `npm init`, `claude`, `codex`, etc.), ANSI 256-color/truecolor, login shell PATH inheritance (`-l -i` on macOS/Linux), and Windows Shift_JIS/CP932 fallback.
+  - **Multi-Tab, Split Panes & Session Persistence**: Open multiple tabs, double-click to rename, select shell profiles (`zsh`, `bash`, `sh`, `PowerShell`, `cmd`, `Git Bash`, `WSL`), split side-by-side with a draggable divider, and keep running sessions alive when hiding the drawer, switching **Editor ⇄ AI Agent**, or entering Zen Mode.
+  - **Editor & AI Integration**: Real-time `cwd` tracking via OSC 7, clickable `file:line` jump links, drag-and-drop quoted paths, **`▶ Run`** button on Markdown shell code blocks (with multi-line confirmation), Sidebar **Open in Integrated Terminal**, `pnpm`/`yarn`/`bun`/`npm` Quick Scripts, exit-status badges + `Enter` to restart, font-size controls (`⌘+`/`⌘-`/`⌘0`), search (`⌘F`), platform-safe shortcuts (`⌘K`/`⌘T`/`⌘W`/`⌘Shift+[`/`]`, `Ctrl+Shift` on Win/Linux), and 1-click **Ask AI** prompt insertion into AI Chat or AI Agent.
+- **Security Hardening & Bug Fixes (23 Fixes)**:
+  - **Preview & Static Server Protection**: Blocks dotfiles and sensitive files (`.env*`, `.git/`, `*.pem`, `*.key`, `id_rsa`, SQLite DBs), enforces `canonicalize()` symlink boundary checks and a 50MB limit, fixes `+` filenames & 5s read timeouts, adds `nosniff` / `no-referrer` headers, and enforces a safe asset allowlist in LAN mode.
+  - **Command, CSP, XSS, SSRF & Keystore Hardening**: Replaced Windows `cmd /C start` with `rundll32 url.dll,FileProtocolHandler`, hardened setup scripts (`printf '%s\n'` + `0o700` `create_new` temp files), removed `'unsafe-inline'` from `script-src`, applied `sanitizeRenderedSvg` to `DiagramPreviewPane` and `SlidePresentationModal`, blocked private/loopback/CGNAT/ULA/IPv4-mapped IPv6 & DNS-resolved SSRF targets with a streaming 5MB cap, migrated desktop AI API keys to backend protected storage (`0o600` on Unix / DPAPI on Windows), enforced updater SHA-256 & `tar` traversal checks, scoped `capabilities/default.json` to `["main", "win-*"]`, upgraded `katex` to `0.19.1` (`npm audit`: 0 vulnerabilities), fixed PTY `respawn()` races & exit cleanup, and clamped spreadsheet `expandRange` to 50,000 cells.
 
 ### Downloads
 - **macOS (Universal: Apple Silicon & Intel, includes Apple Foundation Models support on macOS 26+)**: `.dmg` / `.app.tar.gz`
@@ -21,21 +16,16 @@ Onigiri Editor `v2.0.0` introduces **AI Harness Mode**—a thread-centric, agent
 
 ---
 
-Onigiri Editor `v2.0.0` では、これまでのエディタとワンクリックで切り替えられるスレッド中心の自律型エージェント作業空間 **「AI ハーネスモード（AI Harness）」** を新たに搭載しました。さらに、CSV / TSV スプレッドシートの **元に戻す / やり直し（Undo / Redo）** 対応や集中モード時の UI 改善も行っています。
+Onigiri Editor `v2.0.1` では、統合ターミナルを **`portable-pty` + `xterm.js`** ベースのフルインタラクティブ PTY ターミナルへ刷新し、**エディタ ⇄ AI エージェント** や集中モードを跨いだセッション維持に対応しました。あわせて **23件のセキュリティ強化・バグ修正** を実施しています。
 
-### 主な変更点（`v2.0.0`）
-- **AI ハーネスモード（`AIハーネス` ⇄ `エディタ` 切替）**:
-  - **スレッド中心のエージェント作業空間**: 作業フォルダ単位で複数の AI スレッドを作成・管理でき、プロンプト・思考プロセス・実行計画・ファイル変更 Diff をタイムライン形式で記録・復元できます。
-  - **4段階の権限モード**: **計画（読み取り専用）**・**編集ごとに承認**・**自動編集**・**フルアクセス** をコンポーザーから切り替え可能。承認ゲート（`許可` / `このターン中は自動許可` / `拒否`）や、提案された計画の **`この計画で実行`** ボタンを備えています。
-  - **ターン単位のスナップショット＆ロールバック**: ターンごとに変更されたファイルを自動スナップショットし、未保存エディタとの競合警告付きで **`変更を確定`** または **`このターンを元に戻す`** ことができます。
-  - **ライブ作業台（Workbench）**: タイムラインの隣に **プレビュー / 差分 / ファイル / ブラウザ** の作業台ペインを常駐でき、編集中ファイルの添付やエディタへのジャンプもシームレスに行えます。
-  - **CLI ＆ API ランナー両対応**: Codex / Claude Code / Gemini / Antigravity CLI および OpenAI / Anthropic / Gemini API / Ollama / LM Studio で動作します。
-- **CSV / TSV スプレッドシート Undo / Redo ＆ UI 改善**:
-  - セル編集・数式バー・オートフィル・コピペ・行列操作すべてに対応した **元に戻す（`⌘Z` / `Ctrl+Z`）・やり直し（`⇧⌘Z` / `Ctrl+Y`）** を実装し、右クリックメニューおよびアプリメニュー「編集」からも実行できるようになりました。
-  - テーブル初期表示時のセル自動選択、および集中モード時の「集中モードを終了 (Esc)」ボタンと「外部ブラウザ」ボタンの重なりを解消しました。
-- **最近開いたフォルダ・ファイルのピン留め＆右クリックメニュー**:
-  - 「最近開いたフォルダ」「最近開いたファイル」の各行右端に **ピン留め／解除アイコン** を追加しました（ピン留めされた項目は上部に固定され、**「履歴をクリア」を実行しても残ります**）。
-  - 項目の右クリックメニューから **開く**・**ピン留め / 解除**・**絶対パスをコピー**・**ファイルマネージャーで表示**・**履歴から個別削除** が行えます。
+### 主な変更点（`v2.0.1`）
+- **本格 PTY 統合ターミナル（`portable-pty` + `xterm.js`）**:
+  - **フルインタラクティブシェル対応**: `vim`・`less`・`npm init`・各種 CLI などの対話操作、ANSI 256色 / Truecolor、macOS/Linux ログインシェル起動（`-l -i`）による PATH 引き継ぎ、Windows Shift_JIS/CP932 フォールバックに対応しました。
+  - **マルチタブ・分割ペイン・画面切替を跨ぐセッション維持**: 複数タブ管理（ダブルクリックでリネーム）、シェルプロファイル選択（`zsh` / `bash` / `sh` / `PowerShell` / `cmd` / `Git Bash` / `WSL`）、境界ドラッグ対応の左右分割、ドロワー非表示・**エディタ ⇄ AI エージェント切替**・集中（Zen）モード中でもプロセスを維持する共通マウントに対応しました。
+  - **エディタ＆AI 連携**: OSC 7 リアルタイム `cwd` 追従、出力内 `file:line` ジャンプ、パスのクォート D&D 貼り付け、Markdown コードブロックの **▶ Run** 直接実行（複数行確認ダイアログ付き）、サイドバー右クリックの **統合ターミナルで開く**、`pnpm`/`yarn`/`bun`/`npm` 自動判別 Quick Scripts、終了コードバッジ＋`Enter` 再起動、文字サイズ調整、検索（`⌘F`）、`Ctrl+W`/`Ctrl+T` を妨害しないプラットフォーム別ショートカット、および AI チャット／AI エージェント入力欄への直接「AIで解析」連携を搭載しました。
+- **セキュリティ強化＆バグ・安定性修正（計23件）**:
+  - **プレビュー／静的サーバー保護**: `.env*`・`.git/`・秘密鍵（`*.pem`/`*.key`/`id_rsa` 等）・SQLite DB 等のドットファイル／機密ファイルを遮断し、`canonicalize()` シンボリックリンク境界検証・50MB 上限・`+` ファイル名修正・5秒タイムアウト・`nosniff`/`no-referrer` ヘッダー、および LAN 公開時の拡張子許可リストを導入。
+  - **コマンド・CSP・XSS・SSRF・API キー保護**: Windows の URL 起動を `rundll32` 化、セットアップスクリプトを `printf '%s\n'`＋一意 `0o700` ファイル（`create_new`）化、`script-src` の `'unsafe-inline'` 削除、`DiagramPreviewPane`/`SlidePresentationModal` の SVG サニタイズ＆エラーエスケープ、`fetch_url_content` のプライベート/CGNAT/ULA/射影 IPv6/DNS 解決後 IP 遮断＋5MB ストリーミング上限、デスクトップ版 AI API キーの保護ストレージ移行（Unix `0o600` / Windows DPAPI）、アップデータ SHA-256＆`tar` トラバーサル検証、`katex@0.19.1` 更新（`npm audit` 脆弱性 0 件）、PTY `respawn()` レース＆終了時クリーンアップ修正、スプレッドシート `expandRange` の 50,000 セル上限を実装しました。
 
 ### ダウンロード（バイナリ一覧）
 - **macOS（Universal: Apple Silicon / Intel 両対応・macOS 26+ Apple Foundation Models 対応）**: `.dmg` / `.app.tar.gz`

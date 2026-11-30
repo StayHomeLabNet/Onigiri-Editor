@@ -2,7 +2,7 @@ import type { Translations } from './types';
 
 export const ja: Translations = {
   appName: 'Onigiri Editor',
-  versionLabel: 'v2.0.0',
+  versionLabel: 'v2.0.1',
   modes: {
     simple: 'シンプル',
     basic: '標準',

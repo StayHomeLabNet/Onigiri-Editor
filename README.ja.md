@@ -11,13 +11,13 @@
     <a href="#主な機能">主な機能</a> ・
     <a href="#動作環境">動作環境</a> ・
     <a href="#ビルド">ビルド</a> ・
-    <a href="#v200-の更新内容">v2.0.0 の更新内容</a> ・
+    <a href="#v201-の更新内容">v2.0.1 の更新内容</a> ・
     <a href="#基本的な使い方">基本的な使い方</a> ・
     <a href="#ダウンロード">ダウンロード</a> ・
     <a href="#ライセンス">ライセンス</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-2.0.0-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-2.0.1-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 初回起動時は OS の言語設定を自動判定し、**8言語**（**English** / **日本語** / **简体中文** / **繁體中文** / **한국어** / **Español** / **Français** / **Deutsch**）の中から最適な UI とネイティブメニューバーで起動します。
 
-現在のバージョン: `v2.0.0`
+現在のバージョン: `v2.0.1`
 
 ## 主な機能
 
@@ -99,6 +99,19 @@ npx tsc --noEmit && npm run build
 # Rust バックエンド単体テスト
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
+
+## v2.0.1 の更新内容
+
+- **本格 PTY 統合ターミナル（`portable-pty` + `xterm.js`）**:
+  - **フルインタラクティブシェル対応**: `vim`・`less`・`npm init`・各種 CLI などの対話操作、ANSI 256色 / Truecolor、macOS/Linux ログインシェル起動（`-l -i`）による PATH 引き継ぎ、Windows Shift_JIS/CP932 フォールバックに対応しました。
+  - **マルチタブ・分割ペイン・画面切替を跨ぐセッション維持**: 複数タブ管理（ダブルクリックでリネーム）、シェルプロファイル選択（`zsh`/`bash`/`PowerShell`/`cmd`/`Git Bash`/`WSL`）、境界ドラッグ対応の左右分割、ドロワー非表示・**エディタ ⇄ AI エージェント切替**・集中（Zen）モード中でもプロセスを維持する共通マウントに対応しました。
+  - **エディタ＆AI 連携**: OSC 7 リアルタイム `cwd` 追従、出力内 `file:line` ジャンプ、パスのクォート D&D 貼り付け、Markdown コードブロックの **▶ Run** 直接実行（複数行確認ダイアログ付き）、サイドバー右クリックの **統合ターミナルで開く**、`pnpm`/`yarn`/`bun`/`npm` 自動判別 Quick Scripts、終了コードバッジ＋`Enter` 再起動、文字サイズ調整、検索（`⌘F`）、`Ctrl+W`/`Ctrl+T` を妨害しないプラットフォーム別ショートカット、および AI チャット／AI エージェント入力欄への直接「AIで解析」連携を搭載しました。
+- **セキュリティ強化＆バグ・安定性修正（計23件）**:
+  - **プレビュー／静的サーバー保護**: `.env*`・`.git/`・秘密鍵（`*.pem`/`*.key`/`id_rsa` 等）・SQLite DB 等のドットファイル／機密ファイルを遮断し、`canonicalize()` シンボリックリンク境界検証・50MB 上限・`+` ファイル名修正・5秒タイムアウト・`nosniff`/`no-referrer` ヘッダー、および LAN 公開時の拡張子許可リストを導入。
+  - **コマンド・CSP・XSS・SSRF・API キー保護**: Windows の URL 起動を `rundll32` 化、セットアップスクリプトを `printf '%s\n'`＋一意 `0o700` ファイル（`create_new`）化、`script-src` の `'unsafe-inline'` 削除、`DiagramPreviewPane`/`SlidePresentationModal` の SVG サニタイズ＆エラーエスケープ、`fetch_url_content` のプライベート/CGNAT/ULA/射影 IPv6/DNS 解決後 IP 遮断＋5MB ストリーミング上限、デスクトップ版 AI API キーの保護ストレージ移行（Unix `0o600` / Windows DPAPI）、アップデータ SHA-256＆`tar` トラバーサル検証、`katex@0.19.1` 更新（`npm audit` 脆弱性 0 件）、PTY `respawn()` レース＆終了時クリーンアップ修正、スプレッドシート `expandRange` の 50,000 セル上限を実装しました。
+
+<details>
+<summary>以前のリリース: v2.0.0</summary>
 
 ## v2.0.0 の更新内容
 
@@ -245,7 +258,7 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
 - **Markdown テーブル GUI 簡易編集バー**: 表内にカーソルがあるとき、行・列の追加/削除、左/中央/右揃え、昇順/降順ソート（数値対応）、列幅整形をワンクリックで実行（`設定 → エディタ` で ON/OFF 可）。
 - **PDF / HTML 書き出しのプリセット＆ページ設定**: 用紙サイズ（A4 / Letter / B5）・向き・余白・ページ番号（`1 / N`）・ヘッダー/フッター（`{{title}}` 対応）・デザインテーマ（モダン / ビジネス / 学術）を指定して書き出し可能。
 - **クイック・スクラッチパッド＆グローバル呼び出しショートカット**: 自動永続化される常駐メモ（コピー・クリア・新規タブ昇格）と、他アプリから最前面へ呼び出せるグローバルホットキー（既定 `CommandOrControl+Shift+Space`）を追加（`設定 → 一般` で ON/OFF 可）。
-- **下部ドロワー「軽量統合ターミナル」（拡張モード）**: リアルタイム出力・`cd` 維持・`↑`/`↓` 履歴・停止・エラー時のワンクリック「AIで解析」に対応（`設定 → 一般` で ON/OFF 可）。
+- **下部ドロワー「PTY 統合ターミナル」（拡張モード＆AI エージェント）**: `xterm.js` + `portable-pty` による対話シェル・マルチタブ・境界ドラッグ分割・シェル選択・OSC 7 `cwd` 追従・`file:line` ジャンプ・コードブロック `▶ Run`・サイドバー「統合ターミナルで開く」・画面切替を跨ぐセッション維持・AI チャット／AI エージェント連携に対応（`設定 → 一般` で ON/OFF 可）。
 - **カスタムツールチップのアプリ全体展開**: サイドバー・タブバー・ステータスバー・インスペクターを含むアプリ全体のオンマウス表示を **0.15秒カスタムツールチップ（`<kbd>` ショートカットバッジ付き）** に統一（`設定 → 一般` で ON/OFF 可）。
 
 </details>

@@ -1,7 +1,7 @@
 <div align="center">
   <img src="../public/icon.png" alt="Onigiri Editor" width="84" height="84" />
   <h1>Onigiri Editor User Manual 🍙</h1>
-  <p><strong>AI-era cross-platform Markdown, code &amp; dev-preview desktop editor (v2.0.0)</strong></p>
+  <p><strong>AI-era cross-platform Markdown, code &amp; dev-preview desktop editor (v2.0.1)</strong></p>
   <p>
     <strong>English</strong> | <a href="README.ja.md">日本語</a> ・
     <a href="../README.md">Repository Home (README)</a>
@@ -111,7 +111,7 @@ Switch anytime via the top header bar, **View** menu, **`⌘\` / `Ctrl+\`** (cyc
   - **AI Custom Prompt Variables**: Use `{{selection}}`, `{{clipboard}}`, `{{fileName}}`, `{{filePath}}`, `{{language}}`, `{{date}}`, and `{{time}}` inside any AI Custom button or submenu prompt (1-click variable insertion chips in **Settings → AI Custom**).
   - **PDF / HTML Export Page Setup**: Open **Page Setup & Export (PDF / HTML)...** from the Export menu or Command Palette to pick Design Theme (Modern / Business / Academic), Paper Size (A4 / Letter / B5), Orientation, Margins, Page Numbers (`1 / N`), and Header / Footer (`{{title}}`).
   - **Quick Scratchpad & Global Summon Hotkey**: Auto-persisted save-free scratchpad (Copy, Clear, Open in Tab) accessible from the Status Bar, plus an optional global hotkey (`CommandOrControl+Shift+Space`) in **Settings → General** to summon Onigiri Editor from any app.
-  - **Lightweight Integrated Terminal Drawer (Advanced Mode)**: Toggle from the Status Bar or Command Palette for streaming command execution, persistent `cd`, `↑`/`↓` history, Stop control, and 1-click **Ask AI** error diagnosis (toggleable in **Settings → General**).
+  - **PTY Integrated Terminal Drawer (Advanced Mode & AI Agent, upgraded in `v2.0.1`)**: Toggle from the Status Bar, TopBar, or Command Palette for a full `xterm.js` + `portable-pty` interactive shell (`vim`, `less`, CLIs), multi-tab management (double-click to rename), shell profile picker (`zsh`/`bash`/`PowerShell`/`cmd`/`Git Bash`/`WSL`), split panes with draggable divider, OSC 7 real-time `cwd` tracking, clickable `file:line` jump links, Markdown code-block **`▶ Run`**, Sidebar **Open in Integrated Terminal**, `pnpm`/`yarn`/`bun`/`npm` Quick Scripts, persistent sessions across drawer hide / **Editor ⇄ AI Agent** switches / Zen Mode, font-size controls (`⌘+`/`⌘-`/`⌘0`), search (`⌘F`), platform-safe shortcuts, and 1-click **Ask AI** prompt insertion into AI Chat or AI Agent (toggleable in **Settings → General**).
 - **Images & Clipboard Auto-Save**:
   - Paste screenshots (`⌘V` / `Ctrl+V`) or drag & drop image files directly onto the editor or visual preview to auto-save PNG/image assets to your configured **Image Asset Folder** (default `assets`, falls back to workspace root for unsaved tabs) and insert `![image](assets/...)`.
   - When pasting images into an unsaved tab without an open workspace folder, images are staged safely in a temporary cache (`onigiri-markdown-images`) and **automatically moved into `./assets/`** (with Markdown links rewritten) the first time you save or Save As the document.

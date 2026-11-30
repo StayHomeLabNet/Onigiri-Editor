@@ -11,13 +11,13 @@
     <a href="#key-features">Key Features</a> ・
     <a href="#requirements">Requirements</a> ・
     <a href="#build">Build</a> ・
-    <a href="#whats-new-in-v200">What's New in v2.0.0</a> ・
+    <a href="#whats-new-in-v201">What's New in v2.0.1</a> ・
     <a href="#quick-start">Quick Start</a> ・
     <a href="#downloads">Downloads</a> ・
     <a href="#license">License</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-2.0.0-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-2.0.1-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 On first launch, it automatically detects the OS language across **8 supported languages** (**English**, **日本語**, **简体中文**, **繁體中文**, **한국어**, **Español**, **Français**, **Deutsch**) and switches both the UI and the native application menu bar accordingly.
 
-Current version: `v2.0.0`
+Current version: `v2.0.1`
 
 ## Key Features
 
@@ -99,6 +99,19 @@ npx tsc --noEmit && npm run build
 # Rust backend unit tests
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
+
+## What's New in v2.0.1
+
+- **Full PTY Integrated Terminal (`portable-pty` + `xterm.js`)**:
+  - **Real Interactive Shell**: Supports interactive CLIs (`vim`, `less`, `npm init`, `claude`, `codex`, etc.), ANSI 256-color/truecolor, login shell PATH inheritance (`-l -i` on macOS/Linux), and Windows Shift_JIS/CP932 fallback.
+  - **Multi-Tab, Split Panes & Session Persistence**: Open multiple tabs, double-click to rename, select shell profiles (`zsh`/`bash`/`PowerShell`/`cmd`/`Git Bash`/`WSL`), split side-by-side with a draggable divider, and keep running sessions alive across drawer hide, **Editor ⇄ AI Agent** surface switches, and Zen Mode.
+  - **Editor & AI Integration**: Real-time `cwd` tracking via OSC 7, clickable `file:line` jump links, drag-and-drop quoted paths, **`▶ Run`** button on Markdown shell code blocks (with multi-line confirmation), Sidebar **Open in Integrated Terminal**, `pnpm`/`yarn`/`bun`/`npm` Quick Scripts, exit-status badges + `Enter` to restart, font-size controls (`⌘+`/`⌘-`/`⌘0`), search (`⌘F`), platform-safe shortcuts (`⌘K`/`⌘T`/`⌘W`/`⌘Shift+[`/`]`, `Ctrl+Shift` on Win/Linux), and 1-click **Ask AI** prompt insertion into AI Chat / AI Agent.
+- **Security Hardening & Stability Fixes (23 Fixes)**:
+  - **Preview & Static Server Protection**: Blocks dotfiles and sensitive files (`.env*`, `.git/`, `*.pem`, `*.key`, `id_rsa`, SQLite DBs), enforces `canonicalize()` symlink boundary checks and a 50MB limit, fixes `+` filenames & 5s read timeouts, adds `nosniff` / `no-referrer` headers, and enforces a safe asset allowlist in LAN mode.
+  - **Command, CSP, XSS, SSRF & Keystore Hardening**: Replaced Windows `cmd /C start` with `rundll32 url.dll,FileProtocolHandler`, hardened setup scripts (`printf '%s\n'` + `0o700` `create_new` temp files), removed `'unsafe-inline'` from `script-src`, applied `sanitizeRenderedSvg` to `DiagramPreviewPane` and `SlidePresentationModal`, blocked private/loopback/CGNAT/ULA/IPv4-mapped IPv6 & DNS-resolved SSRF targets with a streaming 5MB cap, migrated desktop AI API keys to backend protected storage (`0o600` on Unix / DPAPI on Windows), enforced updater SHA-256 & `tar` traversal checks, upgraded `katex` to `0.19.1` (`npm audit`: 0 vulnerabilities), fixed PTY `respawn()` races & exit cleanup, and clamped spreadsheet `expandRange` to 50,000 cells.
+
+<details>
+<summary>Previous release: v2.0.0</summary>
 
 ## What's New in v2.0.0
 
@@ -245,7 +258,7 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
 - **Markdown Table GUI Toolbar**: Automatically appears above the editor when the cursor is inside a Markdown table to insert/delete rows & columns, align left/center/right, sort columns ascending/descending (numeric-aware), and format column widths (toggleable in **Settings → Editor**).
 - **PDF / HTML Export Page Setup & Design Presets**: Configure **Design Theme** (**Modern**, **Business**, **Academic**), **Paper Size** (`A4` / `Letter` / `B5`), **Orientation**, **Margins**, **Page Numbers (`1 / N`)**, and custom **Header / Footer** (`{{title}}` supported) from the Export menu or Command Palette.
 - **Quick Scratchpad & Global Summon Hotkey**: Auto-persisted save-free **Quick Scratchpad** (Copy, Clear, **Open in Tab**) in the Status Bar & Command Palette, plus an optional system-wide **Global Hotkey** (default `CommandOrControl+Shift+Space`) to summon Onigiri Editor from any app (toggleable in **Settings → General**).
-- **Lightweight Integrated Terminal Drawer (Advanced Mode)**: Bottom drawer terminal with streaming output, persistent `cd` directory, `↑`/`↓` command history, Stop control, and 1-click **Ask AI** diagnosis on errors (toggleable in **Settings → General**).
+- **PTY Integrated Terminal Drawer (Advanced Mode & AI Agent)**: Full interactive `xterm.js` + `portable-pty` terminal with multi-tab, split panes with draggable divider, shell profile picker, OSC 7 real-time `cwd` tracking, clickable `file:line` jump links, Markdown code-block `▶ Run`, Sidebar **Open in Integrated Terminal**, package-manager-aware Quick Scripts, persistent sessions across drawer hide / surface switches / Zen Mode, and 1-click **Ask AI** diagnosis (toggleable in **Settings → General**).
 - **App-Wide Instant Custom Tooltips**: Upgrades native `title` tooltips across the entire app (Header, Toolbar, Sidebar, Tab Bar, Status Bar, Inspector, Modals) into fast **0.15s** theme-aware Portal tooltips with automatic `<kbd>` shortcut badges (toggleable in **Settings → General**).
 
 </details>
