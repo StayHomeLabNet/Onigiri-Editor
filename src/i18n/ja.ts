@@ -1614,7 +1614,7 @@ tags: [Onigiri Editor, AI, Markdown, Terminal, KnowledgeGraph, Git, DevPreview]
   - **サイドバー「統合ターミナルで開く」**: フォルダ／ファイル右クリックからそのディレクトリを \`cwd\` にして新規タブを開けます。
   - **OSC 7 \`cwd\` 追従 ＆ ジャンプ**: 現在の作業ディレクトリをヘッダーにリアルタイム表示。出力内の \`file:line\` をクリックしてエディタで直接開けます。ファイルの D&D クォート貼り付け、\`pnpm\` / \`yarn\` / \`bun\` / \`npm\` 自動判別 Quick Scripts、出力選択テキストの **「AI に質問」** にも対応。
 
-### 🤖 3. AI 支援ハーネス ＆ セキュリティ保護設計
+### 🤖 3. エディタ内 AI 支援（AIチャット・インライン編集・保護設計）
 - [x] **マルチ AI エンジン統合（\`⌘ + ⇧ + E\` で選択範囲をインライン編集）**:
   - **Apple Foundation Models（macOS 26+ オンデバイス）** / **Codex CLI** / **Claude Code CLI** / **Gemini CLI** / **Antigravity CLI** / **OpenAI・Anthropic・Gemini API** / **Ollama** / **LM Studio** を単一 UI から安全に呼び出し・進捗確認・中断・エラー診断まで完結できます。
 - [x] **AI 出力クリーンアップ（\`AI出力を整形\` ボタン）＆ HTML→Markdown 自動変換**:

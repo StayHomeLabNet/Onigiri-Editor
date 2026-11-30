@@ -1608,7 +1608,7 @@ Powered by \`portable-pty\` + \`xterm.js\`.
   - **Sidebar \`Open in Integrated Terminal\`**: Right-click any folder/file to open a terminal tab at its directory.
   - Live OSC 7 \`cwd\` tracking, clickable \`file:line\` links, drag-and-drop quoted paths, \`pnpm\`/\`yarn\`/\`bun\`/\`npm\` Quick Scripts, and **Ask AI** on selected terminal output.
 
-### 🤖 3. AI Harness & Security Guardrails
+### 🤖 3. In-Editor AI Assistance & Security Guardrails
 - [x] **Unified Multi-Provider AI (\`⌘ + ⇧ + E\` Inline Edit)**:
   - **Apple Foundation Models (macOS 26+ on-device)**, **Codex CLI**, **Claude Code CLI**, **Gemini CLI**, **Antigravity CLI**, **OpenAI / Anthropic / Gemini APIs**, **Ollama**, and **LM Studio**.
 - [x] **AI Cleanup, HTML→Markdown & Custom Toolbar Buttons**:
