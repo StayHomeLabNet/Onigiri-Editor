@@ -8015,20 +8015,13 @@ export function App() {
           }}
           onNotify={notify}
           onAskAi={(errSnippet) => {
-            if (workspaceSurface === 'harness') {
-              const prompt =
-                locale === 'ja'
-                  ? `以下のターミナル出力のエラー原因と修正方法を調査して対応してください：\n\n\`\`\`\n${errSnippet}\n\`\`\``
-                  : `Diagnose and fix the error in the following terminal output:\n\n\`\`\`\n${errSnippet}\n\`\`\``;
-              setHarnessInitialDraft(prompt);
-            } else {
-              const prompt =
-                locale === 'ja'
-                  ? `以下のターミナル出力のエラー原因と修正方法を教えてください：\n\n\`\`\`\n${errSnippet}\n\`\`\``
-                  : `Please diagnose the error in the following terminal output and suggest a fix:\n\n\`\`\`\n${errSnippet}\n\`\`\``;
-              setShowInspector(true);
-              setInspectorTab('chat');
-              setAiChatPendingDraft((prev) => ({ seq: (prev?.seq ?? 0) + 1, text: prompt }));
+            const prompt =
+              locale === 'ja'
+                ? `以下のターミナル出力のエラー原因と修正方法を調査して対応してください：\n\n\`\`\`\n${errSnippet}\n\`\`\``
+                : `Diagnose and fix the error in the following terminal output:\n\n\`\`\`\n${errSnippet}\n\`\`\``;
+            setHarnessInitialDraft(prompt);
+            if (workspaceSurface !== 'harness') {
+              handleSurfaceChange('harness');
             }
           }}
           onClose={() => setShowTerminal(false)}
