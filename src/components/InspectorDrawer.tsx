@@ -100,6 +100,7 @@ interface InspectorDrawerProps {
   workspaceFilePaths?: string[];
   workspaceNoteIndex?: WorkspaceNoteIndexEntry[];
   pendingDropFiles?: { seq: number; items: AiDroppedAttachment[] } | null;
+  pendingChatDraft?: { seq: number; text: string } | null;
   onDropWorkspacePathsToAi?: (paths: string[]) => void;
   onWorkspaceRefresh?: () => void;
   onFileWritten?: (relativePath: string) => void;
@@ -145,6 +146,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   workspaceFilePaths,
   workspaceNoteIndex,
   pendingDropFiles,
+  pendingChatDraft,
   onDropWorkspacePathsToAi,
   onWorkspaceRefresh,
   onFileWritten,
@@ -495,6 +497,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             workspaceNoteIndex={workspaceNoteIndex}
             activeFilePath={activeFilePath}
             pendingDropFiles={pendingDropFiles}
+            pendingDraft={pendingChatDraft}
             onRequestDiffPreview={onRequestDiffPreview}
           />
         )}

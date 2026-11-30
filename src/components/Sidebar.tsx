@@ -294,6 +294,7 @@ interface SidebarProps {
   onDeleteEntry?: (path: string, isDir: boolean, name: string) => void;
   onRevealEntry?: (path: string) => void;
   onCopyEntryPath?: (text: string) => void;
+  onOpenInTerminal?: (dirPath: string) => void;
   onSearchWorkspace: (query: string) => void;
   onReplaceInWorkspace?: (
     query: string,
@@ -399,6 +400,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onDeleteEntry,
   onRevealEntry,
   onCopyEntryPath,
+  onOpenInTerminal,
   onSearchWorkspace,
   onReplaceInWorkspace,
   headings,
@@ -2896,6 +2898,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="editor-ctx-label">{t.sidebar.ctxReveal}</span>
             </button>
           )}
+          {onOpenInTerminal && (
+            <button
+              type="button"
+              className="editor-ctx-item"
+              onClick={() => {
+                const node = treeCtx.node;
+                const dir = node.isDir
+                  ? node.path
+                  : node.path.replace(/[/\\][^/\\]+$/, '') || workspaceRoot || '';
+                setTreeCtx(null);
+                if (dir) onOpenInTerminal(dir);
+              }}
+            >
+              <span className="editor-ctx-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Terminal size={12} />
+                {locale === 'ja' ? '統合ターミナルで開く' : 'Open in Integrated Terminal'}
+              </span>
+            </button>
+          )}
         </div>
       )}
 
@@ -2964,6 +2985,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
             >
               <span className="editor-ctx-label">{t.sidebar.ctxReveal}</span>
+            </button>
+          )}
+          {onOpenInTerminal && recentCtx.kind === 'folder' && (
+            <button
+              type="button"
+              className="editor-ctx-item"
+              onClick={() => {
+                const targetPath = recentCtx.path;
+                setRecentCtx(null);
+                onOpenInTerminal(targetPath);
+              }}
+            >
+              <span className="editor-ctx-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Terminal size={12} />
+                {locale === 'ja' ? '統合ターミナルで開く' : 'Open in Integrated Terminal'}
+              </span>
             </button>
           )}
           <div className="editor-ctx-sep" />

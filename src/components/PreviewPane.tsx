@@ -128,6 +128,7 @@ interface PreviewPaneProps {
   editorSelectionRange?: { from: number; to: number } | null;
   onActiveBlockLinesChange?: (range: { start: number; end: number } | null) => void;
   placeholderText?: string;
+  onRunInTerminal?: (command: string) => void;
 }
 
 interface RuntimeCtxValue {
@@ -141,6 +142,7 @@ interface RuntimeCtxValue {
     copyLatex: string;
   };
   onZoomSvg: (svg: string) => void;
+  onRunInTerminal?: (command: string) => void;
 }
 
 const PreviewRuntimeContext = createContext<RuntimeCtxValue>({
@@ -339,8 +341,21 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
   );
 };
 
+const RUNNABLE_SHELL_LANGS = new Set([
+  'bash',
+  'sh',
+  'zsh',
+  'shell',
+  'console',
+  'terminal',
+  'pwsh',
+  'powershell',
+  'cmd',
+  'bat',
+]);
+
 const CodeBlockNodeView: React.FC<NodeViewProps> = ({ node, updateAttributes }) => {
-  const { isDark, onCopyNotify, onDiagramExportNotify, diagramLabels, onZoomSvg } =
+  const { isDark, onCopyNotify, onDiagramExportNotify, diagramLabels, onZoomSvg, onRunInTerminal } =
     useContext(PreviewRuntimeContext);
   const language = String(node.attrs.language || '').toLowerCase();
   const isMermaid = language === 'mermaid';
@@ -507,6 +522,19 @@ const CodeBlockNodeView: React.FC<NodeViewProps> = ({ node, updateAttributes }) 
               )}
             </>
           )}
+          {onRunInTerminal &&
+            !isMermaid &&
+            codeText.trim().length > 0 &&
+            RUNNABLE_SHELL_LANGS.has((language || autoDetectedLang || '').toLowerCase()) && (
+              <button
+                type="button"
+                className="mf-code-copy mf-code-run"
+                onClick={() => onRunInTerminal(codeText.trim())}
+                title="Run in Integrated Terminal"
+              >
+                ▶ Run
+              </button>
+            )}
           <button
             type="button"
             className="mf-code-copy"
@@ -1156,6 +1184,7 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
       editorSelectionRange,
       onActiveBlockLinesChange,
       placeholderText,
+      onRunInTerminal,
     },
     ref
   ) => {
@@ -1780,8 +1809,17 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
         onDiagramExportNotify,
         diagramLabels: resolvedDiagramLabels,
         onZoomSvg: setZoomSvg,
+        onRunInTerminal,
       }),
-      [docPath, workspaceRoot, isDark, onCopyNotify, onDiagramExportNotify, resolvedDiagramLabels]
+      [
+        docPath,
+        workspaceRoot,
+        isDark,
+        onCopyNotify,
+        onDiagramExportNotify,
+        resolvedDiagramLabels,
+        onRunInTerminal,
+      ]
     );
 
     const fmEntries = frontmatter.data ? Object.entries(frontmatter.data) : [];

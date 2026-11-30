@@ -239,7 +239,7 @@ import {
 } from './utils/session';
 import { TopBar } from './components/TopBar';
 import { TooltipLayer } from './components/TooltipLayer';
-import { TerminalDrawer } from './components/TerminalDrawer';
+import { TerminalDrawer, type TerminalDrawerHandle } from './components/TerminalDrawer';
 import { type AiSendPreviewRequest } from './components/AiSendPreviewModal';
 import { AppModals } from './components/AppModals';
 import { FormatToolbar } from './components/FormatToolbar';
@@ -593,6 +593,10 @@ export function App() {
     }
   });
   const [showTerminal, setShowTerminal] = useState(false);
+  const terminalRef = useRef<TerminalDrawerHandle | null>(null);
+  const [aiChatPendingDraft, setAiChatPendingDraft] = useState<{ seq: number; text: string } | null>(
+    null
+  );
 
   useEffect(() => {
     try {
@@ -6730,6 +6734,10 @@ export function App() {
             onDeleteEntry={handleDeleteEntry}
             onRevealEntry={(p) => void handleRevealPath(p)}
             onCopyEntryPath={(p) => void handleCopyPath(p)}
+            onOpenInTerminal={(dirPath) => {
+              setShowTerminal(true);
+              terminalRef.current?.openInCwd(dirPath);
+            }}
             onSearchWorkspace={handleSearchWorkspace}
             onReplaceInWorkspace={handleReplaceInWorkspace}
             headings={headings}
@@ -7523,6 +7531,14 @@ export function App() {
                       editorSyncLine={activeTab.cursorLine}
                       editorSelectionRange={editorSelectionRange}
                       onActiveBlockLinesChange={setPreviewSyncLineRange}
+                      onRunInTerminal={
+                        mode === 'advanced' && (settings.integratedTerminalEnabled ?? true)
+                          ? (cmd) => {
+                              setShowTerminal(true);
+                              terminalRef.current?.runCommand(cmd);
+                            }
+                          : undefined
+                      }
                     />
                   )}
                 </div>
@@ -7600,6 +7616,7 @@ export function App() {
             activeDocTitle={activeTab.title}
             activeFilePath={activeTab.filePath}
             pendingDropFiles={aiPendingDropFiles}
+            pendingChatDraft={aiChatPendingDraft}
             onDropWorkspacePathsToAi={(paths) => {
               void (async () => {
                 const items: AiDroppedAttachment[] = [];
@@ -7741,11 +7758,15 @@ export function App() {
         )}
       </div>
 
-      {!zenMode && mode === 'advanced' && (settings.integratedTerminalEnabled ?? true) && (
+      {(settings.integratedTerminalEnabled ?? true) && (
         <TerminalDrawer
-          open={showTerminal}
+          ref={terminalRef}
+          open={!zenMode && mode === 'advanced' && showTerminal}
           locale={locale}
+          theme={theme}
           initialCwd={workspaceRoot}
+          onOpenFileAtLine={(fp, ln) => void handleOpenFileAtLine(fp, ln)}
+          onNotify={notify}
           onAskAi={(errSnippet) => {
             setShowInspector(true);
             setInspectorTab('chat');
@@ -7753,12 +7774,7 @@ export function App() {
               locale === 'ja'
                 ? `以下のターミナル出力のエラー原因と修正方法を教えてください：\n\n\`\`\`\n${errSnippet}\n\`\`\``
                 : `Please diagnose the error in the following terminal output and suggest a fix:\n\n\`\`\`\n${errSnippet}\n\`\`\``;
-            void writeClipboardText(prompt);
-            notify(
-              locale === 'ja'
-                ? 'AI解析用プロンプトをクリップボードにコピーし、AIチャットを開きました'
-                : 'Copied AI diagnosis prompt to clipboard and opened AI Chat'
-            );
+            setAiChatPendingDraft((prev) => ({ seq: (prev?.seq ?? 0) + 1, text: prompt }));
           }}
           onClose={() => setShowTerminal(false)}
         />
