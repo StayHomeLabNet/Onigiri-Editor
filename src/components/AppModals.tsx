@@ -20,6 +20,7 @@ import type { TemplatePickerModal as TemplatePickerModalType } from './TemplateP
 import type { QuickOpenModal as QuickOpenModalType } from './QuickOpenModal';
 import type { ExportOptionsModal as ExportOptionsModalType } from './ExportOptionsModal';
 import type { KnowledgeGraphModal as KnowledgeGraphModalType } from './KnowledgeGraphModal';
+import type { NovelStudioTab } from './NovelPlotModal';
 import { UpdateModal, type UpdateModal as UpdateModalType } from './UpdateModal';
 import { ExportOptionsModal } from './ExportOptionsModal';
 import { ScratchpadModal } from './ScratchpadModal';
@@ -79,6 +80,9 @@ const CitationModal = lazy(() =>
 );
 const KnowledgeGraphModal = lazy(() =>
   import('./KnowledgeGraphModal').then((m) => ({ default: m.KnowledgeGraphModal }))
+);
+const NovelPlotModal = lazy(() =>
+  import('./NovelPlotModal').then((m) => ({ default: m.NovelPlotModal }))
 );
 
 type UpdateModalProps = React.ComponentProps<typeof UpdateModalType>;
@@ -247,6 +251,12 @@ export interface AppModalsProps {
   showFeatureGuideModal: boolean;
   onRunFeatureGuideAction: (actionId: string) => void;
   onCloseFeatureGuideModal: () => void;
+  showNovelStudioModal: boolean;
+  novelStudioInitialTab: NovelStudioTab;
+  onCloseNovelStudioModal: () => void;
+  onReplaceNovelMarkdown: (nextMarkdown: string) => void;
+  onOpenNovelNoteInNewTab: (title: string, content: string) => void;
+  onNotify: (msg: string) => void;
 }
 
 export const AppModals: React.FC<AppModalsProps> = (props) => {
@@ -512,6 +522,20 @@ export const AppModals: React.FC<AppModalsProps> = (props) => {
             }
           }}
           onClose={props.onCloseKnowledgeGraphModal}
+        />
+
+        <NovelPlotModal
+          open={props.showNovelStudioModal}
+          initialTab={props.novelStudioInitialTab}
+          locale={locale}
+          theme={theme}
+          workspaceRoot={workspaceRoot}
+          currentMarkdown={activeTab.content}
+          onClose={props.onCloseNovelStudioModal}
+          onInsertMarkdown={props.onInsertCitationInline}
+          onReplaceMarkdown={props.onReplaceNovelMarkdown}
+          onOpenInNewTab={props.onOpenNovelNoteInNewTab}
+          onNotify={props.onNotify}
         />
       </Suspense>
 

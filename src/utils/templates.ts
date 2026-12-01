@@ -243,6 +243,77 @@ tags: [article]
 - 
 `,
   },
+  {
+    id: 'novel-manuscript',
+    title: 'Novel Manuscript (Vertical & Ruby)',
+    titleJa: '小説原稿（縦書き・ルビ・傍点対応）',
+    description: 'Japanese novel manuscript with furigana ruby, bouten, and 400-char sheet pacing',
+    descriptionJa: '全角字下げ・ルビ｜漢字《かんじ》・《《傍点》》・400字詰め原稿用紙換算に対応した小説原稿',
+    fileNamePattern: '{{date}}-novel.md',
+    isBuiltin: true,
+    content: `---
+title: {{title}}
+date: {{date}}
+tags: [novel, draft]
+---
+
+# 第一章　｜暁《あかつき》の時計塔
+
+　旧市街の北端にある時計塔は、三十年前の｜朔日《ついたち》から針を止めたままだと誰もが信じていた。
+　けれどその夜、霧の向こうで確かに《《十三回目》》の鐘が鳴ったのだ。
+
+「ねえ、今の音……聞こえた？」
+「ああ。止まっているはずの時計が、僕たちを呼んでいる」
+
+---
+
+　石畳を踏みしめる足音だけが、静まり返った路地に響いていた。
+`,
+  },
+  {
+    id: 'novel-worldbuilding',
+    title: 'Novel Plot & Character Sheet',
+    titleJa: '小説プロット・登場人物相関図ノート',
+    description: 'Four-act plot outline (Ki-Sho-Ten-Ketsu) and Mermaid character relationship diagram',
+    descriptionJa: '起承転結プロット構成と登場人物の一人称・口調・Mermaid相関図テンプレート',
+    fileNamePattern: '{{date}}-plot.md',
+    isBuiltin: true,
+    content: `---
+title: {{title}} 設定・プロット
+date: {{date}}
+tags: [novel, plot, characters]
+---
+
+# {{title}} — プロット＆登場人物設定
+
+## ログライン
+> 
+
+## 登場人物・相関図
+
+\`\`\`mermaid
+flowchart LR
+  C1["主人公（探偵）"] <-->|"信頼・相棒"| C2["助手（記録係）"]
+  C1 -->|"追跡"| C3["謎の依頼人"]
+\`\`\`
+
+### ｜主人公《しゅじんこう》
+- **役割**: 主人公
+- **人称**: 一人称「私」 / 二人称「君」
+- **口調・セリフ特徴**: 落ち着いた丁寧語、核心を突くときは短文になる
+- **目的・秘密**: 
+
+## プロット構成（起承転結）
+
+### [起] 日常と発端（目標: 4,000字 / 約10枚）
+
+### [承] 調査と試練（目標: 8,000字 / 約20枚）
+
+### [転] 真相と転換点（目標: 6,000字 / 約15枚）
+
+### [結] 結末と余韻（目標: 4,000字 / 約10枚）
+`,
+  },
 ];
 
 export function loadCustomTemplates(): DocumentTemplate[] {

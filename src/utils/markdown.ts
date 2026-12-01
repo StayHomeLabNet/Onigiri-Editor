@@ -20,6 +20,11 @@ import {
   formatMarkdownImageSyntax,
   formatMarkdownLinkDestination,
 } from './paths';
+import {
+  computeManuscriptMetrics,
+  preprocessNovelSyntaxForHtml,
+  serializeRubyToMarkdown,
+} from './novelTools';
 
 const CALLOUT_TYPES = new Set(['note', 'tip', 'important', 'warning', 'caution']);
 
@@ -205,7 +210,9 @@ const WINDOWS_DRIVE_SCHEMES = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVW
 
 const editableSanitizeSchema = {
   ...defaultSchema,
-  tagNames: [...(defaultSchema.tagNames || []), 'input', 'div', 'span'],
+  tagNames: Array.from(
+    new Set([...(defaultSchema.tagNames || []), 'input', 'div', 'span', 'ruby', 'rt', 'rp', 'em'])
+  ),
   protocols: {
     ...defaultSchema.protocols,
     src: ['http', 'https', 'data', 'blob', 'file', ...WINDOWS_DRIVE_SCHEMES],
@@ -235,7 +242,16 @@ const editableSanitizeSchema = {
       'data-type',
       'dataLatex',
       'data-latex',
+      'dataBase',
+      'data-base',
+      'dataRt',
+      'data-rt',
+      'dataPipe',
+      'data-pipe',
+      'dataText',
+      'data-text',
     ],
+    em: [...(defaultSchema.attributes?.em || []), 'dataBouten', 'data-bouten', 'className'],
     code: [...(defaultSchema.attributes?.code || []), 'className'],
     img: ['src', 'alt', 'title', 'width', 'height', 'align'],
   },
@@ -442,7 +458,10 @@ export async function renderMarkdownToHtml(
   markdown: string,
   options?: RenderMarkdownOptions
 ): Promise<string> {
-  const prepared = preprocessMarkdownImageDestinations(markdown);
+  const prepared = preprocessNovelSyntaxForHtml(
+    preprocessMarkdownImageDestinations(markdown),
+    'static'
+  );
   const proc = options?.breaks ? staticProcessorWithBreaks : staticProcessor;
   const file = await proc.process(prepared);
   return String(file);
@@ -452,7 +471,10 @@ export async function renderMarkdownToEditableHtml(
   markdown: string,
   options?: RenderMarkdownOptions
 ): Promise<string> {
-  const prepared = preprocessMarkdownImageDestinations(markdown);
+  const prepared = preprocessNovelSyntaxForHtml(
+    preprocessMarkdownImageDestinations(markdown),
+    'editable'
+  );
   const proc = options?.breaks ? editableProcessorWithBreaks : editableProcessor;
   const file = await proc.process(prepared);
   return String(file);
@@ -526,6 +548,16 @@ const visualTurndown = new TurndownService({
       const latex = (el.getAttribute('data-latex') || el.textContent || '').trim();
       return latex ? `$${latex}$` : '';
     }
+    if (el.nodeName === 'SPAN' && dataType === 'ruby-inline') {
+      const base = el.getAttribute('data-base') || el.textContent || '';
+      const rt = el.getAttribute('data-rt') || '';
+      const pipe = el.getAttribute('data-pipe') ?? '｜';
+      return serializeRubyToMarkdown(base, rt, pipe);
+    }
+    if (el.nodeName === 'SPAN' && dataType === 'bouten-inline') {
+      const text = el.getAttribute('data-text') || el.textContent || '';
+      return text ? `《《${text}》》` : '';
+    }
     if (el.querySelectorAll) {
       const mathNodes = el.querySelectorAll('[data-type="math-block"], [data-type="math-inline"]');
       if (mathNodes.length > 0) {
@@ -584,6 +616,44 @@ visualTurndown.addRule('tiptapMathInline', {
     const el = node as HTMLElement;
     const latex = el.getAttribute('data-latex') || '';
     return `$${latex.trim()}$`;
+  },
+});
+
+visualTurndown.addRule('tiptapRubyInline', {
+  filter(node) {
+    return (
+      (node.nodeName === 'SPAN' && node.getAttribute('data-type') === 'ruby-inline') ||
+      node.nodeName === 'RUBY'
+    );
+  },
+  replacement(_content, node) {
+    const el = node as HTMLElement;
+    if (el.nodeName === 'RUBY') {
+      const clone = el.cloneNode(true) as HTMLElement;
+      const rtEls = Array.from(clone.querySelectorAll('rt'));
+      const rt = rtEls.map((r) => r.textContent || '').join('').trim();
+      clone.querySelectorAll('rt, rp').forEach((n) => n.remove());
+      const base = (clone.textContent || '').trim();
+      return serializeRubyToMarkdown(base, rt, '｜');
+    }
+    const base = el.getAttribute('data-base') || el.textContent || '';
+    const rt = el.getAttribute('data-rt') || '';
+    const pipe = el.getAttribute('data-pipe') ?? '';
+    return serializeRubyToMarkdown(base, rt, pipe);
+  },
+});
+
+visualTurndown.addRule('tiptapBoutenInline', {
+  filter(node) {
+    return (
+      (node.nodeName === 'SPAN' && node.getAttribute('data-type') === 'bouten-inline') ||
+      (node.nodeName === 'EM' && node.getAttribute('data-bouten') === 'true')
+    );
+  },
+  replacement(_content, node) {
+    const el = node as HTMLElement;
+    const text = el.getAttribute('data-text') || el.textContent || '';
+    return text ? `《《${text}》》` : '';
   },
 });
 
@@ -780,6 +850,7 @@ export function computeStats(markdown: string): DocumentStats {
   const codeBlocks = Math.floor((markdown.match(/^\s*(`{3,}|~{3,})/gm) || []).length / 2);
   const tables = (markdown.match(/^\|.+\|\s*\r?\n\|[\s:|-]+\|/gm) || []).length;
   const links = (markdown.match(/\[[^\]]+\]\([^)]+\)/g) || []).length;
+  const manuscript = computeManuscriptMetrics(markdown);
 
   return {
     chars,
@@ -793,6 +864,10 @@ export function computeStats(markdown: string): DocumentStats {
     codeBlocks,
     tables,
     links,
+    manuscriptPages400: manuscript.manuscriptPages400,
+    manuscriptLines20: manuscript.manuscriptLines20,
+    novelBodyChars: manuscript.novelBodyChars,
+    dialogueRatioPercent: manuscript.dialogueRatioPercent,
   };
 }
 
@@ -976,6 +1051,20 @@ const htmlPasteTurndown = new TurndownService({
   emDelimiter: '*',
 });
 htmlPasteTurndown.use(turndownGfm);
+htmlPasteTurndown.addRule('pasteRuby', {
+  filter: 'ruby',
+  replacement(_content, node) {
+    const el = node as HTMLElement;
+    const clone = el.cloneNode(true) as HTMLElement;
+    const rt = Array.from(clone.querySelectorAll('rt'))
+      .map((r) => r.textContent || '')
+      .join('')
+      .trim();
+    clone.querySelectorAll('rt, rp').forEach((n) => n.remove());
+    const base = (clone.textContent || '').trim();
+    return serializeRubyToMarkdown(base, rt, '｜');
+  },
+});
 
 export function htmlToMarkdown(html: string): string {
   return htmlPasteTurndown.turndown(html);
@@ -999,7 +1088,8 @@ export function exportStandaloneHtml(
   title: string,
   bodyHtml: string,
   theme: ThemeId,
-  customCss: string
+  customCss: string,
+  options?: { verticalWriting?: boolean }
 ): string {
   const isDark = theme === 'dark' || theme === 'midnight';
   const bg = theme === 'sepia' ? '#f8f2e4' : isDark ? '#0f172a' : '#ffffff';
@@ -1007,9 +1097,18 @@ export function exportStandaloneHtml(
   const muted = isDark ? '#94a3b8' : '#64748b';
   const border = isDark ? '#334155' : '#e2e8f0';
   const codeBg = isDark ? '#1e293b' : '#f1f5f9';
+  const isVertical = Boolean(options?.verticalWriting);
+  const verticalCss = isVertical
+    ? `
+    html, body { height: 100%; overflow-x: auto; overflow-y: hidden; }
+    body { padding: 32px 36px; writing-mode: vertical-rl; text-orientation: mixed; font-family: 'Hiragino Mincho ProN', 'Yu Mincho', 'YuMincho', 'MS PMincho', 'Noto Serif CJK JP', 'Noto Serif JP', Georgia, serif; line-height: 2.05; letter-spacing: 0.04em; }
+    .markdown-body { max-width: none; height: calc(100vh - 64px); margin: 0; }
+    h1, h2 { border-bottom: none; border-left: 1px solid ${border}; padding-bottom: 0; padding-left: 0.35em; margin-top: 0; margin-left: 1.4em; margin-right: 0.6em; }
+    blockquote { border-left: none; border-top: 4px solid #6366f1; padding: 1em 0.4em; margin: 0 1em; }`
+    : '';
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${isVertical ? 'ja' : 'en'}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -1026,6 +1125,9 @@ export function exportStandaloneHtml(
     }
     .markdown-body { max-width: 820px; margin: 0 auto; }
     .markdown-body::after { content: ''; display: table; clear: both; }
+    ruby { ruby-align: center; }
+    rt { font-size: 0.55em; line-height: 1.1; }
+    .mf-bouten { font-style: normal; text-emphasis: filled sesame; -webkit-text-emphasis: filled sesame; text-emphasis-position: over right; -webkit-text-emphasis-position: over right; }
     h1, h2, h3, h4, h5, h6, hr { clear: both; }
     h1, h2, h3, h4 { line-height: 1.3; margin-top: 1.6em; }
     h1, h2 { border-bottom: 1px solid ${border}; padding-bottom: 0.3em; }
@@ -1046,6 +1148,7 @@ export function exportStandaloneHtml(
     .mf-callout-important { border-left-color: #8b5cf6; }
     .mf-callout-warning { border-left-color: #f59e0b; }
     .mf-callout-caution { border-left-color: #ef4444; }
+    ${verticalCss}
     ${customCss}
   </style>
 </head>

@@ -11,13 +11,13 @@
     <a href="#主な機能">主な機能</a> ・
     <a href="#動作環境">動作環境</a> ・
     <a href="#ビルド">ビルド</a> ・
-    <a href="#v201-の更新内容">v2.0.1 の更新内容</a> ・
+    <a href="#v202-の更新内容">v2.0.2 の更新内容</a> ・
     <a href="#基本的な使い方">基本的な使い方</a> ・
     <a href="#ダウンロード">ダウンロード</a> ・
     <a href="#ライセンス">ライセンス</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-2.0.1-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-2.0.2-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 初回起動時は OS の言語設定を自動判定し、**8言語**（**English** / **日本語** / **简体中文** / **繁體中文** / **한국어** / **Español** / **Français** / **Deutsch**）の中から最適な UI とネイティブメニューバーで起動します。
 
-現在のバージョン: `v2.0.1`
+現在のバージョン: `v2.0.2`
 
 ## 主な機能
 
@@ -100,6 +100,18 @@ npx tsc --noEmit && npm run build
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
 
+## v2.0.2 の更新内容
+
+- **小説家・作家特化機能（小説執筆スタジオ）を新搭載**:
+  - **縦書き表示 / 縦書きライブプレビュー**: 書式バー・上部レンチメニュー・コマンドパレット・設定からワンクリックで明朝体の縦組み表示（`writing-mode: vertical-rl`）に切り替え可能。マウスホイールの横送り、エディタとのスクロール同期、縦書きスタンドアロン HTML 書き出しにも対応しました。
+  - **ルビ（ふりがな）＆ 傍点（圏点）入力補助・双方向プレビュー**: `｜漢字《かんじ》`・`|漢字《かんじ》`・自動漢字ルビ `漢字《かんじ》`・丸括弧ルビ・HTML `<ruby>`、および **傍点 `《《強調》》` / 青空文庫傍点注記** に対応。ビジュアルプレビュー上でのクリック編集と双方向 Markdown 保持に対応しています。
+  - **400字詰め原稿用紙換算 ＆ 会話文比率（セリフ率）**: 20字×20行の実組み行数に基づく 400字詰め原稿用紙枚数、ルビ読みや記号を除いた純粋な小説実文字数、および `「…」` / `『…』` のセリフ率（`%`）をステータスバーと統計タブにリアルタイム表示します。
+  - **公募・商業出版向け日本語組版一括整形 ＆ 小説投稿サイト互換チェック・書式変換**: 地の文の行頭全角字下げ、会話行の行頭空白除去、三点リーダー `……`・ダッシュ `――` の偶数化、`！？` 後の全角アキ、閉じ括弧前の句点除去を一括適用可能。さらに **小説家になろう・カクヨム・青空文庫** の互換性チェックと投稿用テキストへのワンクリック変換＆コピーを搭載しました。
+  - **プロットカード（起承転結）＆ 登場人物相関図フォーム**: 章・シーン別の目標文字数（原稿用紙枚数換算付き）管理、登場人物のふりがな・役割・一人称・二人称・口調設定、リアルタイム **Mermaid 人物相関図プレビュー＆本文挿入**、`[[人物名]].md` 個別ノート生成、**AI 口調維持プロンプト出力**、小説用組み込みテンプレート2種を追加しました。
+
+<details>
+<summary>以前のリリース: v2.0.1</summary>
+
 ## v2.0.1 の更新内容
 
 - **本格 PTY 統合ターミナル（`portable-pty` + `xterm.js`）**:
@@ -109,6 +121,8 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
 - **セキュリティ強化＆バグ・安定性修正（計23件）**:
   - **プレビュー／静的サーバー保護**: `.env*`・`.git/`・秘密鍵（`*.pem`/`*.key`/`id_rsa` 等）・SQLite DB 等のドットファイル／機密ファイルを遮断し、`canonicalize()` シンボリックリンク境界検証・50MB 上限・`+` ファイル名修正・5秒タイムアウト・`nosniff`/`no-referrer` ヘッダー、および LAN 公開時の拡張子許可リストを導入。
   - **コマンド・CSP・XSS・SSRF・API キー保護**: Windows の URL 起動を `rundll32` 化、セットアップスクリプトを `printf '%s\n'`＋一意 `0o700` ファイル（`create_new`）化、`script-src` の `'unsafe-inline'` 削除、`DiagramPreviewPane`/`SlidePresentationModal` の SVG サニタイズ＆エラーエスケープ、`fetch_url_content` のプライベート/CGNAT/ULA/射影 IPv6/DNS 解決後 IP 遮断＋5MB ストリーミング上限、デスクトップ版 AI API キーの保護ストレージ移行（Unix `0o600` / Windows DPAPI）、アップデータ SHA-256＆`tar` トラバーサル検証、`katex@0.19.1` 更新（`npm audit` 脆弱性 0 件）、PTY `respawn()` レース＆終了時クリーンアップ修正、スプレッドシート `expandRange` の 50,000 セル上限を実装しました。
+
+</details>
 
 <details>
 <summary>以前のリリース: v2.0.0</summary>

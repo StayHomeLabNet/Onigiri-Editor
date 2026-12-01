@@ -31,6 +31,7 @@ import {
   Network,
   Images,
   Compass,
+  AlignVerticalJustifyEnd,
   ChevronDown,
   Pin,
   Plus,
@@ -85,6 +86,9 @@ interface TopBarProps {
   onOpenFeatureGuide?: () => void;
   focusMode?: boolean;
   onToggleFocusMode?: () => void;
+  verticalWritingMode?: boolean;
+  onToggleVerticalWriting?: () => void;
+  onOpenNovelStudio?: () => void;
   isMarkdown?: boolean;
   isDirty: boolean;
   activeTitle: string;
@@ -144,6 +148,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenFeatureGuide,
   focusMode,
   onToggleFocusMode,
+  verticalWritingMode,
+  onToggleVerticalWriting,
+  onOpenNovelStudio,
   isMarkdown = true,
   isDirty,
   activeTitle,
@@ -673,6 +680,25 @@ export const TopBar: React.FC<TopBarProps> = ({
                       <Focus size={13} />
                       <span>
                         {t.actions.toggleFocusMode} {focusMode ? '✓' : ''}
+                      </span>
+                    </button>
+                  )}
+                  {onToggleVerticalWriting && (
+                    <button type="button" onClick={onToggleVerticalWriting}>
+                      <AlignVerticalJustifyEnd size={13} />
+                      <span>
+                        {locale === 'ja' ? '縦書きプレビュー表示' : 'Vertical Writing Preview'}{' '}
+                        {verticalWritingMode ? '✓' : ''}
+                      </span>
+                    </button>
+                  )}
+                  {onOpenNovelStudio && (
+                    <button type="button" onClick={onOpenNovelStudio}>
+                      <BookOpen size={13} />
+                      <span>
+                        {locale === 'ja'
+                          ? '小説執筆スタジオ（プロット・人物相関図・変換）...'
+                          : 'Novel Studio (Plot, Characters & Convert)...'}
                       </span>
                     </button>
                   )}

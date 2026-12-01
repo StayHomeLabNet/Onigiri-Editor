@@ -1066,6 +1066,224 @@ const MathInline = Node.create({
   },
 });
 
+const RubyInlineNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttributes }) => {
+  const base = String(node.attrs.base || '');
+  const rt = String(node.attrs.rt || '');
+  const [editing, setEditing] = useState(false);
+  const [draftBase, setDraftBase] = useState(base);
+  const [draftRt, setDraftRt] = useState(rt);
+
+  useEffect(() => {
+    setDraftBase(base);
+    setDraftRt(rt);
+  }, [base, rt]);
+
+  const commit = () => {
+    if (draftBase.trim()) {
+      updateAttributes({ base: draftBase.trim(), rt: draftRt.trim() });
+    }
+    setEditing(false);
+  };
+
+  return (
+    <NodeViewWrapper
+      as="span"
+      className={`mf-ruby-inline ${selected ? 'is-selected' : ''}`}
+      contentEditable={false}
+    >
+      {editing ? (
+        <span className="mf-math-inline-edit mf-ruby-inline-edit" style={{ writingMode: 'horizontal-tb' }}>
+          <input
+            type="text"
+            className="mf-inline-input"
+            style={{ width: '6.5em' }}
+            placeholder="親文字"
+            value={draftBase}
+            onChange={(e) => setDraftBase(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commit();
+              } else if (e.key === 'Escape') {
+                setDraftBase(base);
+                setDraftRt(rt);
+                setEditing(false);
+              }
+            }}
+            autoFocus
+          />
+          <input
+            type="text"
+            className="mf-inline-input"
+            style={{ width: '6.5em', marginLeft: 4 }}
+            placeholder="ふりがな"
+            value={draftRt}
+            onChange={(e) => setDraftRt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commit();
+              } else if (e.key === 'Escape') {
+                setDraftBase(base);
+                setDraftRt(rt);
+                setEditing(false);
+              }
+            }}
+          />
+          <button type="button" className="mf-mini-btn is-primary" onClick={commit}>
+            OK
+          </button>
+        </span>
+      ) : (
+        <ruby
+          className="mf-ruby-rendered"
+          onClick={() => setEditing(true)}
+          title="クリックしてルビ（ふりがな）を編集"
+        >
+          {base}
+          <rp>（</rp>
+          <rt>{rt}</rt>
+          <rp>）</rp>
+        </ruby>
+      )}
+    </NodeViewWrapper>
+  );
+};
+
+const RubyInline = Node.create({
+  name: 'rubyInline',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  addAttributes() {
+    return {
+      base: {
+        default: '漢字',
+        parseHTML: (el) => {
+          if (el.tagName === 'RUBY') {
+            const clone = el.cloneNode(true) as HTMLElement;
+            clone.querySelectorAll('rt, rp').forEach((n) => n.remove());
+            return (clone.textContent || '').trim();
+          }
+          return el.getAttribute('data-base') || el.textContent || '';
+        },
+      },
+      rt: {
+        default: 'かんじ',
+        parseHTML: (el) => {
+          if (el.tagName === 'RUBY') {
+            return Array.from(el.querySelectorAll('rt'))
+              .map((r) => r.textContent || '')
+              .join('')
+              .trim();
+          }
+          return el.getAttribute('data-rt') || '';
+        },
+      },
+      pipe: {
+        default: '｜',
+        parseHTML: (el) => {
+          if (el.tagName === 'RUBY') return 'html';
+          return el.getAttribute('data-pipe') ?? '';
+        },
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'span[data-type="ruby-inline"]' }, { tag: 'ruby' }];
+  },
+  renderHTML({ node }) {
+    const base = String(node.attrs.base || '');
+    const rt = String(node.attrs.rt || '');
+    const pipe = String(node.attrs.pipe ?? '');
+    return [
+      'span',
+      { 'data-type': 'ruby-inline', 'data-base': base, 'data-rt': rt, 'data-pipe': pipe },
+      base || ' ',
+    ];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(RubyInlineNodeView);
+  },
+});
+
+const BoutenInlineNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttributes }) => {
+  const text = String(node.attrs.text || '');
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(text);
+
+  useEffect(() => {
+    setDraft(text);
+  }, [text]);
+
+  return (
+    <NodeViewWrapper
+      as="span"
+      className={`mf-bouten-inline ${selected ? 'is-selected' : ''}`}
+      contentEditable={false}
+    >
+      {editing ? (
+        <span className="mf-math-inline-edit" style={{ writingMode: 'horizontal-tb' }}>
+          <input
+            type="text"
+            className="mf-inline-input"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                if (draft.trim()) updateAttributes({ text: draft.trim() });
+                setEditing(false);
+              } else if (e.key === 'Escape') {
+                setDraft(text);
+                setEditing(false);
+              }
+            }}
+            onBlur={() => {
+              if (draft.trim()) updateAttributes({ text: draft.trim() });
+              setEditing(false);
+            }}
+            autoFocus
+          />
+        </span>
+      ) : (
+        <em
+          className="mf-bouten"
+          onClick={() => setEditing(true)}
+          title="クリックして傍点テキストを編集"
+        >
+          {text}
+        </em>
+      )}
+    </NodeViewWrapper>
+  );
+};
+
+const BoutenInline = Node.create({
+  name: 'boutenInline',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  addAttributes() {
+    return {
+      text: {
+        default: '強調',
+        parseHTML: (el) => el.getAttribute('data-text') || el.textContent || '',
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'span[data-type="bouten-inline"]' }, { tag: 'em[data-bouten="true"]' }];
+  },
+  renderHTML({ node }) {
+    const text = String(node.attrs.text || '');
+    return ['span', { 'data-type': 'bouten-inline', 'data-text': text, class: 'mf-bouten' }, text || ' '];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(BoutenInlineNodeView);
+  },
+});
+
 const CalloutBlock = Node.create({
   name: 'calloutBlock',
   group: 'block',
@@ -1288,6 +1506,8 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
         }),
         MathBlock,
         MathInline,
+        RubyInline,
+        BoutenInline,
         CalloutBlock,
         PreviewSelectionSyncExtension,
         Placeholder.configure({
@@ -1557,13 +1777,38 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
       };
     }, [editor, docId, markdown, settings.previewSingleLineBreak, applyPreviewBlockHighlight]);
 
+    const isVertical = Boolean(settings.verticalWritingMode);
+
     const handleScroll = () => {
       const el = scrollRef.current;
       if (!el) return;
+      if (isVertical) {
+        const max = el.scrollWidth - el.clientWidth;
+        const ratio =
+          max > 0
+            ? el.scrollLeft <= 0
+              ? Math.min(1, Math.abs(el.scrollLeft) / max)
+              : Math.min(1, (max - el.scrollLeft) / max)
+            : 0;
+        onScrollRatio?.(ratio);
+        return;
+      }
       const max = el.scrollHeight - el.clientHeight;
       const ratio = max > 0 ? el.scrollTop / max : 0;
       onScrollRatio?.(ratio);
     };
+
+    const handleWheel = useCallback(
+      (e: React.WheelEvent<HTMLDivElement>) => {
+        if (!isVertical) return;
+        const el = scrollRef.current;
+        if (!el) return;
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
+          el.scrollLeft -= e.deltaY;
+        }
+      },
+      [isVertical]
+    );
 
     useImperativeHandle(
       ref,
@@ -1571,12 +1816,26 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
         getScrollRatio: () => {
           const el = scrollRef.current;
           if (!el) return 0;
+          if (isVertical) {
+            const max = el.scrollWidth - el.clientWidth;
+            if (max <= 0) return 0;
+            return el.scrollLeft <= 0
+              ? Math.min(1, Math.abs(el.scrollLeft) / max)
+              : Math.min(1, (max - el.scrollLeft) / max);
+          }
           const max = el.scrollHeight - el.clientHeight;
           return max > 0 ? el.scrollTop / max : 0;
         },
         setScrollRatio: (ratio: number) => {
           const el = scrollRef.current;
           if (!el) return;
+          if (isVertical) {
+            const max = el.scrollWidth - el.clientWidth;
+            if (max > 0) {
+              el.scrollLeft = -(ratio * max);
+            }
+            return;
+          }
           const max = el.scrollHeight - el.clientHeight;
           if (max > 0) {
             el.scrollTop = ratio * max;
@@ -1747,10 +2006,44 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
                 })
                 .run();
               break;
+            case 'ruby': {
+              const { from, to } = editor.state.selection;
+              const selectedText = from < to ? editor.state.doc.textBetween(from, to, '') : '';
+              chain
+                .insertContent({
+                  type: 'rubyInline',
+                  attrs: {
+                    base: selectedText || '漢字',
+                    rt: 'ふりがな',
+                    pipe: '｜',
+                  },
+                })
+                .run();
+              break;
+            }
+            case 'bouten': {
+              const { from, to } = editor.state.selection;
+              const selectedText = from < to ? editor.state.doc.textBetween(from, to, '') : '';
+              chain
+                .insertContent({
+                  type: 'boutenInline',
+                  attrs: {
+                    text: selectedText || '強調',
+                  },
+                })
+                .run();
+              break;
+            }
+            case 'dialogue': {
+              const { from, to } = editor.state.selection;
+              const selectedText = from < to ? editor.state.doc.textBetween(from, to, '') : '';
+              chain.insertContent(`「${selectedText}」`).run();
+              break;
+            }
           }
         },
       }),
-      [editor]
+      [editor, isVertical]
     );
 
     const resolvedDiagramLabels = useMemo(
@@ -1792,14 +2085,15 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className={`preview-scroller preview-theme-${settings.previewTheme}`}
+          onWheel={handleWheel}
+          className={`preview-scroller preview-theme-${settings.previewTheme}${isVertical ? ' is-vertical-writing' : ''}`}
         >
           {settings.customCss ? <style>{settings.customCss}</style> : null}
           <div
             className="preview-inner"
             style={
               {
-                maxWidth: `${Math.round(settings.previewWidth * zoomScale)}px`,
+                maxWidth: isVertical ? 'none' : `${Math.round(settings.previewWidth * zoomScale)}px`,
                 '--preview-zoom': String(zoomScale),
               } as React.CSSProperties
             }

@@ -38,11 +38,13 @@ import {
   Play,
   Rows2,
   BookMarked,
+  BookOpen,
+  AlignVerticalJustifyEnd,
   Loader2,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import type { AiCustomButton, AiCustomSubmenuItem, AppMode } from '../types';
+import type { AiCustomButton, AiCustomSubmenuItem, AppMode, Locale } from '../types';
 import type { Translations } from '../i18n/types';
 import { formatShortcut } from '../utils/platform';
 import { getActiveSubmenuItems } from '../utils/aiCustomButtons';
@@ -64,12 +66,14 @@ const LONG_PRESS_MOVE_THRESHOLD_PX = 8;
 
 interface FormatToolbarProps {
   t: Translations;
+  locale?: Locale;
   mode: AppMode;
   /** Show New/Open/Save buttons in the format toolbar (only needed when TopBar is hidden) */
   showFileActions?: boolean;
   onAction: (action: string) => void;
   isDirty?: boolean;
   isEditorSplit?: boolean;
+  isVerticalWriting?: boolean;
   isRecordingMacro?: boolean;
   isPlayingMacro?: boolean;
   hasMacro?: boolean;
@@ -93,11 +97,13 @@ interface OpenSubmenuState {
 
 export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   t,
+  locale = 'ja',
   mode,
   showFileActions = false,
   onAction,
   isDirty,
   isEditorSplit,
+  isVerticalWriting,
   isRecordingMacro,
   isPlayingMacro,
   hasMacro,
@@ -622,6 +628,58 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                 aria-label={t.actions.insertCitation}
               >
                 <BookMarked size={15} />
+              </button>
+              <button
+                type="button"
+                className="tb-btn"
+                onClick={() => onAction('ruby')}
+                data-tooltip={
+                  locale === 'ja'
+                    ? 'ルビ（ふりがな）を挿入 ｜漢字《かんじ》'
+                    : 'Insert Ruby (Furigana) ｜Kanji《reading》'
+                }
+                aria-label={locale === 'ja' ? 'ルビ挿入' : 'Insert Ruby'}
+              >
+                <span style={{ fontSize: 11, fontWeight: 700, lineHeight: 1 }}>ルビ</span>
+              </button>
+              <button
+                type="button"
+                className="tb-btn"
+                onClick={() => onAction('bouten')}
+                data-tooltip={
+                  locale === 'ja'
+                    ? '傍点（圏点）を挿入 《《強調》》'
+                    : 'Insert Bouten (Emphasis Dots) 《《text》》'
+                }
+                aria-label={locale === 'ja' ? '傍点挿入' : 'Insert Bouten'}
+              >
+                <span style={{ fontSize: 11, fontWeight: 700, lineHeight: 1 }}>傍点</span>
+              </button>
+              <button
+                type="button"
+                className={`tb-btn ${isVerticalWriting ? 'is-active' : ''}`}
+                onClick={() => onAction('toggleVerticalWriting')}
+                data-tooltip={
+                  locale === 'ja'
+                    ? '縦書きプレビュー切り替え（小説・原稿モード）'
+                    : 'Toggle Vertical Writing Preview'
+                }
+                aria-label={locale === 'ja' ? '縦書きプレビュー' : 'Vertical Writing'}
+              >
+                <AlignVerticalJustifyEnd size={15} />
+              </button>
+              <button
+                type="button"
+                className="tb-btn"
+                onClick={() => onAction('openNovelStudio')}
+                data-tooltip={
+                  locale === 'ja'
+                    ? '小説執筆スタジオ（プロット・人物相関図・投稿サイト変換）'
+                    : 'Novel Studio (Plot, Characters & Site Export)'
+                }
+                aria-label={locale === 'ja' ? '小説執筆スタジオ' : 'Novel Studio'}
+              >
+                <BookOpen size={15} />
               </button>
             </div>
           </>

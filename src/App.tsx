@@ -244,6 +244,7 @@ import { TopBar } from './components/TopBar';
 import { TooltipLayer } from './components/TooltipLayer';
 import { TerminalDrawer, type TerminalDrawerHandle } from './components/TerminalDrawer';
 import { type AiSendPreviewRequest } from './components/AiSendPreviewModal';
+import { type NovelStudioTab } from './components/NovelPlotModal';
 import { AppModals } from './components/AppModals';
 import { FormatToolbar } from './components/FormatToolbar';
 import { TabBar } from './components/TabBar';
@@ -589,6 +590,8 @@ export function App() {
   const [showAbout, setShowAbout] = useState(false);
   const [aiSendPreviewRequest, setAiSendPreviewRequest] = useState<AiSendPreviewRequest | null>(null);
   const [showFeatureGuideModal, setShowFeatureGuideModal] = useState(false);
+  const [showNovelStudioModal, setShowNovelStudioModal] = useState(false);
+  const [novelStudioInitialTab, setNovelStudioInitialTab] = useState<NovelStudioTab>('plot');
   const [exportOptionsModalMode, setExportOptionsModalMode] = useState<'html' | 'pdf' | null>(null);
   const [showScratchpad, setShowScratchpad] = useState(false);
   const [scratchpadContent, setScratchpadContent] = useState<string>(() => {
@@ -4472,6 +4475,15 @@ export function App() {
         handleToggleEditorSplit();
         return;
       }
+      if (action === 'toggleVerticalWriting') {
+        setSettings((s) => ({ ...s, verticalWritingMode: !s.verticalWritingMode }));
+        return;
+      }
+      if (action === 'openNovelStudio') {
+        setNovelStudioInitialTab('plot');
+        setShowNovelStudioModal(true);
+        return;
+      }
 
       const hasSidePane =
         Boolean(sideTabIdRef.current) &&
@@ -4565,6 +4577,15 @@ export function App() {
           break;
         case 'callout':
           ed?.insertText('\n> [!NOTE]\n> Important note here.\n');
+          break;
+        case 'ruby':
+          ed?.wrapSelection('｜', '《ふりがな》', locale === 'ja' ? '漢字' : 'Kanji');
+          break;
+        case 'bouten':
+          ed?.wrapSelection('《《', '》》', locale === 'ja' ? '強調' : 'text');
+          break;
+        case 'dialogue':
+          ed?.wrapSelection('「', '」', '');
           break;
       }
     },
@@ -5651,6 +5672,70 @@ export function App() {
           })),
       },
       {
+        id: 'toggle-vertical-writing',
+        category: 'View',
+        label:
+          locale === 'ja'
+            ? '縦書きプレビュー表示を切り替え（小説モード）'
+            : 'Toggle Vertical Writing Preview (Novel Mode)',
+        action: () =>
+          setSettings((s) => ({ ...s, verticalWritingMode: !s.verticalWritingMode })),
+      },
+      {
+        id: 'open-novel-studio-plot',
+        category: 'Tools',
+        label:
+          locale === 'ja'
+            ? '小説執筆スタジオ：プロットカード（起承転結）'
+            : 'Novel Studio: Plot Cards',
+        action: () => {
+          setNovelStudioInitialTab('plot');
+          setShowNovelStudioModal(true);
+        },
+      },
+      {
+        id: 'open-novel-studio-characters',
+        category: 'Tools',
+        label:
+          locale === 'ja'
+            ? '小説執筆スタジオ：登場人物・相関図フォーム'
+            : 'Novel Studio: Character Relationship Diagram',
+        action: () => {
+          setNovelStudioInitialTab('characters');
+          setShowNovelStudioModal(true);
+        },
+      },
+      {
+        id: 'open-novel-studio-convert',
+        category: 'Tools',
+        label:
+          locale === 'ja'
+            ? '小説執筆スタジオ：組版整形・小説投稿サイト変換（なろう／カクヨム／青空文庫）'
+            : 'Novel Studio: Typesetting & Web Novel Format Converter',
+        action: () => {
+          setNovelStudioInitialTab('convert');
+          setShowNovelStudioModal(true);
+        },
+      },
+      {
+        id: 'insert-ruby',
+        category: 'Insert',
+        label:
+          locale === 'ja'
+            ? 'ルビ（ふりがな）を挿入 ｜漢字《かんじ》'
+            : 'Insert Furigana Ruby ｜Kanji《reading》',
+        action: () => handleToolbarAction('ruby'),
+      },
+      {
+        id: 'insert-bouten',
+        category: 'Insert',
+        label:
+          locale === 'ja'
+            ? '傍点（圏点）を挿入 《《強調》》'
+            : 'Insert Bouten Emphasis 《《text》》',
+        action: () => handleToolbarAction('bouten'),
+      },
+      {
         id: 'toggle-simple-format-toolbar',
         category: 'View',
         label: t.actions.toggleSimpleFormatToolbar,
@@ -6442,6 +6527,7 @@ export function App() {
     showUnusedAssetsModal ||
     showCitationModal ||
     showKnowledgeGraphModal ||
+    showNovelStudioModal ||
     Boolean(inlineAiState) ||
     Boolean(encodingModalMode) ||
     Boolean(diffPreview) ||
@@ -6735,6 +6821,14 @@ export function App() {
               onOpenFeatureGuide={() => setShowFeatureGuideModal(true)}
               focusMode={Boolean(settings.focusMode)}
               onToggleFocusMode={handleToggleFocusMode}
+              verticalWritingMode={Boolean(effectiveSettings.verticalWritingMode)}
+              onToggleVerticalWriting={() =>
+                setSettings((s) => ({ ...s, verticalWritingMode: !s.verticalWritingMode }))
+              }
+              onOpenNovelStudio={() => {
+                setNovelStudioInitialTab('plot');
+                setShowNovelStudioModal(true);
+              }}
               isMarkdown={previewKind === 'markdown'}
               isDirty={activeTab.dirty}
               activeTitle={activeTab.title}
@@ -6754,11 +6848,13 @@ export function App() {
           {isFormatToolbarVisible && (
             <FormatToolbar
               t={t}
+              locale={locale}
               mode={mode}
               showFileActions={!isTopBarVisible}
               onAction={handleToolbarAction}
               isDirty={activeTab.dirty}
               isEditorSplit={editorSplitVertical}
+              isVerticalWriting={Boolean(effectiveSettings.verticalWritingMode)}
               isRecordingMacro={isRecordingMacro}
               isPlayingMacro={isPlayingMacro}
               hasMacro={macroSteps.length > 0}
@@ -8017,6 +8113,10 @@ export function App() {
               if (draft) setHarnessInitialDraft(draft);
               handleSurfaceChange('harness');
             }}
+            onOpenNovelStudio={(tab = 'plot') => {
+              setNovelStudioInitialTab(tab);
+              setShowNovelStudioModal(true);
+            }}
           />
         )}
       </div>
@@ -8107,6 +8207,10 @@ export function App() {
           showTerminalButton={mode === 'advanced' && (settings.integratedTerminalEnabled ?? true)}
           terminalOpen={showTerminal}
           onToggleTerminal={() => setShowTerminal((v) => !v)}
+          onOpenNovelStudio={() => {
+            setNovelStudioInitialTab('plot');
+            setShowNovelStudioModal(true);
+          }}
         />
       )}
 
@@ -8314,9 +8418,27 @@ export function App() {
             case 'toggle-integrated-terminal':
               setShowTerminal((v) => !v);
               break;
+            case 'open-novel-studio':
+              setNovelStudioInitialTab('plot');
+              setShowNovelStudioModal(true);
+              break;
           }
         }}
         onCloseFeatureGuideModal={() => setShowFeatureGuideModal(false)}
+        showNovelStudioModal={showNovelStudioModal}
+        novelStudioInitialTab={novelStudioInitialTab}
+        onCloseNovelStudioModal={() => setShowNovelStudioModal(false)}
+        onReplaceNovelMarkdown={(nextMd) => updateActiveContent(nextMd)}
+        onOpenNovelNoteInNewTab={(title, content) => {
+          const created = makeTab(title, content, undefined, undefined, {
+            encoding: effectiveSettings.defaultNewFileEncoding ?? 'utf-8',
+            eol: effectiveSettings.defaultNewFileEol ?? '\n',
+          });
+          created.dirty = true;
+          setTabs((prev) => [...prev, created]);
+          setActiveTabId(created.id);
+        }}
+        onNotify={notify}
       />
 
       {internalDragGhost && (

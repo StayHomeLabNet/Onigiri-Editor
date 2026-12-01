@@ -1,13 +1,16 @@
-Onigiri Editor `v2.0.1` upgrades the **Integrated Terminal** to a full **`portable-pty` + `xterm.js`** interactive terminal shared seamlessly across **Editor**, **AI Agent**, and **Zen Mode**, and delivers **23 security & stability fixes**.
+Onigiri Editor `v2.0.2` introduces a full **Novelist & Creative Writing Studio (`小説執筆スタジオ`)** with vertical writing preview, furigana ruby & bouten emphasis, 400-character manuscript sheet calculation, plot cards, character relationship diagrams, and web novel platform formatters alongside the v2 **AI Agent** workspace.
 
-### Highlights (`v2.0.1`)
-- **Full PTY Integrated Terminal (`portable-pty` + `xterm.js`)**:
-  - **Real Interactive Shell**: Supports interactive CLIs (`vim`, `less`, `npm init`, `claude`, `codex`, etc.), ANSI 256-color/truecolor, login shell PATH inheritance (`-l -i` on macOS/Linux), and Windows Shift_JIS/CP932 fallback.
-  - **Multi-Tab, Split Panes & Session Persistence**: Open multiple tabs, double-click to rename, select shell profiles (`zsh`, `bash`, `sh`, `PowerShell`, `cmd`, `Git Bash`, `WSL`), split side-by-side with a draggable divider, and keep running sessions alive when hiding the drawer, switching **Editor ⇄ AI Agent**, or entering Zen Mode.
-  - **Editor & AI Integration**: Real-time `cwd` tracking via OSC 7, clickable `file:line` jump links, drag-and-drop quoted paths, **`▶ Run`** button on Markdown shell code blocks (with multi-line confirmation), Sidebar **Open in Integrated Terminal**, `pnpm`/`yarn`/`bun`/`npm` Quick Scripts, exit-status badges + `Enter` to restart, font-size controls (`⌘+`/`⌘-`/`⌘0`), search (`⌘F`), platform-safe shortcuts (`⌘K`/`⌘T`/`⌘W`/`⌘Shift+[`/`]`, `Ctrl+Shift` on Win/Linux), and 1-click **Ask AI** prompt insertion into AI Chat or AI Agent.
-- **Security Hardening & Bug Fixes (23 Fixes)**:
-  - **Preview & Static Server Protection**: Blocks dotfiles and sensitive files (`.env*`, `.git/`, `*.pem`, `*.key`, `id_rsa`, SQLite DBs), enforces `canonicalize()` symlink boundary checks and a 50MB limit, fixes `+` filenames & 5s read timeouts, adds `nosniff` / `no-referrer` headers, and enforces a safe asset allowlist in LAN mode.
-  - **Command, CSP, XSS, SSRF & Keystore Hardening**: Replaced Windows `cmd /C start` with `rundll32 url.dll,FileProtocolHandler`, hardened setup scripts (`printf '%s\n'` + `0o700` `create_new` temp files), removed `'unsafe-inline'` from `script-src`, applied `sanitizeRenderedSvg` to `DiagramPreviewPane` and `SlidePresentationModal`, blocked private/loopback/CGNAT/ULA/IPv4-mapped IPv6 & DNS-resolved SSRF targets with a streaming 5MB cap, migrated desktop AI API keys to backend protected storage (`0o600` on Unix / DPAPI on Windows), enforced updater SHA-256 & `tar` traversal checks, scoped `capabilities/default.json` to `["main", "win-*"]`, upgraded `katex` to `0.19.1` (`npm audit`: 0 vulnerabilities), fixed PTY `respawn()` races & exit cleanup, and clamped spreadsheet `expandRange` to 50,000 cells.
+### Highlights (`v2.0.2`)
+- **Vertical Writing Preview (`縦書きプレビュー`)**:
+  - Toggle authentic Japanese vertical Mincho layout (`writing-mode: vertical-rl`) from the Format Toolbar, TopBar Tools menu, Command Palette, or Settings, with vertical mouse-wheel-to-horizontal scrolling, editor scroll sync, and standalone vertical HTML export.
+- **Furigana Ruby & Bouten Emphasis (`ルビ・傍点`)**:
+  - Supports `｜漢字《かんじ》`, `|漢字《かんじ》`, automatic Kanji-run `漢字《かんじ》`, `|漢字(かんじ)`, `<ruby>`, and `《《bouten》》` sesame emphasis dots with lossless bidirectional TipTap visual editing and click-to-edit popovers.
+- **400-Character Manuscript Sheet Calculation & Dialogue Ratio**:
+  - Real-time `20×20` grid manuscript sheet count (`400字詰め原稿用紙換算`), pure body character count excluding ruby readings & Markdown syntax, and dialogue percentage (`セリフ率 %`) in the StatusBar and Inspector Stats tab.
+- **Japanese Novel Typesetting Auto-Formatter & Web Novel Compatibility / Export**:
+  - One-click commercial & literary-prize typesetting formatter (narrative fullwidth indent, unindented dialogue, even `……` / `――` pairs, fullwidth space after `！` / `？`, period cleanup before closing quotes) plus compatibility checks and 1-click format conversion for **Narou (`小説家になろう`)**, **Kakuyomu (`カクヨム`)**, and **Aozora Bunko (`青空文庫`)**.
+- **Plot Cards & Character Relationship Diagram Modal**:
+  - Manage Ki-Sho-Ten-Ketsu / chapter plot cards, character profiles (pronouns & speech style), live **Mermaid relationship diagrams**, `[[Character]].md` WikiLink notes, **AI Character Voice consistency prompts**, and built-in Novel templates.
 
 ### Downloads
 - **macOS (Universal: Apple Silicon & Intel, includes Apple Foundation Models support on macOS 26+)**: `.dmg` / `.app.tar.gz`
@@ -16,16 +19,19 @@ Onigiri Editor `v2.0.1` upgrades the **Integrated Terminal** to a full **`portab
 
 ---
 
-Onigiri Editor `v2.0.1` では、統合ターミナルを **`portable-pty` + `xterm.js`** ベースのフルインタラクティブ PTY ターミナルへ刷新し、**エディタ ⇄ AI エージェント** や集中モードを跨いだセッション維持に対応しました。あわせて **23件のセキュリティ強化・バグ修正** を実施しています。
+Onigiri Editor `v2.0.2` では、従来の **AI エージェント** 作業空間に加え、小説家・作家向けの **「小説執筆スタジオ」** 機能一式（縦書きプレビュー、ルビ・傍点、400字詰め原稿用紙換算、プロット＆人物相関図、公募組版整形、小説投稿サイト変換）を新たに搭載しました。
 
-### 主な変更点（`v2.0.1`）
-- **本格 PTY 統合ターミナル（`portable-pty` + `xterm.js`）**:
-  - **フルインタラクティブシェル対応**: `vim`・`less`・`npm init`・各種 CLI などの対話操作、ANSI 256色 / Truecolor、macOS/Linux ログインシェル起動（`-l -i`）による PATH 引き継ぎ、Windows Shift_JIS/CP932 フォールバックに対応しました。
-  - **マルチタブ・分割ペイン・画面切替を跨ぐセッション維持**: 複数タブ管理（ダブルクリックでリネーム）、シェルプロファイル選択（`zsh` / `bash` / `sh` / `PowerShell` / `cmd` / `Git Bash` / `WSL`）、境界ドラッグ対応の左右分割、ドロワー非表示・**エディタ ⇄ AI エージェント切替**・集中（Zen）モード中でもプロセスを維持する共通マウントに対応しました。
-  - **エディタ＆AI 連携**: OSC 7 リアルタイム `cwd` 追従、出力内 `file:line` ジャンプ、パスのクォート D&D 貼り付け、Markdown コードブロックの **▶ Run** 直接実行（複数行確認ダイアログ付き）、サイドバー右クリックの **統合ターミナルで開く**、`pnpm`/`yarn`/`bun`/`npm` 自動判別 Quick Scripts、終了コードバッジ＋`Enter` 再起動、文字サイズ調整、検索（`⌘F`）、`Ctrl+W`/`Ctrl+T` を妨害しないプラットフォーム別ショートカット、および AI チャット／AI エージェント入力欄への直接「AIで解析」連携を搭載しました。
-- **セキュリティ強化＆バグ・安定性修正（計23件）**:
-  - **プレビュー／静的サーバー保護**: `.env*`・`.git/`・秘密鍵（`*.pem`/`*.key`/`id_rsa` 等）・SQLite DB 等のドットファイル／機密ファイルを遮断し、`canonicalize()` シンボリックリンク境界検証・50MB 上限・`+` ファイル名修正・5秒タイムアウト・`nosniff`/`no-referrer` ヘッダー、および LAN 公開時の拡張子許可リストを導入。
-  - **コマンド・CSP・XSS・SSRF・API キー保護**: Windows の URL 起動を `rundll32` 化、セットアップスクリプトを `printf '%s\n'`＋一意 `0o700` ファイル（`create_new`）化、`script-src` の `'unsafe-inline'` 削除、`DiagramPreviewPane`/`SlidePresentationModal` の SVG サニタイズ＆エラーエスケープ、`fetch_url_content` のプライベート/CGNAT/ULA/射影 IPv6/DNS 解決後 IP 遮断＋5MB ストリーミング上限、デスクトップ版 AI API キーの保護ストレージ移行（Unix `0o600` / Windows DPAPI）、アップデータ SHA-256＆`tar` トラバーサル検証、`katex@0.19.1` 更新（`npm audit` 脆弱性 0 件）、PTY `respawn()` レース＆終了時クリーンアップ修正、スプレッドシート `expandRange` の 50,000 セル上限を実装しました。
+### 主な変更点（`v2.0.2`）
+- **縦書き表示 / 縦書きライブプレビュー**:
+  - 書式ツールバー・上部レンチメニュー・コマンドパレット・設定からワンクリックで明朝体の縦組みプレビュー（`writing-mode: vertical-rl`）へ切替可能。マウスホイールの横スクロール連動、エディタとのスクロール同期、縦書き HTML エクスポートに対応しました。
+- **ルビ（ふりがな）＆ 傍点（圏点）入力補助・双方向プレビュー**:
+  - `｜漢字《かんじ》`・`|漢字《かんじ》`・自動漢字ルビ `漢字《かんじ》`・丸括弧ルビ・HTML `<ruby>`、および **傍点 `《《強調》》` / 青空文庫傍点注記** に対応。ビジュアルプレビュー上でのクリック編集と双方向 Markdown ラウンドトリップを両立しています。
+- **400字詰め原稿用紙換算 ＆ セリフ率（会話文比率）カウント**:
+  - 20字×20行の実組み行数による **400字詰め原稿用紙枚数**、ルビ読みや記号を除いた **小説実文字数**、および `「…」` / `『…』` の **セリフ率（`%`）** をステータスバーと統計パネルに表示します。
+- **公募・商業出版向け組版一括整形 ＆ 小説投稿サイト互換チェック・書式変換**:
+  - 地の文の行頭全角字下げ・会話行の行頭空白除去・`……`／`――` 偶数化・`！？` 直後の全角アキ・閉じ括弧前の句点除去を一括整形。さらに **小説家になろう・カクヨム・青空文庫** 向けの互換性診断とワンクリック書式変換＆コピー機能を搭載しました。
+- **プロットカード（起承転結）＆ 登場人物相関図の専用フォーム**:
+  - 章・シーン別の目標文字数（原稿用紙枚数換算付き）管理、登場人物のふりがな・一人称・二人称・口調設定、リアルタイム **Mermaid 相関図プレビュー＆本文挿入**、`[[人物名]].md` ノート生成、**AI 口調維持プロンプト出力**、小説用組み込みテンプレート2種を追加しました。
 
 ### ダウンロード（バイナリ一覧）
 - **macOS（Universal: Apple Silicon / Intel 両対応・macOS 26+ Apple Foundation Models 対応）**: `.dmg` / `.app.tar.gz`

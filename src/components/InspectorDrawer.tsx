@@ -59,6 +59,8 @@ import {
   checkMarkdownCompatibility,
   convertSingleBreaksForStandardMarkdown,
 } from '../utils/markdownCompat';
+import { formatNovelTypesetting } from '../utils/novelTools';
+import type { NovelStudioTab } from './NovelPlotModal';
 import { AiChatPanel, type AiDroppedAttachment } from './AiChatPanel';
 import {
   getActiveWorkspaceDragEntry,
@@ -111,6 +113,7 @@ interface InspectorDrawerProps {
   onApplyReviewFix?: (finding: ReviewFinding) => void;
   onOpenFullSettings: () => void;
   onSendToHarness?: (draftText: string) => void;
+  onOpenNovelStudio?: (tab?: NovelStudioTab) => void;
 }
 
 export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
@@ -158,6 +161,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onApplyReviewFix,
   onOpenFullSettings,
   onSendToHarness,
+  onOpenNovelStudio,
 }) => {
   const [snapLabel, setSnapLabel] = useState('');
   const [compareId, setCompareId] = useState<string>('saved');
@@ -713,7 +717,45 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                 <span className="stat-k">{t.inspector.statsLabels.links}</span>
                 <span className="stat-v">{stats.links}</span>
               </div>
+              <div className="stat-box">
+                <span className="stat-k">
+                  {locale === 'ja' ? '400字詰め原稿用紙' : '400-Char Sheets'}
+                </span>
+                <span className="stat-v">
+                  {locale === 'ja'
+                    ? `${stats.manuscriptPages400.toLocaleString()} 枚 (${stats.manuscriptLines20}行)`
+                    : `${stats.manuscriptPages400.toLocaleString()} (${stats.manuscriptLines20}L)`}
+                </span>
+              </div>
+              <div className="stat-box">
+                <span className="stat-k">
+                  {locale === 'ja' ? '小説実文字数（ルビ除外）' : 'Novel Body Chars'}
+                </span>
+                <span className="stat-v">{stats.novelBodyChars.toLocaleString()}</span>
+              </div>
+              <div className="stat-box">
+                <span className="stat-k">
+                  {locale === 'ja' ? '会話文比率（セリフ率）' : 'Dialogue Ratio'}
+                </span>
+                <span className="stat-v">{stats.dialogueRatioPercent}%</span>
+              </div>
             </div>
+            {onOpenNovelStudio && (
+              <div style={{ marginTop: 10 }}>
+                <button
+                  type="button"
+                  className="secondary-btn full"
+                  onClick={() => onOpenNovelStudio('plot')}
+                >
+                  <Sparkles size={13} />
+                  <span>
+                    {locale === 'ja'
+                      ? '小説執筆スタジオ（プロット・人物相関図・変換）を開く'
+                      : 'Open Novel Studio (Plot, Characters & Convert)'}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -1017,8 +1059,50 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                     <option value="github">GitHub (GFM)</option>
                     <option value="commonmark">CommonMark (標準)</option>
                     <option value="onigiri">Onigiri (拡張)</option>
+                    <option value="narou">
+                      {locale === 'ja' ? '小説家になろう' : 'Narou (Web Novel)'}
+                    </option>
+                    <option value="kakuyomu">
+                      {locale === 'ja' ? 'カクヨム' : 'Kakuyomu (Web Novel)'}
+                    </option>
+                    <option value="aozora">
+                      {locale === 'ja' ? '青空文庫' : 'Aozora Bunko'}
+                    </option>
                   </select>
                 </div>
+
+                {(compatTarget === 'narou' ||
+                  compatTarget === 'kakuyomu' ||
+                  compatTarget === 'aozora') && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                    <button
+                      type="button"
+                      className="mini-pill-btn compat-fix-btn"
+                      onClick={() => {
+                        const res = formatNovelTypesetting(markdown);
+                        if (res.changedLines > 0) {
+                          onUpdateMarkdown(res.content);
+                        }
+                      }}
+                    >
+                      <Sparkles size={11} />
+                      <span>
+                        {locale === 'ja' ? '小説組版ルールで一括整形' : 'Auto-format Novel Typesetting'}
+                      </span>
+                    </button>
+                    {onOpenNovelStudio && (
+                      <button
+                        type="button"
+                        className="mini-pill-btn"
+                        onClick={() => onOpenNovelStudio('convert')}
+                      >
+                        <span>
+                          {locale === 'ja' ? '投稿サイト用に変換・コピー...' : 'Convert for Site...'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {compatIssues.some((iss) => iss.code === 'single-line-break') && (
                   <button
@@ -1040,7 +1124,19 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                     <CheckCircle2 size={13} />
                     <span>
                       {locale === 'ja'
-                        ? `${compatTarget === 'github' ? 'GitHub' : compatTarget === 'commonmark' ? 'CommonMark' : 'Onigiri'} との非互換記法はありません`
+                        ? `${
+                            compatTarget === 'github'
+                              ? 'GitHub'
+                              : compatTarget === 'commonmark'
+                                ? 'CommonMark'
+                                : compatTarget === 'narou'
+                                  ? '小説家になろう'
+                                  : compatTarget === 'kakuyomu'
+                                    ? 'カクヨム'
+                                    : compatTarget === 'aozora'
+                                      ? '青空文庫'
+                                      : 'Onigiri'
+                          } との非互換記法はありません`
                         : `Compatible with ${compatTarget}`}
                     </span>
                   </div>
@@ -1569,6 +1665,23 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   }
                 />
                 <span>{t.inspector.settingsLabels.checkUpdatesOnStartup}</span>
+              </label>
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={Boolean(settings.verticalWritingMode)}
+                  onChange={(e) =>
+                    onSettingsChange({
+                      ...settings,
+                      verticalWritingMode: e.target.checked,
+                    })
+                  }
+                />
+                <span>
+                  {locale === 'ja'
+                    ? '縦書きプレビュー表示（小説・原稿モード）'
+                    : 'Vertical writing preview (Japanese novel mode)'}
+                </span>
               </label>
               <label className="check-row">
                 <input

@@ -11,13 +11,13 @@
     <a href="#key-features">Key Features</a> ・
     <a href="#requirements">Requirements</a> ・
     <a href="#build">Build</a> ・
-    <a href="#whats-new-in-v201">What's New in v2.0.1</a> ・
+    <a href="#whats-new-in-v202">What's New in v2.0.2</a> ・
     <a href="#quick-start">Quick Start</a> ・
     <a href="#downloads">Downloads</a> ・
     <a href="#license">License</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-2.0.1-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-2.0.2-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 On first launch, it automatically detects the OS language across **8 supported languages** (**English**, **日本語**, **简体中文**, **繁體中文**, **한국어**, **Español**, **Français**, **Deutsch**) and switches both the UI and the native application menu bar accordingly.
 
-Current version: `v2.0.1`
+Current version: `v2.0.2`
 
 ## Key Features
 
@@ -100,6 +100,18 @@ npx tsc --noEmit && npm run build
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
 
+## What's New in v2.0.2
+
+- **Novelist & Creative Writing Studio (`小説執筆スタジオ`)**:
+  - **Vertical Writing Preview (`writing-mode: vertical-rl`)**: Toggle Japanese vertical Mincho layout from the Format Toolbar, TopBar Tools menu, Command Palette, or Settings, complete with mouse-wheel horizontal scrolling, synchronized scroll ratio, and standalone vertical HTML export.
+  - **Furigana Ruby & Bouten Emphasis**: Supports `｜漢字《かんじ》`, `|漢字《かんじ》`, automatic Kanji ruby `漢字《かんじ》`, `|漢字(かんじ)`, HTML `<ruby>`, and Kakuyomu/Aozora `《《bouten》》` sesame emphasis dots with lossless bidirectional TipTap preview & click-to-edit popovers.
+  - **400-Character Manuscript Sheet Calculation & Dialogue Ratio**: Exact `20×20` grid line & page calculation, pure body character count (excluding ruby readings & Markdown syntax), and dialogue ratio (`%`) in the StatusBar and Inspector Stats tab.
+  - **Novel Typesetting Auto-Formatter & Web Novel Site Export**: 1-click Japanese commercial/literary prize typesetting formatter (fullwidth paragraph indent, unindented dialogue, even `……`/`――` pairs, fullwidth space after `！`/`？`, closing-quote period cleanup), plus compatibility checks & format converters for **Narou (`小説家になろう`)**, **Kakuyomu (`カクヨム`)**, and **Aozora Bunko (`青空文庫`)**.
+  - **Plot Cards & Character Relationship Diagram**: Dedicated modal for Ki-Sho-Ten-Ketsu / chapter plot cards, character sheets (pronouns & speech style), live **Mermaid relationship chart**, `[[Character]].md` note creation, **AI Character Voice consistency prompt** copy, and built-in Novel templates.
+
+<details>
+<summary>Previous release: v2.0.1</summary>
+
 ## What's New in v2.0.1
 
 - **Full PTY Integrated Terminal (`portable-pty` + `xterm.js`)**:
@@ -109,6 +121,8 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
 - **Security Hardening & Stability Fixes (23 Fixes)**:
   - **Preview & Static Server Protection**: Blocks dotfiles and sensitive files (`.env*`, `.git/`, `*.pem`, `*.key`, `id_rsa`, SQLite DBs), enforces `canonicalize()` symlink boundary checks and a 50MB limit, fixes `+` filenames & 5s read timeouts, adds `nosniff` / `no-referrer` headers, and enforces a safe asset allowlist in LAN mode.
   - **Command, CSP, XSS, SSRF & Keystore Hardening**: Replaced Windows `cmd /C start` with `rundll32 url.dll,FileProtocolHandler`, hardened setup scripts (`printf '%s\n'` + `0o700` `create_new` temp files), removed `'unsafe-inline'` from `script-src`, applied `sanitizeRenderedSvg` to `DiagramPreviewPane` and `SlidePresentationModal`, blocked private/loopback/CGNAT/ULA/IPv4-mapped IPv6 & DNS-resolved SSRF targets with a streaming 5MB cap, migrated desktop AI API keys to backend protected storage (`0o600` on Unix / DPAPI on Windows), enforced updater SHA-256 & `tar` traversal checks, upgraded `katex` to `0.19.1` (`npm audit`: 0 vulnerabilities), fixed PTY `respawn()` races & exit cleanup, and clamped spreadsheet `expandRange` to 50,000 cells.
+
+</details>
 
 <details>
 <summary>Previous release: v2.0.0</summary>

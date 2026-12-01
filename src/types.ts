@@ -349,9 +349,16 @@ export interface EditorSettings {
   aiMemoryEnabled?: boolean;
   aiNoteSuggestEnabled?: boolean;
   showAllWorkspaceFiles?: boolean;
+  verticalWritingMode?: boolean;
 }
 
-export type MarkdownCompatTarget = 'github' | 'commonmark' | 'onigiri';
+export type MarkdownCompatTarget =
+  | 'github'
+  | 'commonmark'
+  | 'onigiri'
+  | 'narou'
+  | 'kakuyomu'
+  | 'aozora';
 
 export type ExportPaperSize = 'A4' | 'Letter' | 'B5';
 export type ExportOrientation = 'portrait' | 'landscape';
@@ -432,6 +439,68 @@ export interface DocumentStats {
   codeBlocks: number;
   tables: number;
   links: number;
+  manuscriptPages400: number;
+  manuscriptLines20: number;
+  novelBodyChars: number;
+  dialogueRatioPercent: number;
+}
+
+export type NovelPlotAct = 'ki' | 'sho' | 'ten' | 'ketsu' | 'scene';
+export type NovelPlotStatus = 'idea' | 'drafting' | 'revising' | 'done';
+
+export interface NovelPlotCard {
+  id: string;
+  title: string;
+  act: NovelPlotAct;
+  status: NovelPlotStatus;
+  pov: string;
+  setting: string;
+  targetChars: number;
+  summary: string;
+  notes: string;
+}
+
+export interface NovelCharacter {
+  id: string;
+  name: string;
+  reading: string;
+  role: string;
+  ageOrAffiliation: string;
+  firstPerson: string;
+  secondPerson: string;
+  speechStyle: string;
+  personality: string;
+  goalOrSecret: string;
+  notes: string;
+}
+
+export interface NovelRelationship {
+  id: string;
+  fromId: string;
+  toId: string;
+  label: string;
+  bidirectional?: boolean;
+  style?: 'solid' | 'dashed' | 'thick';
+}
+
+export interface NovelProjectData {
+  version: 1;
+  title: string;
+  logline: string;
+  plotCards: NovelPlotCard[];
+  characters: NovelCharacter[];
+  relationships: NovelRelationship[];
+  updatedAt: number;
+}
+
+export type NovelConvertTarget = 'narou' | 'kakuyomu' | 'aozora' | 'plain';
+
+export interface NovelTypesetOptions {
+  indentParagraphs: boolean;
+  keepDialogueUnindented: boolean;
+  normalizeEllipsisAndDash: boolean;
+  spaceAfterExclamationQuestion: boolean;
+  stripPeriodBeforeCloseQuote: boolean;
 }
 
 export interface AiCleanOptions {

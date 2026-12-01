@@ -89,6 +89,7 @@ interface StatusBarProps {
   showTerminalButton?: boolean;
   terminalOpen?: boolean;
   onToggleTerminal?: () => void;
+  onOpenNovelStudio?: () => void;
 }
 
 export const StatusBar: React.FC<StatusBarProps> = ({
@@ -137,6 +138,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   showTerminalButton,
   terminalOpen,
   onToggleTerminal,
+  onOpenNovelStudio,
 }) => {
   const goalPct = wordGoal > 0 ? Math.min(100, Math.round((stats.words / wordGoal) * 100)) : 0;
   const [encMenuOpen, setEncMenuOpen] = useState(false);
@@ -489,6 +491,22 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <span>
           {stats.chars.toLocaleString()} {t.status.chars}
         </span>
+        {mode === 'advanced' && (
+          <button
+            type="button"
+            className="status-btn"
+            onClick={() => onOpenNovelStudio?.()}
+            title={
+              locale === 'ja'
+                ? `400字詰め原稿用紙換算: ${stats.manuscriptPages400.toLocaleString()}枚（20字×${stats.manuscriptLines20}行 / ルビ除外実文字数 ${stats.novelBodyChars.toLocaleString()}字 / セリフ率 ${stats.dialogueRatioPercent}%）— クリックで小説スタジオを開く`
+                : `400-char Manuscript Sheets: ${stats.manuscriptPages400.toLocaleString()} (${stats.manuscriptLines20} lines / Body ${stats.novelBodyChars.toLocaleString()} chars / Dialogue ${stats.dialogueRatioPercent}%)`
+            }
+          >
+            {locale === 'ja'
+              ? `原稿 ${stats.manuscriptPages400.toLocaleString()}枚`
+              : `${stats.manuscriptPages400.toLocaleString()} sh`}
+          </button>
+        )}
 
         {mode === 'advanced' && (
           <>
