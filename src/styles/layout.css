@@ -584,6 +584,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .tb-sep {
@@ -591,6 +592,7 @@
   height: 16px;
   background: var(--border);
   margin: 0 2px;
+  flex-shrink: 0;
 }
 
 .tb-spacer {
@@ -603,6 +605,7 @@
   justify-content: center;
   width: 26px;
   height: 26px;
+  padding: 0;
   border-radius: 6px;
   border: none;
   background: transparent;
@@ -610,6 +613,15 @@
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.tb-btn.tb-btn-text {
+  width: auto;
+  min-width: 28px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .tb-btn:hover:not(:disabled) {

@@ -631,7 +631,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
               </button>
               <button
                 type="button"
-                className="tb-btn"
+                className="tb-btn tb-btn-text"
                 onClick={() => onAction('ruby')}
                 data-tooltip={
                   locale === 'ja'
@@ -640,11 +640,11 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                 }
                 aria-label={locale === 'ja' ? 'ルビ挿入' : 'Insert Ruby'}
               >
-                <span style={{ fontSize: 11, fontWeight: 700, lineHeight: 1 }}>ルビ</span>
+                <span>ルビ</span>
               </button>
               <button
                 type="button"
-                className="tb-btn"
+                className="tb-btn tb-btn-text"
                 onClick={() => onAction('bouten')}
                 data-tooltip={
                   locale === 'ja'
@@ -653,7 +653,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
                 }
                 aria-label={locale === 'ja' ? '傍点挿入' : 'Insert Bouten'}
               >
-                <span style={{ fontSize: 11, fontWeight: 700, lineHeight: 1 }}>傍点</span>
+                <span>傍点</span>
               </button>
               <button
                 type="button"
