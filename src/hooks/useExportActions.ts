@@ -125,7 +125,9 @@ export function useExportActions({
       const pageCss = buildExportPageCss(pageOpts, activeTab.title);
       const combinedCss = [pageCss, settings.customCss || ''].filter(Boolean).join('\n');
       const themedBody = `<div class="export-theme-${pageOpts.designTheme}">${htmlBody}</div>`;
-      const full = exportStandaloneHtml(activeTab.title, themedBody, theme, combinedCss);
+      const full = exportStandaloneHtml(activeTab.title, themedBody, theme, combinedCss, {
+        verticalWriting: Boolean(effectiveSettings.verticalWritingMode),
+      });
       const baseName = activeTab.title.replace(/\.(md|markdown|txt)$/i, '');
       const ok = await runWithHiddenNativeBrowser(() =>
         saveExportFile(full, `${baseName}.html`, 'HTML', ['html'], 'text/html')
@@ -139,6 +141,7 @@ export function useExportActions({
       workspaceRoot,
       effectiveSettings.previewSingleLineBreak,
       effectiveSettings.embedImagesOnHtmlExport,
+      effectiveSettings.verticalWritingMode,
       theme,
       settings.customCss,
       settings.exportPageSettings,

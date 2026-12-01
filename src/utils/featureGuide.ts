@@ -136,6 +136,43 @@ export const FEATURE_GUIDE_ENTRIES: FeatureGuideEntry[] = [
     keywords: ['ターミナル', 'コマンド', 'シェル', 'npm', 'git', 'terminal', 'shell', 'cli'],
     actionId: 'toggle-integrated-terminal',
   },
+  {
+    id: 'novel-studio',
+    titleJa: '小説執筆・縦書きプレビュー・ルビ・人物相関図・投稿サイト変換',
+    titleEn: 'Novel Writing: Vertical Preview, Furigana Ruby, Plot & Site Export',
+    descJa:
+      '縦書きプレビュー、｜漢字《かんじ》ルビ・《《傍点》》、400字詰め原稿用紙換算、プロットカード・登場人物相関図、なろう／カクヨム／青空文庫への書式変換と組版整形を行えます。',
+    descEn:
+      'Vertical writing preview, furigana ruby & bouten, 400-char manuscript count, plot cards, character relationship diagrams, and Narou/Kakuyomu/Aozora converters.',
+    howToJa:
+      '拡張モードの書式バーの「ルビ」「傍点」「縦書き」「本アイコン（小説スタジオ）」、または上部レンチメニューから利用できます。',
+    howToEn:
+      'Use Ruby, Bouten, Vertical Preview, and Novel Studio buttons in the Format Toolbar or TopBar Tools menu.',
+    keywords: [
+      '小説',
+      '縦書き',
+      'ルビ',
+      'ふりがな',
+      '傍点',
+      '原稿用紙',
+      '400字',
+      'なろう',
+      'カクヨム',
+      '青空文庫',
+      'プロット',
+      '登場人物',
+      '相関図',
+      '組版',
+      '字下げ',
+      'novel',
+      'vertical',
+      'ruby',
+      'furigana',
+      'plot',
+      'character',
+    ],
+    actionId: 'open-novel-studio',
+  },
 ];
 
 export function searchFeatureGuide(

@@ -2,7 +2,7 @@ import type { Translations } from './types';
 
 export const en: Translations = {
   appName: 'Onigiri Editor',
-  versionLabel: 'v1.5.8',
+  versionLabel: 'v1.6.0',
   modes: {
     simple: 'Simple',
     basic: 'Basic',
@@ -1556,14 +1556,14 @@ export const en: Translations = {
     cancelRestartBtn: 'Cancel',
   },
   sampleDocument: `---
-title: Welcome to Onigiri Editor v1.5.8 — AI-Era Hybrid Editor
+title: Welcome to Onigiri Editor v1.6.0 — AI-Era Hybrid Editor with Novel Studio
 author: Onigiri Editor Team
-tags: [Onigiri Editor, AI, Markdown, Terminal, KnowledgeGraph, Git, DevPreview]
+tags: [Onigiri Editor, NovelStudio, VerticalWriting, AI, Markdown, Terminal, KnowledgeGraph, Git]
 ---
 
-# Welcome to Onigiri Editor v1.5.8 🍙
+# Welcome to Onigiri Editor v1.6.0 🍙
 
-**Onigiri Editor** brings together **bidirectional visual Markdown editing**, **AI Chat & Custom Toolbar Actions**, a **full PTY Integrated Terminal**, **PKM & Knowledge Graph**, **Git source control**, **100+ language code editing**, and **auto-detected dev server & built-in Web Browser preview** in one cross-platform workspace.
+**Onigiri Editor** brings together **bidirectional visual Markdown editing**, a **Japanese Novel & Creative Writing Studio (vertical writing preview, furigana ruby & plot/character diagrams, new in v1.6.0)**, **AI Chat & Custom Toolbar Actions**, a **full PTY Integrated Terminal**, **PKM & Knowledge Graph**, **Git source control**, **100+ language code editing**, and **auto-detected dev server & built-in Web Browser preview** in one cross-platform workspace.
 
 > [!TIP]
 > - **Switch Modes Anytime (\`⌘ + \\\` / \`Ctrl + \\\`)**: Toggle between **Simple** (clean writing focus with Format Toolbar), **Basic** (bidirectional split preview & AI Chat), and **Advanced** (multi-tab, file explorer, Git, integrated terminal).
@@ -1591,6 +1591,12 @@ tags: [Onigiri Editor, AI, Markdown, Terminal, KnowledgeGraph, Git, DevPreview]
 - [x] **Rich Authoring Assistants**:
   - Floating **Selection Bubble Menu** (Bold, Italic, Code, Link, Inline AI Edit, quick AI Custom buttons), automatic **Markdown Table GUI Toolbar** (add/remove rows & columns, align, numeric sort, format), and interactive **Preview Image Controls** (float left/right, cycle 200/280/380px widths, edit Alt, delete).
   - Line-start \`/\` **Slash Commands**, **Custom Snippets**, **Auto TOC**, **Single-Line-Break (\`<br>\`) preview**, **Citations / Link Cards / BibTeX & DOI Lookup / Footnotes**, **URL auto-title paste**, **Daily Notes & Templates**, **URL Web Clipper**, and **Slide Presentation Mode**.
+- [x] **Novelist & Creative Writing Studio (New in v1.6.0)**:
+  - **Vertical Writing Preview (\`vertical-rl\`)**: Japanese Mincho vertical typography, wheel-to-horizontal scrolling, and standalone vertical HTML export.
+  - **Furigana Ruby & Bouten Emphasis**: Supports \`｜漢字《かんじ》\`, \`|漢字《かんじ》\`, auto Kanji ruby \`漢字《かんじ》\`, Aozora/Narou/Kakuyomu syntax, and \`《《bouten》》\` sesame emphasis dots with click-to-edit bidirectional preview.
+  - **400-Character Manuscript Sheet Count & Dialogue Ratio**: Exact 20×20 grid sheet calculation, ruby-excluded pure character count, and dialogue \`%\` in StatusBar and Stats Inspector.
+  - **Novel Typesetting Auto-Formatter & Web Novel Converters**: 1-click Japanese commercial typesetting rules plus compatibility checks and format export for **Narou**, **Kakuyomu**, and **Aozora Bunko**.
+  - **Plot Cards & Character Relationship Diagram**: Ki-Sho-Ten-Ketsu plot cards, character sheets (pronouns & speech style), live **Mermaid relationship chart**, \`[[Character]].md\` note creation, and **AI Character Voice prompt** export.
 - [x] **Pro Code & Text Utilities**:
   - **Multi-Cursor (\`⌘ + D\` / \`Option + Click\`)**, **Box Selection (\`Option + Drag\` / \`Alt + Drag\`)**, **Line Bookmarks (\`⌘ + F2\` / \`F2\`)**, **Go to Line (\`⌘ + L\`)**.
   - **Freely Draggable Find & Regex Replace Bar** (with in-selection scope & fold-unfold support), **Code Folding**, **Whitespace / Ideographic Space / EOL Symbols**, **Column Ruler**, **Zen Mode (\`⌘ + ⇧ + F\`)**, **Focus Mode**, and **Typewriter Scroll**.
@@ -1666,7 +1672,7 @@ $$
 export function greetOnigiri(name: string): string {
   return \`Hello, \${name} 🍙\`;
 }
-console.log(greetOnigiri('Onigiri Editor v1.5.8'));
+console.log(greetOnigiri('Onigiri Editor v1.6.0'));
 \`\`\`
 
 ---

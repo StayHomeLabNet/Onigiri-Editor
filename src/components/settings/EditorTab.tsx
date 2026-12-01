@@ -264,6 +264,20 @@ export const EditorTab: React.FC<EditorTabProps> = ({
         <label className="check-row">
           <input
             type="checkbox"
+            checked={Boolean(settings.verticalWritingMode)}
+            onChange={(e) =>
+              onSettingsChange({ ...settings, verticalWritingMode: e.target.checked })
+            }
+          />
+          <span>
+            {locale === 'ja'
+              ? '縦書きプレビュー表示（小説・原稿モード）'
+              : 'Vertical writing preview (Japanese novel mode)'}
+          </span>
+        </label>
+        <label className="check-row">
+          <input
+            type="checkbox"
             checked={settings.syncScroll}
             onChange={(e) =>
               onSettingsChange({ ...settings, syncScroll: e.target.checked })
