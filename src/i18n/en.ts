@@ -1714,7 +1714,10 @@ echo "Hello from Onigiri Editor PTY Terminal! 🍙"
 pwd
 \`\`\`
 
-4. **Mermaid Diagram, LaTeX Math & Syntax Highlighting**:
+4. **Try Novelist Features (Vertical Writing, Furigana Ruby & Bouten)**: Click the **Vertical Writing** icon on the Format Toolbar to switch the preview below into Japanese Mincho \`vertical-rl\` layout, and click any ruby/bouten word to edit it inline (click the **Book** icon or \`X sh\` in the StatusBar to open **Novel Studio**):
+   > 　旧市街の北端にある｜時計塔《とけいとう》で、その夜《《十三回目》》の鐘が鳴った。「ねえ、今の音……聞こえた？」
+
+5. **Mermaid Diagram, LaTeX Math & Syntax Highlighting**:
 
 > [!NOTE]
 > GitHub-style \`[!NOTE]\`, \`[!TIP]\`, \`[!IMPORTANT]\`, \`[!WARNING]\`, and \`[!CAUTION]\` callouts, Mermaid diagrams, and KaTeX blocks can be exported directly to **SVG or PNG** from the preview.

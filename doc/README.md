@@ -128,6 +128,17 @@ Switch anytime via the top header bar, **View** menu, **`⌘\` / `Ctrl+\`** (cyc
 - Click **Slides** in the TopBar (available for Markdown files) or run **Markdown Slide Presentation** from the Command Palette.
 - Automatically splits your document at `---` horizontal rules (ignoring fences/frontmatter) and presents clean cards with Mermaid & KaTeX support, **Overview Grid (`G`)**, **Fullscreen (`F`)**, and keyboard navigation (`←` / `→` / `Space` / `Esc`).
 
+### Novelist & Creative Writing Studio (Vertical Preview, Furigana Ruby, Plot & Platform Converters)
+
+- **Vertical Writing Preview (`writing-mode: vertical-rl`)**: Toggle Japanese Mincho vertical typesetting from the Format Toolbar, TopBar Tools menu, Command Palette, or **Settings → Editor**. Includes automatic vertical mouse-wheel-to-horizontal scrolling, editor scroll-ratio sync, and standalone vertical HTML export.
+- **Furigana Ruby & Bouten Emphasis**: Renders `｜漢字《かんじ》`, `|漢字《かんじ》`, auto Kanji-run `漢字《かんじ》`, `|漢字(かんじ)`, HTML `<ruby>`, and `《《bouten》》` sesame emphasis dots (`text-emphasis: filled sesame`) with lossless bidirectional TipTap visual editing and click-to-edit popovers (insert quickly via the **Ruby** / **Bouten** toolbar buttons).
+- **400-Character Manuscript Sheet Calculation & Dialogue Ratio**: Computes exact `20×20` grid manuscript sheets, ruby-excluded pure novel body characters, and dialogue ratio (`%` for `「…」` / `『…』`) in the StatusBar (`X sh` / `原稿 X枚`) and Inspector **Stats** tab.
+- **Japanese Novel Typesetting Formatter & Web Novel Compatibility / Export**:
+  - Select **Narou (`小説家になろう`)**, **Kakuyomu (`カクヨム`)**, or **Aozora Bunko (`青空文庫`)** in **Inspector → Review** to diagnose platform-specific incompatibilities (e.g. Markdown headings, Narou 《《bouten》》 or 10-char ruby limit, Aozora halfwidth pipes, odd `…`/`―` runs, missing space after `！？`).
+  - Open **Novel Studio → Typesetting & Site Export** to apply Japanese commercial typesetting rules in 1 click (narrative fullwidth indent, unindented dialogue, even `……`/`――` pairs, fullwidth space after `！`/`？`, closing-quote period removal) and copy/export formatted text for Narou, Kakuyomu, Aozora Bunko, or plain text.
+- **Plot Cards & Character Relationship Diagram**:
+  - Manage Ki-Sho-Ten-Ketsu / chapter plot cards (POV, setting, target char count, summary, foreshadowing notes; auto-saved to `.onigiri-novel.json`) and character sheets (reading, role, 1st/2nd person pronouns, speech style) with a **live Mermaid relationship diagram**, `[[Character]].md` note creation, **AI Character Voice prompt** export, and 2 built-in Novel templates.
+
 ---
 
 ## 4. Advanced Editing, Quick Open, Bookmarks & Context Menu
