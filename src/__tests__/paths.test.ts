@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildMarkdownDropLink,
   computeRelativePath,
+  formatImageSyntaxWithOptions,
   formatMarkdownImageSyntax,
   formatMarkdownLinkDestination,
   normalizeLocalMarkdownPath,
@@ -48,5 +49,15 @@ describe('paths utilities', () => {
         activeDocPath: '/ws/README.md',
       })
     ).toBe('[ref.md](./notes/ref.md)');
+  });
+
+  it('formats image syntax with alignment and width options when provided', () => {
+    expect(formatImageSyntaxWithOptions('./assets/pic.png', 'pic')).toBe('![pic](./assets/pic.png)');
+    expect(
+      formatImageSyntaxWithOptions('./assets/pic.png', 'pic', { align: 'center', width: '320' })
+    ).toBe('<img src="./assets/pic.png" alt="pic" align="center" width="320" />');
+    expect(
+      formatImageSyntaxWithOptions('./assets/pic.png', 'pic', { align: 'left', width: '50%' })
+    ).toBe('<img src="./assets/pic.png" alt="pic" align="left" width="50%" />');
   });
 });

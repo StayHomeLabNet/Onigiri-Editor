@@ -264,17 +264,37 @@ export const EditorTab: React.FC<EditorTabProps> = ({
         <label className="check-row">
           <input
             type="checkbox"
-            checked={Boolean(settings.verticalWritingMode)}
+            checked={settings.novelToolsEnabled !== false}
             onChange={(e) =>
-              onSettingsChange({ ...settings, verticalWritingMode: e.target.checked })
+              onSettingsChange({
+                ...settings,
+                novelToolsEnabled: e.target.checked,
+                ...(e.target.checked ? {} : { verticalWritingMode: false }),
+              })
             }
           />
           <span>
             {locale === 'ja'
-              ? '縦書きプレビュー表示（小説・原稿モード）'
-              : 'Vertical writing preview (Japanese novel mode)'}
+              ? '小説家・作家特化機能を有効にする（ルビ・傍点・縦書き・原稿用紙換算・小説執筆スタジオ）'
+              : 'Enable novelist & writer tools (Ruby, Bouten, Vertical Preview, Manuscript Sheets, Novel Studio)'}
           </span>
         </label>
+        {settings.novelToolsEnabled !== false && (
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.verticalWritingMode)}
+              onChange={(e) =>
+                onSettingsChange({ ...settings, verticalWritingMode: e.target.checked })
+              }
+            />
+            <span>
+              {locale === 'ja'
+                ? '縦書きプレビュー表示（小説・原稿モード）'
+                : 'Vertical writing preview (Japanese novel mode)'}
+            </span>
+          </label>
+        )}
         <label className="check-row">
           <input
             type="checkbox"

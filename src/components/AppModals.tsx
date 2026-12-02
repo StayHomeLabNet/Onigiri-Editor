@@ -3,6 +3,7 @@ import type {
   AiProviderConfig,
   DocumentTab,
   EditorSettings,
+  ImageInsertOptions,
   Locale,
   ProjectServerStatus,
   TextEncodingId,
@@ -179,7 +180,8 @@ export interface AppModalsProps {
   // Image, Diff, Encoding, GoToLine
   showImageModal: boolean;
   onCloseImageModal: () => void;
-  onInsertImage: (src: string, alt?: string) => void;
+  onProcessImageFile?: (file: File) => Promise<{ src: string; alt: string } | null>;
+  onInsertImage: (src: string, alt?: string, options?: ImageInsertOptions) => void;
   diffPreview: DiffPreviewRequest | null;
   onCloseDiffPreview: () => void;
   encodingModalMode: EncodingModalMode | null;
@@ -383,6 +385,7 @@ export const AppModals: React.FC<AppModalsProps> = (props) => {
           docPath={activeTab.filePath}
           workspaceRoot={workspaceRoot}
           imageAssetFolder={effectiveSettings.imageAssetFolder}
+          onProcessImageFile={props.onProcessImageFile}
           onClose={props.onCloseImageModal}
           onInsert={props.onInsertImage}
         />

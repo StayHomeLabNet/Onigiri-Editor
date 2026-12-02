@@ -73,6 +73,7 @@ interface FormatToolbarProps {
   onAction: (action: string) => void;
   isDirty?: boolean;
   isEditorSplit?: boolean;
+  novelToolsEnabled?: boolean;
   isVerticalWriting?: boolean;
   isRecordingMacro?: boolean;
   isPlayingMacro?: boolean;
@@ -103,6 +104,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   onAction,
   isDirty,
   isEditorSplit,
+  novelToolsEnabled = true,
   isVerticalWriting,
   isRecordingMacro,
   isPlayingMacro,
@@ -254,7 +256,7 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
     }
 
     updateScrollIndicators();
-  }, [mode, updateScrollIndicators]);
+  }, [mode, novelToolsEnabled, updateScrollIndicators]);
 
   const scheduleEvaluateLayout = useCallback(() => {
     if (evalRafRef.current !== null) {
@@ -650,58 +652,62 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
               >
                 <BookMarked size={15} />
               </button>
-              <button
-                type="button"
-                className="tb-btn tb-btn-text"
-                onClick={() => onAction('ruby')}
-                data-tooltip={
-                  locale === 'ja'
-                    ? 'ルビ（ふりがな）を挿入 ｜漢字《かんじ》'
-                    : 'Insert Ruby (Furigana) ｜Kanji《reading》'
-                }
-                aria-label={locale === 'ja' ? 'ルビ挿入' : 'Insert Ruby'}
-              >
-                <span>ルビ</span>
-              </button>
-              <button
-                type="button"
-                className="tb-btn tb-btn-text"
-                onClick={() => onAction('bouten')}
-                data-tooltip={
-                  locale === 'ja'
-                    ? '傍点（圏点）を挿入 《《強調》》'
-                    : 'Insert Bouten (Emphasis Dots) 《《text》》'
-                }
-                aria-label={locale === 'ja' ? '傍点挿入' : 'Insert Bouten'}
-              >
-                <span>傍点</span>
-              </button>
-              <button
-                type="button"
-                className={`tb-btn ${isVerticalWriting ? 'is-active' : ''}`}
-                onClick={() => onAction('toggleVerticalWriting')}
-                data-tooltip={
-                  locale === 'ja'
-                    ? '縦書きプレビュー切り替え（小説・原稿モード）'
-                    : 'Toggle Vertical Writing Preview'
-                }
-                aria-label={locale === 'ja' ? '縦書きプレビュー' : 'Vertical Writing'}
-              >
-                <AlignVerticalJustifyEnd size={15} />
-              </button>
-              <button
-                type="button"
-                className="tb-btn"
-                onClick={() => onAction('openNovelStudio')}
-                data-tooltip={
-                  locale === 'ja'
-                    ? '小説執筆スタジオ（プロット・人物相関図・投稿サイト変換）'
-                    : 'Novel Studio (Plot, Characters & Site Export)'
-                }
-                aria-label={locale === 'ja' ? '小説執筆スタジオ' : 'Novel Studio'}
-              >
-                <BookOpen size={15} />
-              </button>
+              {novelToolsEnabled && (
+                <>
+                  <button
+                    type="button"
+                    className="tb-btn tb-btn-text"
+                    onClick={() => onAction('ruby')}
+                    data-tooltip={
+                      locale === 'ja'
+                        ? 'ルビ（ふりがな）を挿入 ｜漢字《かんじ》'
+                        : 'Insert Ruby (Furigana) ｜Kanji《reading》'
+                    }
+                    aria-label={locale === 'ja' ? 'ルビ挿入' : 'Insert Ruby'}
+                  >
+                    <span>ルビ</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="tb-btn tb-btn-text"
+                    onClick={() => onAction('bouten')}
+                    data-tooltip={
+                      locale === 'ja'
+                        ? '傍点（圏点）を挿入 《《強調》》'
+                        : 'Insert Bouten (Emphasis Dots) 《《text》》'
+                    }
+                    aria-label={locale === 'ja' ? '傍点挿入' : 'Insert Bouten'}
+                  >
+                    <span>傍点</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`tb-btn ${isVerticalWriting ? 'is-active' : ''}`}
+                    onClick={() => onAction('toggleVerticalWriting')}
+                    data-tooltip={
+                      locale === 'ja'
+                        ? '縦書きプレビュー切り替え（小説・原稿モード）'
+                        : 'Toggle Vertical Writing Preview'
+                    }
+                    aria-label={locale === 'ja' ? '縦書きプレビュー' : 'Vertical Writing'}
+                  >
+                    <AlignVerticalJustifyEnd size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="tb-btn"
+                    onClick={() => onAction('openNovelStudio')}
+                    data-tooltip={
+                      locale === 'ja'
+                        ? '小説執筆スタジオ（プロット・人物相関図・投稿サイト変換）'
+                        : 'Novel Studio (Plot, Characters & Site Export)'
+                    }
+                    aria-label={locale === 'ja' ? '小説執筆スタジオ' : 'Novel Studio'}
+                  >
+                    <BookOpen size={15} />
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}

@@ -738,6 +738,16 @@ export interface Translations {
     altPlaceholder: string;
     insertBtn: string;
     dropTip: string;
+    dropZoneTitle: string;
+    dropZoneSub: string;
+    sizeLabel: string;
+    sizeAuto: string;
+    sizeCustomPlaceholder: string;
+    alignLabel: string;
+    alignDefault: string;
+    alignCenter: string;
+    alignFloatLeft: string;
+    alignFloatRight: string;
   };
   aiChat: {
     title: string;

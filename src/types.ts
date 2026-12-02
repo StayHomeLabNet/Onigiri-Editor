@@ -349,7 +349,15 @@ export interface EditorSettings {
   aiMemoryEnabled?: boolean;
   aiNoteSuggestEnabled?: boolean;
   showAllWorkspaceFiles?: boolean;
+  novelToolsEnabled?: boolean;
   verticalWritingMode?: boolean;
+}
+
+export type ImageAlignOption = '' | 'left' | 'center' | 'right';
+
+export interface ImageInsertOptions {
+  width?: string;
+  align?: ImageAlignOption;
 }
 
 export type MarkdownCompatTarget =
