@@ -198,6 +198,10 @@ export const ja: Translations = {
     mermaid: 'Mermaid図',
     callout: 'コールアウト',
     aiClean: 'AI出力を整形',
+    alignStart: '行頭揃え',
+    alignCenter: '中央揃え',
+    alignEnd: '行末揃え',
+    alignJustify: '両端揃え',
   },
   sidebar: {
     files: 'ファイル',

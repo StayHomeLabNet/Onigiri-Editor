@@ -198,6 +198,10 @@ export const en: Translations = {
     mermaid: 'Mermaid Diagram',
     callout: 'Callout',
     aiClean: 'AI Cleanup',
+    alignStart: 'Align Start',
+    alignCenter: 'Align Center',
+    alignEnd: 'Align End',
+    alignJustify: 'Justify',
   },
   sidebar: {
     files: 'Files',

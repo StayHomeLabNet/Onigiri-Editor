@@ -107,6 +107,8 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
 - **Insert Image Modal Drop Zone & Layout Controls**:
   - Added a dedicated drag-and-drop zone inside the **Insert Image** dialog (`Local File` tab) supporting both browser drops and desktop file drops.
   - Added **Size (Width)** presets (`Auto`, `200px`, `320px`, `480px`, `50%`, `100%`, or custom input) and **Alignment & Text Wrap** options (**Default**, **Align Left**, **Align Center**, **Align Right**, **Float Left**, **Float Right**), reflected in the live preview image toolbar and HTML export CSS.
+- **Format Toolbar Text Alignment**:
+  - Added **Align Start**, **Align Center**, **Align End**, and **Justify** buttons to the Format Toolbar (supporting both horizontal and vertical writing modes, TipTap visual editing, Markdown round-trip, and HTML export).
 - **Novelist & Writer Tools Toggle**:
   - Added an **Enable novelist & writer tools** setting in **Settings → Editor** and the Inspector settings panel to turn Ruby, Bouten, Vertical Preview, 400-char Manuscript Sheets, Novel Studio, and web-novel compatibility checks on or off.
 

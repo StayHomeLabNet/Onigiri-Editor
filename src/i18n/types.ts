@@ -196,6 +196,10 @@ export interface Translations {
     mermaid: string;
     callout: string;
     aiClean: string;
+    alignStart: string;
+    alignCenter: string;
+    alignEnd: string;
+    alignJustify: string;
   };
   sidebar: {
     files: string;

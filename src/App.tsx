@@ -4622,6 +4622,18 @@ export function App() {
         case 'dialogue':
           ed?.wrapSelection('「', '」', '');
           break;
+        case 'alignStart':
+          ed?.wrapSelection('<p align="start">', '</p>', locale === 'ja' ? 'テキスト' : 'Text');
+          break;
+        case 'alignCenter':
+          ed?.wrapSelection('<p align="center">', '</p>', locale === 'ja' ? 'テキスト' : 'Text');
+          break;
+        case 'alignEnd':
+          ed?.wrapSelection('<p align="end">', '</p>', locale === 'ja' ? 'テキスト' : 'Text');
+          break;
+        case 'alignJustify':
+          ed?.wrapSelection('<p align="justify">', '</p>', locale === 'ja' ? 'テキスト' : 'Text');
+          break;
       }
     },
     [

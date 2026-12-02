@@ -254,6 +254,16 @@ const editableSanitizeSchema = {
     em: [...(defaultSchema.attributes?.em || []), 'dataBouten', 'data-bouten', 'className'],
     code: [...(defaultSchema.attributes?.code || []), 'className'],
     img: ['src', 'alt', 'title', 'width', 'height', 'align'],
+    ...Object.fromEntries(
+      ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((tag) => [
+        tag,
+        [
+          ...(defaultSchema.attributes?.[tag] || []),
+          'align',
+          ['style', /^text-align:\s*(start|left|center|end|right|justify)\s*;?$/i],
+        ],
+      ])
+    ),
   },
 };
 
@@ -723,6 +733,25 @@ visualTurndown.addRule('tiptapImage', {
   },
 });
 
+visualTurndown.addRule('tiptapAlignedBlock', {
+  filter(node) {
+    const tag = node.nodeName;
+    if (!['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(tag)) return false;
+    const el = node as HTMLElement;
+    const raw = (el.style?.textAlign || el.getAttribute('align') || '').trim().toLowerCase();
+    return raw === 'center' || raw === 'end' || raw === 'right' || raw === 'justify';
+  },
+  replacement(content, node) {
+    const el = node as HTMLElement;
+    const tag = node.nodeName.toLowerCase();
+    const raw = (el.style?.textAlign || el.getAttribute('align') || '').trim().toLowerCase();
+    const align = raw === 'right' ? 'end' : raw;
+    const inner = content.trim();
+    if (!inner) return '';
+    return `\n\n<${tag} align="${align}">${inner}</${tag}>\n\n`;
+  },
+});
+
 export function editableHtmlToMarkdown(html: string, frontmatterBlock = ''): string {
   const bodyMd = visualTurndown.turndown(html).replace(/\n{3,}/g, '\n\n').trimEnd();
   if (frontmatterBlock.trim()) {
@@ -1144,6 +1173,10 @@ export function exportStandaloneHtml(
     img[align="center"] { display: block; margin: 1.25em auto; max-width: 100%; }
     img[align="left-block"] { display: block; margin: 1.25em auto 1.25em 0; max-width: 100%; }
     img[align="right-block"] { display: block; margin: 1.25em 0 1.25em auto; max-width: 100%; }
+    p[align="start"], p[align="left"], h1[align="start"], h2[align="start"], h3[align="start"], h4[align="start"], h5[align="start"], h6[align="start"] { text-align: start; }
+    p[align="center"], h1[align="center"], h2[align="center"], h3[align="center"], h4[align="center"], h5[align="center"], h6[align="center"] { text-align: center; }
+    p[align="end"], p[align="right"], h1[align="end"], h2[align="end"], h3[align="end"], h4[align="end"], h5[align="end"], h6[align="end"] { text-align: end; }
+    p[align="justify"], h1[align="justify"], h2[align="justify"], h3[align="justify"], h4[align="justify"], h5[align="justify"], h6[align="justify"] { text-align: justify; }
     a { color: #6366f1; }
     code { font-family: 'JetBrains Mono', 'Cascadia Mono', 'SF Mono', Consolas, Menlo, 'Ubuntu Mono', 'Noto Sans Mono', monospace; background: ${codeBg}; padding: 0.18em 0.4em; border-radius: 5px; font-size: 0.9em; }
     pre { background: ${codeBg}; padding: 14px 16px; border-radius: 10px; overflow-x: auto; border: 1px solid ${border}; }
