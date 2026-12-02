@@ -1392,13 +1392,17 @@ export async function readProjectConfigBundle(
   });
 }
 
-export async function checkAppUpdates(ifNoneMatch?: string | null): Promise<AppUpdateInfo> {
+export async function checkAppUpdates(
+  ifNoneMatch?: string | null,
+  forceRefresh = false
+): Promise<AppUpdateInfo> {
   if (!isTauri()) {
     throw new Error('Update check requires the desktop application');
   }
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<AppUpdateInfo>('check_app_updates', {
-    ifNoneMatch: ifNoneMatch || null,
+    ifNoneMatch: forceRefresh ? null : ifNoneMatch || null,
+    forceRefresh,
   });
 }
 
