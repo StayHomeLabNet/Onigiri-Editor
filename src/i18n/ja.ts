@@ -1521,6 +1521,7 @@ export const ja: Translations = {
     upToDateLabel: '最新バージョンです (v{version})',
     sectionTitle: 'アップデート・自動更新',
     autoUpdateNowBtn: '今すぐ自動更新',
+    reinstallSameVersionBtn: 'v{version} を再ダウンロードして再インストール',
     updatingBtn: '更新中...',
     applyAndRestartBtn: '更新を適用して再起動',
     downloadInstallerBtn: 'インストーラーを保存',

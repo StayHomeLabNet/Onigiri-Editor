@@ -23,7 +23,9 @@ import {
   findExpectedSha256ForUrl,
   isVersionSkipped,
   normalizeVersionString,
+  parseMajorVersion,
   resolvePrimaryAutoUpdateUrl,
+  selectUpdateMajorTrack,
   shouldTriggerPeriodicUpdateCheck,
 } from '../components/UpdateModal';
 
@@ -158,22 +160,24 @@ export function useAppUpdates({
     async (
       targetUrl?: string,
       fileName?: string,
-      silent = false
+      silent = false,
+      infoOverride?: AppUpdateInfo
     ): Promise<AppUpdateDownloadResult | null> => {
       if (!isTauri()) return null;
+      const sourceInfo = infoOverride || updateInfo;
       const url =
         targetUrl ||
-        updateInfo?.downloadUrl ||
-        updateInfo?.autoUpdateUrl ||
-        resolvePrimaryAutoUpdateUrl(updateInfo);
+        sourceInfo?.downloadUrl ||
+        sourceInfo?.autoUpdateUrl ||
+        resolvePrimaryAutoUpdateUrl(sourceInfo);
       if (!url) {
-        if (updateInfo?.releaseUrl) {
-          void openInExternalBrowser(updateInfo.releaseUrl);
+        if (sourceInfo?.releaseUrl) {
+          void openInExternalBrowser(sourceInfo.releaseUrl);
         }
         return null;
       }
-      const expectedSha256 = findExpectedSha256ForUrl(updateInfo, url);
-      const matchedTrack = updateInfo?.tracks?.find(
+      const expectedSha256 = findExpectedSha256ForUrl(sourceInfo, url);
+      const matchedTrack = sourceInfo?.tracks?.find(
         (tr) =>
           tr.downloadUrl === url ||
           tr.autoUpdateUrl === url ||
@@ -293,10 +297,19 @@ export function useAppUpdates({
   );
 
   const handleAutoUpdateNow = useCallback(
-    async (overrideInfo?: AppUpdateInfo) => {
-      const targetInfo = overrideInfo || updateInfo;
+    async (overrideInfo?: AppUpdateInfo, forceRedownload = false) => {
+      let targetInfo = overrideInfo || updateInfo;
       if (!isTauri() || !targetInfo) return;
-      if (
+      if (forceRedownload) {
+        try {
+          const fresh = await checkAppUpdates(null);
+          setUpdateInfo(fresh);
+          const targetMajor = parseMajorVersion(targetInfo.latestVersion);
+          targetInfo = selectUpdateMajorTrack(fresh, targetMajor) || fresh;
+        } catch {
+          // fallback to existing targetInfo if refresh fails
+        }
+      } else if (
         downloadedUpdate?.filePath &&
         downloadedVersion &&
         normalizeVersionString(downloadedVersion) ===
@@ -310,7 +323,7 @@ export function useAppUpdates({
         void openInExternalBrowser(targetInfo.releaseUrl);
         return;
       }
-      const res = await handleDownloadUpdateInstaller(autoUrl, undefined, false);
+      const res = await handleDownloadUpdateInstaller(autoUrl, undefined, false, targetInfo);
       if (res?.filePath) {
         await handleApplyDownloadedUpdate(res.filePath, true);
       }
