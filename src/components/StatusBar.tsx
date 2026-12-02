@@ -491,7 +491,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <span>
           {stats.chars.toLocaleString()} {t.status.chars}
         </span>
-        {mode === 'advanced' && (
+        {mode === 'advanced' && onOpenNovelStudio && (
           <button
             type="button"
             className="status-btn"
@@ -508,7 +508,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           </button>
         )}
 
-        {mode === 'advanced' && (
+        {mode === 'advanced' && onOpenNovelStudio && (
           <>
             <span className="status-tokens">
               ~{stats.estimatedTokens.toLocaleString()} {t.status.tokens}

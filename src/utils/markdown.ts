@@ -703,7 +703,8 @@ visualTurndown.addRule('tiptapImage', {
     const title = el.getAttribute('title');
     if (!src) return '';
     const rawAlign = (el.getAttribute('align') || '').trim().toLowerCase();
-    const align = rawAlign === 'left' || rawAlign === 'right' ? rawAlign : '';
+    const align =
+      rawAlign === 'left' || rawAlign === 'center' || rawAlign === 'right' ? rawAlign : '';
     const width = (el.getAttribute('width') || '').trim();
     if (align || width) {
       const attrs = [`src="${escapeHtmlAttr(src)}"`, `alt="${escapeHtmlAttr(alt)}"`];
@@ -1134,6 +1135,7 @@ export function exportStandaloneHtml(
     img { max-width: 100%; height: auto; border-radius: 6px; }
     img[align="left"] { float: left; margin: 0.25em 1.25em 0.85em 0; max-width: 58%; }
     img[align="right"] { float: right; margin: 0.25em 0 0.85em 1.25em; max-width: 58%; }
+    img[align="center"] { display: block; margin: 1.25em auto; max-width: 100%; }
     a { color: #6366f1; }
     code { font-family: 'JetBrains Mono', 'Cascadia Mono', 'SF Mono', Consolas, Menlo, 'Ubuntu Mono', 'Noto Sans Mono', monospace; background: ${codeBg}; padding: 0.18em 0.4em; border-radius: 5px; font-size: 0.9em; }
     pre { background: ${codeBg}; padding: 14px 16px; border-radius: 10px; overflow-x: auto; border: 1px solid ${border}; }

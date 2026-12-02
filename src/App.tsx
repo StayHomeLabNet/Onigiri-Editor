@@ -28,6 +28,7 @@ import type {
   EditorSettings,
   GitPanelState,
   HeadingItem,
+  ImageInsertOptions,
   InlineAiPresetItem,
   InspectorTab,
   Locale,
@@ -80,6 +81,7 @@ import { HttpPreviewPane } from './components/previews/HttpPreviewPane';
 import { OpenApiPreviewPane } from './components/previews/OpenApiPreviewPane';
 import {
   buildMarkdownDropLink,
+  formatImageSyntaxWithOptions,
   formatMarkdownImageSyntax,
   getActiveWorkspaceDragEntry,
   normalizeLocalMarkdownPath,
@@ -371,6 +373,8 @@ const DEFAULT_SETTINGS: EditorSettings = {
   autoSnapshotIntervalSec: 180,
   markdownCompatCheckEnabled: true,
   markdownCompatTarget: 'github',
+  novelToolsEnabled: true,
+  verticalWritingMode: false,
   imageOptimizeOnPasteEnabled: false,
   imageMaxWidth: 1600,
   imageQuality: 85,
@@ -633,6 +637,8 @@ export function App() {
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('general');
   const [dataSummaryTick, setDataSummaryTick] = useState(0);
   const [showImageModal, setShowImageModal] = useState(false);
+  const showImageModalRef = useRef(showImageModal);
+  showImageModalRef.current = showImageModal;
   const [showGoToLine, setShowGoToLine] = useState(false);
   const [showSlideModal, setShowSlideModal] = useState(false);
   const [showWorkspaceGrep, setShowWorkspaceGrep] = useState(false);
@@ -847,6 +853,8 @@ export function App() {
     };
   }, [settings, resolvedProjectConfig]);
   settingsRef.current = effectiveSettings;
+  const novelToolsEnabled = effectiveSettings.novelToolsEnabled !== false;
+  const effectiveVerticalWriting = novelToolsEnabled && Boolean(effectiveSettings.verticalWritingMode);
 
   const projectConfigInfo = useMemo(() => {
     const hasEditorConfig = Boolean(resolvedProjectConfig?.sources.includes('editorconfig'));
@@ -1788,8 +1796,8 @@ export function App() {
   );
 
   const insertImageIntoActivePane = useCallback(
-    (src: string, alt = '') => {
-      const mdSyntax = formatMarkdownImageSyntax(src, alt);
+    (src: string, alt = '', options?: ImageInsertOptions) => {
+      const mdSyntax = formatImageSyntaxWithOptions(src, alt, options);
       if (!mdSyntax) return;
       if (isSideEditorActive() && sideEditorRef.current) {
         sideEditorRef.current.insertText(`\n${mdSyntax}\n`);
@@ -1803,7 +1811,7 @@ export function App() {
         !hasSidePane &&
         (layout === 'preview' || (layout === 'split' && activePaneRef.current === 'visual'));
       if (targetVisual && previewRef.current) {
-        previewRef.current.insertImage(normalizeLocalMarkdownPath(src), alt);
+        previewRef.current.insertImage(normalizeLocalMarkdownPath(src), alt, options);
       } else {
         editorRef.current?.insertText(`\n${mdSyntax}\n`);
       }
@@ -1855,8 +1863,8 @@ export function App() {
     ]
   );
 
-  const handleImageFileInput = useCallback(
-    async (file: File) => {
+  const processImageFileToAsset = useCallback(
+    async (file: File): Promise<{ src: string; alt: string } | null> => {
       try {
         const rawDataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -1901,7 +1909,6 @@ export function App() {
           s.imageAssetFolder
         );
         const alt = opt.suggestedFileName.replace(/\.[^.]+$/, '');
-        insertImageIntoActivePane(savedPath, alt);
         if (opt.wasResizedOrCompressed) {
           const savedBytes = Math.max(0, opt.originalBytes - opt.optimizedBytes);
           notify(
@@ -1913,11 +1920,23 @@ export function App() {
         if (workspaceRootRef.current && isTauri()) {
           void refreshWorkspaceRef.current(workspaceRootRef.current);
         }
+        return { src: savedPath, alt };
       } catch (err) {
         notify(`${t.toasts.errorPrefix} ${formatErrorMessage(err)}`);
+        return null;
       }
     },
-    [activeTab, isSideEditorActive, insertImageIntoActivePane, locale, notify, t.toasts.errorPrefix]
+    [activeTab, isSideEditorActive, locale, notify, t.toasts.errorPrefix]
+  );
+
+  const handleImageFileInput = useCallback(
+    async (file: File) => {
+      const processed = await processImageFileToAsset(file);
+      if (processed) {
+        insertImageIntoActivePane(processed.src, processed.alt);
+      }
+    },
+    [processImageFileToAsset, insertImageIntoActivePane]
   );
 
   const openPathInTab = useCallback(
@@ -2658,6 +2677,20 @@ export function App() {
 
         unlistenDrop = await getCurrentWebview().onDragDropEvent(async (event) => {
           const isJa = dropHelpersRef.current.locale === 'ja';
+          if (showImageModalRef.current) {
+            setIsDraggingFile(false);
+            setDropZoneHover(null);
+            if (event.payload.type === 'drop') {
+              const paths = event.payload.paths || [];
+              const imgPath = paths.find((p) => IMAGE_DROP_RE.test(p));
+              if (imgPath) {
+                window.dispatchEvent(
+                  new CustomEvent('onigiri:image-modal-drop', { detail: { path: imgPath } })
+                );
+              }
+            }
+            return;
+          }
           if (event.payload.type === 'enter' || event.payload.type === 'over') {
             setIsDraggingFile(false);
             const target = resolveDropTarget(
@@ -4472,10 +4505,12 @@ export function App() {
         return;
       }
       if (action === 'toggleVerticalWriting') {
+        if (settingsRef.current.novelToolsEnabled === false) return;
         setSettings((s) => ({ ...s, verticalWritingMode: !s.verticalWritingMode }));
         return;
       }
       if (action === 'openNovelStudio') {
+        if (settingsRef.current.novelToolsEnabled === false) return;
         setNovelStudioInitialTab('plot');
         setShowNovelStudioModal(true);
         return;
@@ -5583,70 +5618,74 @@ export function App() {
             hideTopBarInSimpleMode: !s.hideTopBarInSimpleMode,
           })),
       },
-      {
-        id: 'toggle-vertical-writing',
-        category: 'View',
-        label:
-          locale === 'ja'
-            ? '縦書きプレビュー表示を切り替え（小説モード）'
-            : 'Toggle Vertical Writing Preview (Novel Mode)',
-        action: () =>
-          setSettings((s) => ({ ...s, verticalWritingMode: !s.verticalWritingMode })),
-      },
-      {
-        id: 'open-novel-studio-plot',
-        category: 'Tools',
-        label:
-          locale === 'ja'
-            ? '小説執筆スタジオ：プロットカード（起承転結）'
-            : 'Novel Studio: Plot Cards',
-        action: () => {
-          setNovelStudioInitialTab('plot');
-          setShowNovelStudioModal(true);
-        },
-      },
-      {
-        id: 'open-novel-studio-characters',
-        category: 'Tools',
-        label:
-          locale === 'ja'
-            ? '小説執筆スタジオ：登場人物・相関図フォーム'
-            : 'Novel Studio: Character Relationship Diagram',
-        action: () => {
-          setNovelStudioInitialTab('characters');
-          setShowNovelStudioModal(true);
-        },
-      },
-      {
-        id: 'open-novel-studio-convert',
-        category: 'Tools',
-        label:
-          locale === 'ja'
-            ? '小説執筆スタジオ：組版整形・小説投稿サイト変換（なろう／カクヨム／青空文庫）'
-            : 'Novel Studio: Typesetting & Web Novel Format Converter',
-        action: () => {
-          setNovelStudioInitialTab('convert');
-          setShowNovelStudioModal(true);
-        },
-      },
-      {
-        id: 'insert-ruby',
-        category: 'Insert',
-        label:
-          locale === 'ja'
-            ? 'ルビ（ふりがな）を挿入 ｜漢字《かんじ》'
-            : 'Insert Furigana Ruby ｜Kanji《reading》',
-        action: () => handleToolbarAction('ruby'),
-      },
-      {
-        id: 'insert-bouten',
-        category: 'Insert',
-        label:
-          locale === 'ja'
-            ? '傍点（圏点）を挿入 《《強調》》'
-            : 'Insert Bouten Emphasis 《《text》》',
-        action: () => handleToolbarAction('bouten'),
-      },
+      ...(novelToolsEnabled
+        ? [
+            {
+              id: 'toggle-vertical-writing',
+              category: 'View',
+              label:
+                locale === 'ja'
+                  ? '縦書きプレビュー表示を切り替え（小説モード）'
+                  : 'Toggle Vertical Writing Preview (Novel Mode)',
+              action: () =>
+                setSettings((s) => ({ ...s, verticalWritingMode: !s.verticalWritingMode })),
+            },
+            {
+              id: 'open-novel-studio-plot',
+              category: 'Tools',
+              label:
+                locale === 'ja'
+                  ? '小説執筆スタジオ：プロットカード（起承転結）'
+                  : 'Novel Studio: Plot Cards',
+              action: () => {
+                setNovelStudioInitialTab('plot');
+                setShowNovelStudioModal(true);
+              },
+            },
+            {
+              id: 'open-novel-studio-characters',
+              category: 'Tools',
+              label:
+                locale === 'ja'
+                  ? '小説執筆スタジオ：登場人物・相関図フォーム'
+                  : 'Novel Studio: Character Relationship Diagram',
+              action: () => {
+                setNovelStudioInitialTab('characters');
+                setShowNovelStudioModal(true);
+              },
+            },
+            {
+              id: 'open-novel-studio-convert',
+              category: 'Tools',
+              label:
+                locale === 'ja'
+                  ? '小説執筆スタジオ：組版整形・小説投稿サイト変換（なろう／カクヨム／青空文庫）'
+                  : 'Novel Studio: Typesetting & Web Novel Format Converter',
+              action: () => {
+                setNovelStudioInitialTab('convert');
+                setShowNovelStudioModal(true);
+              },
+            },
+            {
+              id: 'insert-ruby',
+              category: 'Insert',
+              label:
+                locale === 'ja'
+                  ? 'ルビ（ふりがな）を挿入 ｜漢字《かんじ》'
+                  : 'Insert Furigana Ruby ｜Kanji《reading》',
+              action: () => handleToolbarAction('ruby'),
+            },
+            {
+              id: 'insert-bouten',
+              category: 'Insert',
+              label:
+                locale === 'ja'
+                  ? '傍点（圏点）を挿入 《《強調》》'
+                  : 'Insert Bouten Emphasis 《《text》》',
+              action: () => handleToolbarAction('bouten'),
+            },
+          ]
+        : []),
       {
         id: 'toggle-simple-format-toolbar',
         category: 'View',
@@ -6557,7 +6596,7 @@ export function App() {
           }
           return;
         }
-        if (!isTauri()) {
+        if (!isTauri() && e.dataTransfer?.types?.includes('Files')) {
           e.preventDefault();
           setIsDraggingFile(true);
         }
@@ -6607,14 +6646,24 @@ export function App() {
               onOpenFeatureGuide={() => setShowFeatureGuideModal(true)}
               focusMode={Boolean(settings.focusMode)}
               onToggleFocusMode={handleToggleFocusMode}
-              verticalWritingMode={Boolean(effectiveSettings.verticalWritingMode)}
-              onToggleVerticalWriting={() =>
-                setSettings((s) => ({ ...s, verticalWritingMode: !s.verticalWritingMode }))
+              verticalWritingMode={effectiveVerticalWriting}
+              onToggleVerticalWriting={
+                novelToolsEnabled
+                  ? () =>
+                      setSettings((s) => ({
+                        ...s,
+                        verticalWritingMode: !s.verticalWritingMode,
+                      }))
+                  : undefined
               }
-              onOpenNovelStudio={() => {
-                setNovelStudioInitialTab('plot');
-                setShowNovelStudioModal(true);
-              }}
+              onOpenNovelStudio={
+                novelToolsEnabled
+                  ? () => {
+                      setNovelStudioInitialTab('plot');
+                      setShowNovelStudioModal(true);
+                    }
+                  : undefined
+              }
               isMarkdown={previewKind === 'markdown'}
               isDirty={activeTab.dirty}
               activeTitle={activeTab.title}
@@ -6637,7 +6686,8 @@ export function App() {
               onAction={handleToolbarAction}
               isDirty={activeTab.dirty}
               isEditorSplit={editorSplitVertical}
-              isVerticalWriting={Boolean(effectiveSettings.verticalWritingMode)}
+              novelToolsEnabled={novelToolsEnabled}
+              isVerticalWriting={effectiveVerticalWriting}
               isRecordingMacro={isRecordingMacro}
               isPlayingMacro={isPlayingMacro}
               hasMacro={macroSteps.length > 0}
@@ -7892,10 +7942,14 @@ export function App() {
             onJumpToLine={(ln) => handleGoToLine(ln)}
             onApplyReviewFix={handleApplyReviewFix}
             onOpenFullSettings={() => openSettingsModal('general')}
-            onOpenNovelStudio={(tab = 'plot') => {
-              setNovelStudioInitialTab(tab);
-              setShowNovelStudioModal(true);
-            }}
+            onOpenNovelStudio={
+              novelToolsEnabled
+                ? (tab = 'plot') => {
+                    setNovelStudioInitialTab(tab);
+                    setShowNovelStudioModal(true);
+                  }
+                : undefined
+            }
           />
         )}
       </div>
@@ -7971,10 +8025,14 @@ export function App() {
           showTerminalButton={mode === 'advanced' && (settings.integratedTerminalEnabled ?? true)}
           terminalOpen={showTerminal}
           onToggleTerminal={() => setShowTerminal((v) => !v)}
-          onOpenNovelStudio={() => {
-            setNovelStudioInitialTab('plot');
-            setShowNovelStudioModal(true);
-          }}
+          onOpenNovelStudio={
+            novelToolsEnabled
+              ? () => {
+                  setNovelStudioInitialTab('plot');
+                  setShowNovelStudioModal(true);
+                }
+              : undefined
+          }
         />
       )}
 
@@ -8061,7 +8119,8 @@ export function App() {
         onCreateOnigiriJson={handleCreateOnigiriJson}
         showImageModal={showImageModal}
         onCloseImageModal={() => setShowImageModal(false)}
-        onInsertImage={(src, alt) => insertImageIntoActivePane(src, alt)}
+        onProcessImageFile={processImageFileToAsset}
+        onInsertImage={(src, alt, options) => insertImageIntoActivePane(src, alt, options)}
         diffPreview={diffPreview}
         onCloseDiffPreview={() => setDiffPreview(null)}
         encodingModalMode={encodingModalMode}

@@ -1,39 +1,33 @@
-Onigiri Editor `v1.6.0` introduces a full **Novelist & Creative Writing Studio (`小説執筆スタジオ`)** with vertical writing preview, furigana ruby & bouten emphasis, 400-character manuscript sheet calculation, plot cards, character relationship diagrams, and web novel platform formatters.
+Onigiri Editor `v1.6.1` enhances image handling in both the live preview and the **Insert Image** dialog, and adds a dedicated settings toggle for the **Novelist & Creative Writing (`小説家・作家特化`)** tools.
 
-### Highlights (`v1.6.0`)
-- **Vertical Writing Preview (`縦書きプレビュー`)**:
-  - Toggle authentic Japanese vertical Mincho layout (`writing-mode: vertical-rl`) from the Format Toolbar, TopBar Tools menu, Command Palette, or Settings, with vertical mouse-wheel-to-horizontal scrolling, editor scroll sync, and standalone vertical HTML export.
-- **Furigana Ruby & Bouten Emphasis (`ルビ・傍点`)**:
-  - Supports `｜漢字《かんじ》`, `|漢字《かんじ》`, automatic Kanji-run `漢字《かんじ》`, `|漢字(かんじ)`, `<ruby>`, and `《《bouten》》` sesame emphasis dots with lossless bidirectional TipTap visual editing and click-to-edit popovers.
-- **400-Character Manuscript Sheet Calculation & Dialogue Ratio**:
-  - Real-time `20×20` grid manuscript sheet count (`400字詰め原稿用紙換算`), pure body character count excluding ruby readings & Markdown syntax, and dialogue percentage (`セリフ率 %`) in the StatusBar and Inspector Stats tab.
-- **Japanese Novel Typesetting Auto-Formatter & Web Novel Compatibility / Export**:
-  - One-click commercial & literary-prize typesetting formatter (narrative fullwidth indent, unindented dialogue, even `……` / `――` pairs, fullwidth space after `！` / `？`, period cleanup before closing quotes) plus compatibility checks and 1-click format conversion for **Narou (`小説家になろう`)**, **Kakuyomu (`カクヨム`)**, and **Aozora Bunko (`青空文庫`)**.
-- **Plot Cards & Character Relationship Diagram Modal**:
-  - Manage Ki-Sho-Ten-Ketsu / chapter plot cards, character profiles (pronouns & speech style), live **Mermaid relationship diagrams**, `[[Character]].md` WikiLink notes, **AI Character Voice consistency prompts**, and built-in Novel templates.
+### Highlights (`v1.6.1`)
+- **Preview Image Drag & Drop Reordering**:
+  - Images inside the live preview (`PreviewPane`) can now be dragged and dropped directly to move them to another paragraph or section.
+- **Insert Image Modal Drop Zone & Layout Options**:
+  - Added a dedicated drag-and-drop zone inside the **Insert Image** dialog (`Local File` tab) supporting both browser drops and desktop file drops.
+  - Added **Size (Width)** presets (`Auto`, `200px`, `320px`, `480px`, `50%`, `100%`, or custom value) and **Alignment & Text Wrap** options (`Default`, `Center`, `Float Left`, `Float Right`), along with a center-align toggle in the live preview image toolbar and HTML export CSS support.
+- **Novelist & Writer Tools Toggle**:
+  - Added an **Enable novelist & writer tools** setting in Settings → Editor and the Inspector settings panel to turn Ruby, Bouten, Vertical Preview, 400-char Manuscript Sheets, Novel Studio, and web-novel compatibility checks on or off.
 
 ### Downloads
-- **macOS (Universal: Apple Silicon & Intel, includes Apple Foundation Models support on macOS 26+)**: `.dmg` / `.app.tar.gz`
+- **macOS (Universal: Apple Silicon & Intel)**: `.dmg` / `.app.tar.gz`
 - **Windows (x64)**: `.exe` (NSIS installer) / `.msi`
 - **Linux (x64)**: `.AppImage` / `.deb`
 
 ---
 
-Onigiri Editor `v1.6.0` では、小説家・作家向けの **「小説執筆スタジオ」** 機能一式（縦書きプレビュー、ルビ・傍点、400字詰め原稿用紙換算、プロット＆人物相関図、公募組版整形、小説投稿サイト変換）を新たに搭載しました。
+Onigiri Editor `v1.6.1` では、ライブプレビューおよび「画像を挿入」ダイアログでの画像操作を強化し、あわせて執筆向け「小説家・作家特化機能」のオン/オフ設定を追加しました。
 
-### 主な変更点（`v1.6.0`）
-- **縦書き表示 / 縦書きライブプレビュー**:
-  - 書式ツールバー・上部レンチメニュー・コマンドパレット・設定からワンクリックで明朝体の縦組みプレビュー（`writing-mode: vertical-rl`）へ切替可能。マウスホイールの横スクロール連動、エディタとのスクロール同期、縦書き HTML エクスポートに対応しました。
-- **ルビ（ふりがな）＆ 傍点（圏点）入力補助・双方向プレビュー**:
-  - `｜漢字《かんじ》`・`|漢字《かんじ》`・自動漢字ルビ `漢字《かんじ》`・丸括弧ルビ・HTML `<ruby>`、および **傍点 `《《強調》》` / 青空文庫傍点注記** に対応。ビジュアルプレビュー上でのクリック編集と双方向 Markdown ラウンドトリップを両立しています。
-- **400字詰め原稿用紙換算 ＆ セリフ率（会話文比率）カウント**:
-  - 20字×20行の実組み行数による **400字詰め原稿用紙枚数**、ルビ読みや記号を除いた **小説実文字数**、および `「…」` / `『…』` の **セリフ率（`%`）** をステータスバーと統計パネルに表示します。
-- **公募・商業出版向け組版一括整形 ＆ 小説投稿サイト互換チェック・書式変換**:
-  - 地の文の行頭全角字下げ・会話行の行頭空白除去・`……`／`――` 偶数化・`！？` 直後の全角アキ・閉じ括弧前の句点除去を一括整形。さらに **小説家になろう・カクヨム・青空文庫** 向けの互換性診断とワンクリック書式変換＆コピー機能を搭載しました。
-- **プロットカード（起承転結）＆ 登場人物相関図の専用フォーム**:
-  - 章・シーン別の目標文字数（原稿用紙枚数換算付き）管理、登場人物のふりがな・一人称・二人称・口調設定、リアルタイム **Mermaid 相関図プレビュー＆本文挿入**、`[[人物名]].md` ノート生成、**AI 口調維持プロンプト出力**、小説用組み込みテンプレート2種を追加しました。
+### 主な変更点（`v1.6.1`）
+- **プレビュー画面での画像ドラッグ＆ドロップ移動**:
+  - プレビュー画面で編集中に、挿入済みの画像をドラッグ＆ドロップで別の段落・位置へ直接移動できるようになりました。
+- **「画像を挿入」ダイアログのドロップゾーン＆配置オプション追加**:
+  - 「画像を挿入」モーダル内に専用の画像ドロップゾーンを配置しました（クリックでのファイル選択にも対応）。
+  - **サイズ（幅）**の指定（自動 / 200px / 320px / 480px / 50% / 100% / カスタム入力）および**配置と回り込み**（標準 / 中央寄せ / 左回り込み / 右回り込み）を指定できるようになり、プレビュー上の画像ツールバーや HTML エクスポートにも反映されます。
+- **小説家・作家特化機能のオン/オフ設定**:
+  - 設定（エディタタブ）およびインスペクタの設定パネルから、小説家・作家特化機能（ルビ・傍点・縦書きプレビュー・400字詰め原稿用紙換算・小説執筆スタジオ・投稿サイト互換チェック）の有効/無効を切り替えられるようになりました。
 
 ### ダウンロード（バイナリ一覧）
-- **macOS（Universal: Apple Silicon / Intel 両対応・macOS 26+ Apple Foundation Models 対応）**: `.dmg` / `.app.tar.gz`
+- **macOS（Universal: Apple Silicon / Intel 両対応）**: `.dmg` / `.app.tar.gz`
 - **Windows（x64）**: `.exe`（インストーラ） / `.msi`
 - **Linux（x64）**: `.AppImage` / `.deb`

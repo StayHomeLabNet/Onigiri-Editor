@@ -182,6 +182,31 @@ export function formatMarkdownImageSyntax(
   return `![${safeAlt}](${dest})`;
 }
 
+export function formatImageSyntaxWithOptions(
+  src: string,
+  alt = '',
+  options?: { width?: string; align?: '' | 'left' | 'center' | 'right' },
+  title?: string | null
+): string {
+  const cleanedSrc = src.trim();
+  if (!cleanedSrc) return '';
+  const width = (options?.width || '').trim();
+  const rawAlign = (options?.align || '').trim().toLowerCase();
+  const align =
+    rawAlign === 'left' || rawAlign === 'center' || rawAlign === 'right' ? rawAlign : '';
+  if (!width && !align) {
+    return formatMarkdownImageSyntax(cleanedSrc, alt, title);
+  }
+  const esc = (v: string) =>
+    v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const normalizedSrc = normalizeLocalMarkdownPath(cleanedSrc);
+  const attrs = [`src="${esc(normalizedSrc)}"`, `alt="${esc(alt)}"`];
+  if (title && title.trim()) attrs.push(`title="${esc(title.trim())}"`);
+  if (align) attrs.push(`align="${align}"`);
+  if (width) attrs.push(`width="${esc(width)}"`);
+  return `<img ${attrs.join(' ')} />`;
+}
+
 
 export interface WorkspaceDragEntry {
   path: string;

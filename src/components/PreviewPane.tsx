@@ -30,7 +30,7 @@ import { all, createLowlight } from 'lowlight';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import katex from 'katex';
-import type { EditorSettings, ThemeId } from '../types';
+import type { EditorSettings, ImageInsertOptions, ThemeId } from '../types';
 import { computePreviewSelectionDecorations } from '../utils/previewSelectionSync';
 import { sanitizeRenderedSvg } from '../utils/sanitizeSvg';
 import {
@@ -62,7 +62,7 @@ export interface PreviewHandle {
   focus: () => void;
   isFocused: () => boolean;
   applyFormat: (action: string) => void;
-  insertImage: (src: string, alt?: string) => void;
+  insertImage: (src: string, alt?: string, options?: ImageInsertOptions) => void;
 }
 
 export type DiagramExportNotifyKind = 'saved-svg' | 'saved-png' | 'copied-latex' | 'error';
@@ -129,8 +129,8 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
   const alt = String(node.attrs.alt || '');
   const title = node.attrs.title ? String(node.attrs.title) : '';
   const rawAlign = String(node.attrs.align || '').trim().toLowerCase();
-  const align: 'left' | 'right' | '' =
-    rawAlign === 'left' || rawAlign === 'right' ? rawAlign : '';
+  const align: 'left' | 'center' | 'right' | '' =
+    rawAlign === 'left' || rawAlign === 'center' || rawAlign === 'right' ? rawAlign : '';
   const rawWidth = node.attrs.width ? String(node.attrs.width).trim() : '';
   const cssWidth = rawWidth ? (/^\d+$/.test(rawWidth) ? `${rawWidth}px` : rawWidth) : undefined;
 
@@ -165,15 +165,29 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
   }, [origSrc, baseDir]);
 
   const floatClass =
-    align === 'left' ? 'is-float-left' : align === 'right' ? 'is-float-right' : '';
-  const figureStyle: React.CSSProperties | undefined = align
-    ? { width: cssWidth || '280px' }
-    : cssWidth
-      ? { width: cssWidth, maxWidth: '100%', marginLeft: 'auto', marginRight: 'auto' }
-      : undefined;
+    align === 'left'
+      ? 'is-float-left'
+      : align === 'right'
+        ? 'is-float-right'
+        : align === 'center'
+          ? 'is-align-center'
+          : '';
+  const figureStyle: React.CSSProperties | undefined =
+    align === 'left' || align === 'right'
+      ? { width: cssWidth || '280px' }
+      : align === 'center'
+        ? {
+            width: cssWidth || 'fit-content',
+            maxWidth: '100%',
+            marginLeft: 'auto',
+            marginRight: 'auto',
+          }
+        : cssWidth
+          ? { width: cssWidth, maxWidth: '100%' }
+          : undefined;
 
   const cycleWidth = () => {
-    const presets = ['200', '280', '380'];
+    const presets = ['200', '280', '380', '480'];
     const curIdx = presets.indexOf(rawWidth);
     const next = presets[(curIdx + 1) % presets.length];
     updateAttributes({ width: next });
@@ -193,6 +207,7 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
           alt={alt}
           title={title || undefined}
           width={rawWidth || undefined}
+          draggable={false}
           className="mf-preview-img"
           onError={() => setLoadFailed(true)}
         />
@@ -256,6 +271,16 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
                 }
               >
                 ◧
+              </button>
+              <button
+                type="button"
+                className={`mf-mini-btn ${align === 'center' ? 'is-active' : ''}`}
+                title="中央寄せ（センタリング）"
+                onClick={() =>
+                  updateAttributes(align === 'center' ? { align: null } : { align: 'center' })
+                }
+              >
+                ◫
               </button>
               <button
                 type="button"
@@ -865,6 +890,7 @@ const CalloutNodeView: React.FC<NodeViewProps> = ({ node, updateAttributes }) =>
 /* ---------------------------- TipTap Extensions ---------------------------- */
 
 const OnigiriImage = ImageExtension.extend({
+  draggable: true,
   addAttributes() {
     return {
       ...this.parent?.(),
@@ -1777,7 +1803,8 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
       };
     }, [editor, docId, markdown, settings.previewSingleLineBreak, applyPreviewBlockHighlight]);
 
-    const isVertical = Boolean(settings.verticalWritingMode);
+    const isVertical =
+      settings.novelToolsEnabled !== false && Boolean(settings.verticalWritingMode);
 
     const handleScroll = () => {
       const el = scrollRef.current;
@@ -1867,9 +1894,12 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
           editor?.commands.focus();
         },
         isFocused: () => Boolean(editor?.isFocused),
-        insertImage: (src: string, alt = '') => {
+        insertImage: (src: string, alt = '', options?: ImageInsertOptions) => {
           if (!editor) return;
-          editor.chain().focus().setImage({ src, alt }).run();
+          const attrs: Record<string, unknown> = { src, alt };
+          if (options?.width) attrs.width = options.width;
+          if (options?.align) attrs.align = options.align;
+          editor.chain().focus().setImage(attrs as any).run();
         },
         applyFormat: (action: string) => {
           if (!editor) return;
