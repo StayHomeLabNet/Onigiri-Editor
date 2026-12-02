@@ -1353,6 +1353,7 @@ export interface Translations {
     upToDateLabel: string;
     sectionTitle: string;
     autoUpdateNowBtn: string;
+    reinstallSameVersionBtn: string;
     updatingBtn: string;
     applyAndRestartBtn: string;
     downloadInstallerBtn: string;

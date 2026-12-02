@@ -1571,6 +1571,7 @@ export const en: Translations = {
     upToDateLabel: 'Up to date (v{version})',
     sectionTitle: 'App Updates & Auto-Update',
     autoUpdateNowBtn: 'Auto-Update Now',
+    reinstallSameVersionBtn: 'Re-download & Reinstall v{version}',
     updatingBtn: 'Updating...',
     applyAndRestartBtn: 'Apply Update & Restart',
     downloadInstallerBtn: 'Save Installer',

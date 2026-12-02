@@ -191,7 +191,7 @@ export interface UpdateModalProps {
   onConfirmSaveAllAndUpdate?: () => void;
   onConfirmRestartWithoutSaving?: () => void;
   onCancelPendingRestart?: () => void;
-  onAutoUpdateNow: (targetInfo?: AppUpdateInfo) => void;
+  onAutoUpdateNow: (targetInfo?: AppUpdateInfo, forceRedownload?: boolean) => void;
   onDownloadInstaller: (url?: string, fileName?: string) => void;
   onApplyDownloadedUpdate: (filePath: string, restartApp: boolean) => void;
   onRevealDownloadedUpdate: (filePath: string) => void;
@@ -295,6 +295,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   const isDifferentMajorTrack =
     currentMajor !== null && activeMajor !== null && currentMajor !== activeMajor;
   const hasUpdate = Boolean(activeInfo?.hasUpdate);
+  const isSameVersion = Boolean(activeInfo && !hasUpdate && !isDifferentMajorTrack);
   const isSkipped = isVersionSkipped(latestVersion, settings.skippedUpdateVersion);
   const lastCheckedTime = formatUpdateCheckTime(activeInfo?.checkedAtMs, locale);
   const publishedDate = activeInfo?.publishedAt
@@ -703,18 +704,22 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
           )}
 
-          {/* Rich action buttons when an update or another major track is selected */}
-          {activeInfo && (hasUpdate || isDifferentMajorTrack) && (
+          {/* Rich action buttons when an update, another major track, or same-version reinstall is available */}
+          {activeInfo &&
+            (hasUpdate ||
+              isDifferentMajorTrack ||
+              Boolean(resolvePrimaryAutoUpdateUrl(activeInfo)) ||
+              Boolean(activeInfo.downloadUrl)) && (
             <div className="update-actions-panel">
               <div className="update-primary-actions">
                 {resolvePrimaryAutoUpdateUrl(activeInfo) && (
                   <button
                     type="button"
-                    className="primary-btn compact-btn"
+                    className={`${isSameVersion ? 'secondary-btn' : 'primary-btn'} compact-btn`}
                     disabled={isDownloadingUpdate || isApplyingUpdate}
-                    onClick={() => onAutoUpdateNow(activeInfo)}
+                    onClick={() => onAutoUpdateNow(activeInfo, isSameVersion)}
                   >
-                    <Rocket size={13} />
+                    {isSameVersion ? <RefreshCw size={13} /> : <Rocket size={13} />}
                     <span>
                       {isDownloadingUpdate || isApplyingUpdate
                         ? t.updates.updatingBtn
@@ -722,7 +727,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                           ? ja
                             ? `v${latestVersion} (v${activeMajor}系) を今すぐ適用`
                             : `Switch / Update to v${latestVersion} (v${activeMajor}.x)`
-                          : t.updates.autoUpdateNowBtn}
+                          : isSameVersion
+                            ? t.updates.reinstallSameVersionBtn.replace('{version}', latestVersion)
+                            : t.updates.autoUpdateNowBtn}
                     </span>
                   </button>
                 )}
@@ -779,43 +786,45 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 </button>
               </div>
 
-              <div className="update-secondary-actions">
-                <button
-                  type="button"
-                  className="mini-pill-btn"
-                  onClick={() => {
-                    onRemindLater();
-                    onClose();
-                  }}
-                >
-                  <Clock size={12} />
-                  <span>{t.updates.remindLaterBtn}</span>
-                </button>
-                {isSkipped ? (
-                  <button
-                    type="button"
-                    className="mini-pill-btn is-active"
-                    onClick={onUnskipVersion}
-                  >
-                    <span>
-                      {t.updates.skippedVersionLabel.replace('{version}', latestVersion)} (
-                      {t.updates.unskipVersionBtn})
-                    </span>
-                  </button>
-                ) : (
+              {(hasUpdate || isDifferentMajorTrack) && (
+                <div className="update-secondary-actions">
                   <button
                     type="button"
                     className="mini-pill-btn"
                     onClick={() => {
-                      onSkipVersion(latestVersion);
+                      onRemindLater();
                       onClose();
                     }}
                   >
-                    <SkipForward size={12} />
-                    <span>{t.updates.skipVersionBtn.replace('{version}', latestVersion)}</span>
+                    <Clock size={12} />
+                    <span>{t.updates.remindLaterBtn}</span>
                   </button>
-                )}
-              </div>
+                  {isSkipped ? (
+                    <button
+                      type="button"
+                      className="mini-pill-btn is-active"
+                      onClick={onUnskipVersion}
+                    >
+                      <span>
+                        {t.updates.skippedVersionLabel.replace('{version}', latestVersion)} (
+                        {t.updates.unskipVersionBtn})
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="mini-pill-btn"
+                      onClick={() => {
+                        onSkipVersion(latestVersion);
+                        onClose();
+                      }}
+                    >
+                      <SkipForward size={12} />
+                      <span>{t.updates.skipVersionBtn.replace('{version}', latestVersion)}</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
