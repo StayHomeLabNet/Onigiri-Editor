@@ -189,6 +189,7 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
   const [altDraft, setAltDraft] = useState(alt);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [liveResizeWidth, setLiveResizeWidth] = useState<number | null>(null);
+  const [liveResizeHeight, setLiveResizeHeight] = useState<number | null>(null);
 
   useEffect(() => {
     setAltDraft(alt);
@@ -272,21 +273,35 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
-    const startWidth = imgRef.current?.getBoundingClientRect().width || Number(rawWidth) || 280;
+    const rect = imgRef.current?.getBoundingClientRect();
+    const startWidth = rect?.width || Number(rawWidth) || 280;
+    const naturalW = imgRef.current?.naturalWidth || 0;
+    const naturalH = imgRef.current?.naturalHeight || 0;
+    const aspectRatio =
+      naturalW > 0 && naturalH > 0
+        ? naturalH / naturalW
+        : rect && rect.width > 0 && rect.height > 0
+          ? rect.height / rect.width
+          : null;
+    const computeHeight = (w: number) =>
+      aspectRatio !== null ? Math.max(1, Math.round(w * aspectRatio)) : null;
     const proseHost = imgRef.current?.closest('.ProseMirror') as HTMLElement | null;
     const maxWidth = Math.max(160, (proseHost?.clientWidth || 820) - 20);
     let latestWidth = Math.round(startWidth);
     setLiveResizeWidth(latestWidth);
+    setLiveResizeHeight(computeHeight(latestWidth));
 
     const onMove = (ev: PointerEvent) => {
       const delta = side === 'left' ? startX - ev.clientX : ev.clientX - startX;
       latestWidth = Math.max(60, Math.min(maxWidth, Math.round(startWidth + delta)));
       setLiveResizeWidth(latestWidth);
+      setLiveResizeHeight(computeHeight(latestWidth));
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       setLiveResizeWidth(null);
+      setLiveResizeHeight(null);
       updateAttributes({ width: String(latestWidth) });
     };
     window.addEventListener('pointermove', onMove);
@@ -323,7 +338,9 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
           />
           {liveResizeWidth !== null && (
             <span className="mf-image-resize-badge" contentEditable={false}>
-              {liveResizeWidth}px
+              {liveResizeHeight !== null
+                ? `${liveResizeWidth} × ${liveResizeHeight} px`
+                : `${liveResizeWidth}px`}
             </span>
           )}
         </div>
