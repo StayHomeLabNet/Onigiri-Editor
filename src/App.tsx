@@ -188,6 +188,7 @@ import {
   listenGlobalHotkey,
   migrateTempImagesOnSave,
   openFolderDialog,
+  openFolderInFileManager,
   openInExternalBrowser,
   openMarkdownFileDialog,
   readClipboardText,
@@ -565,6 +566,7 @@ export function App() {
     selectedText: string;
     from: number;
     to: number;
+    targetPane?: 'code' | 'visual';
   } | null>(null);
   const [printMode, setPrintMode] = useState<'preview' | 'source'>('preview');
 
@@ -1800,7 +1802,12 @@ export function App() {
   );
 
   const insertImageIntoActivePane = useCallback(
-    (src: string, alt = '', options?: ImageInsertOptions) => {
+    (
+      src: string,
+      alt = '',
+      options?: ImageInsertOptions,
+      dropCoords?: { clientX: number; clientY: number }
+    ) => {
       const mdSyntax = formatImageSyntaxWithOptions(src, alt, options);
       if (!mdSyntax) return;
       if (isSideEditorActive() && sideEditorRef.current) {
@@ -1815,7 +1822,7 @@ export function App() {
         !hasSidePane &&
         (layout === 'preview' || (layout === 'split' && activePaneRef.current === 'visual'));
       if (targetVisual && previewRef.current) {
-        previewRef.current.insertImage(normalizeLocalMarkdownPath(src), alt, options);
+        previewRef.current.insertImage(normalizeLocalMarkdownPath(src), alt, options, dropCoords);
       } else {
         editorRef.current?.insertText(`\n${mdSyntax}\n`);
       }
@@ -1934,10 +1941,10 @@ export function App() {
   );
 
   const handleImageFileInput = useCallback(
-    async (file: File) => {
+    async (file: File, dropCoords?: { clientX: number; clientY: number }) => {
       const processed = await processImageFileToAsset(file);
       if (processed) {
-        insertImageIntoActivePane(processed.src, processed.alt);
+        insertImageIntoActivePane(processed.src, processed.alt, undefined, dropCoords);
       }
     },
     [processImageFileToAsset, insertImageIntoActivePane]
@@ -2578,6 +2585,7 @@ export function App() {
           | {
               zone: 'ai' | 'preview' | 'editor';
               rect: { left: number; top: number; width: number; height: number };
+              clientCoords?: { clientX: number; clientY: number };
             };
         let lastResolvedZone: ResolvedDropTarget | null = null;
 
@@ -2660,6 +2668,8 @@ export function App() {
             return {
               zone: 'preview' as const,
               rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+              clientCoords:
+                clientX >= 0 && clientY >= 0 ? { clientX, clientY } : undefined,
             };
           }
           const editorEl = el?.closest('.editor-pane') as HTMLElement | null;
@@ -2835,7 +2845,12 @@ export function App() {
                     dropHelpersRef.current.imageAssetFolder
                   );
                   const baseName = (p.split(/[/\\]/).pop() || 'image').replace(/\.[^.]+$/, '');
-                  dropHelpersRef.current.insertImageIntoActivePane(savedSrc, baseName);
+                  dropHelpersRef.current.insertImageIntoActivePane(
+                    savedSrc,
+                    baseName,
+                    undefined,
+                    target.zone === 'preview' ? target.clientCoords : undefined
+                  );
                   savedAnyImage = true;
                 } catch (err) {
                   dropHelpersRef.current.notify(
@@ -3408,6 +3423,17 @@ export function App() {
     async (path: string) => {
       try {
         await revealInFileManager(path);
+      } catch (err) {
+        notify(`${t.toasts.errorPrefix} ${formatErrorMessage(err)}`);
+      }
+    },
+    [notify, t.toasts.errorPrefix]
+  );
+
+  const handleOpenFolderPath = useCallback(
+    async (path: string) => {
+      try {
+        await openFolderInFileManager(path);
       } catch (err) {
         notify(`${t.toasts.errorPrefix} ${formatErrorMessage(err)}`);
       }
@@ -4329,6 +4355,21 @@ export function App() {
   );
 
   const handleOpenInlineAiEdit = useCallback(() => {
+    const useVisual =
+      !isSideEditorActive() &&
+      (layout === 'preview' || (layout === 'split' && activePaneRef.current === 'visual'));
+    if (useVisual && previewRef.current) {
+      const visualSel = previewRef.current.getSelectedText();
+      if (visualSel.trim()) {
+        setInlineAiState({
+          selectedText: visualSel,
+          from: 0,
+          to: 0,
+          targetPane: 'visual',
+        });
+        return;
+      }
+    }
     const ed = editorRef.current;
     const range = ed?.getSelectionRange() ?? null;
     const selectedText = ed?.getSelectedText() ?? '';
@@ -4340,8 +4381,9 @@ export function App() {
       selectedText,
       from: range.from,
       to: range.to,
+      targetPane: 'code',
     });
-  }, [notify, t.inlineAiModal.noSelectionToast]);
+  }, [isSideEditorActive, layout, notify, t.inlineAiModal.noSelectionToast]);
 
   const handleInlineAiResultReady = useCallback(
     (proposedText: string, _instruction: string) => {
@@ -4373,7 +4415,13 @@ export function App() {
               })
             );
           }
-          if (editorRef.current && activeTabIdRef.current === targetTabId) {
+          if (
+            captured.targetPane === 'visual' &&
+            previewRef.current &&
+            activeTabIdRef.current === targetTabId
+          ) {
+            previewRef.current.replaceSelectionText(proposedText);
+          } else if (editorRef.current && activeTabIdRef.current === targetTabId) {
             editorRef.current.replaceRange(captured.from, captured.to, proposedText);
           } else {
             const target = tabsRef.current.find((tb) => tb.id === targetTabId);
@@ -6522,7 +6570,12 @@ export function App() {
     const files = Array.from(e.dataTransfer.files || []);
     for (const file of files) {
       if (file.type.startsWith('image/')) {
-        await handleImageFileInput(file);
+        const dropEl = document.elementFromPoint(e.clientX, e.clientY);
+        const inPreview = Boolean(dropEl?.closest('.preview-pane'));
+        await handleImageFileInput(
+          file,
+          inPreview ? { clientX: e.clientX, clientY: e.clientY } : undefined
+        );
       } else {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const decoded = decodeBytesBrowser(bytes);
@@ -7075,6 +7128,8 @@ export function App() {
           tabs={tabs}
           activeTabId={activeTab.id}
           sideTabId={sideTab?.id ?? null}
+          workspaceRoot={workspaceRoot}
+          imageAssetFolder={effectiveSettings.imageAssetFolder}
           onSelectTab={setActiveTabId}
           onCloseTab={handleCloseTab}
           onNewTab={() => handleNewFile()}
@@ -7096,6 +7151,7 @@ export function App() {
           onCloseTabsToRight={handleCloseTabsToRight}
           onCopyTabPath={(p) => void handleCopyPath(p)}
           onRevealTabPath={(p) => void handleRevealPath(p)}
+          onOpenAssetsFolder={(p) => void handleOpenFolderPath(p)}
         />
       )}
 
@@ -7945,6 +8001,18 @@ export function App() {
                       onDiagramExportNotify={handleDiagramExportNotify}
                       diagramLabels={t.diagramExport}
                       onImagePasteOrDrop={handleImageFileInput}
+                      onTablePasteNotify={() =>
+                        notify(
+                          locale === 'ja'
+                            ? '表データを Markdown テーブルとして貼り付けました'
+                            : 'Pasted tabular data as a Markdown table'
+                        )
+                      }
+                      customSnippets={customSnippets}
+                      aiCustomButtons={aiCustomButtons}
+                      runningAiCustomId={runningAiCustom?.buttonId ?? null}
+                      onRunAiCustomButton={(btn) => void handleRunAiCustomButton(btn, btn.id)}
+                      onAiEditSelection={handleOpenInlineAiEdit}
                       activePane={activePane}
                       editorSyncLine={activeTab.cursorLine}
                       editorSelectionRange={editorSelectionRange}

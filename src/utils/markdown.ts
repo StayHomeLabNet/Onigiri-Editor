@@ -255,7 +255,7 @@ const editableSanitizeSchema = {
     code: [...(defaultSchema.attributes?.code || []), 'className'],
     img: ['src', 'alt', 'title', 'width', 'height', 'align'],
     ...Object.fromEntries(
-      ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((tag) => [
+      ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'th', 'td'].map((tag) => [
         tag,
         [
           ...(defaultSchema.attributes?.[tag] || []),

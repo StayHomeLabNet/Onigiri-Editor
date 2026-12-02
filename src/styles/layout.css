@@ -1590,6 +1590,11 @@
   color: var(--fg-primary);
 }
 
+.md-table-bar-btn.is-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.14);
+  color: #ef4444;
+}
+
 .md-table-bar-btn.is-active {
   background: var(--bg-active);
   color: var(--accent);

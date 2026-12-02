@@ -2758,24 +2758,29 @@ export const EditorPane = forwardRef<EditorHandle, EditorPaneProps>(
 
     const effectiveWrapMode = settings.wrapMode ?? (settings.wordWrap ? 'window' : 'none');
 
-    const handleBubbleFormat = useCallback((action: 'bold' | 'italic' | 'code' | 'link') => {
-      const view = viewRef.current;
-      if (!view) return;
-      const sel = view.state.selection.main;
-      if (sel.empty) return;
-      const selected = view.state.sliceDoc(sel.from, sel.to);
-      let replacement = selected;
-      let cursorStart = sel.from;
-      let cursorEnd = sel.to;
-      if (action === 'bold') {
-        replacement = `**${selected}**`;
-        cursorStart = sel.from + 2;
-        cursorEnd = sel.from + 2 + selected.length;
-      } else if (action === 'italic') {
-        replacement = `*${selected}*`;
-        cursorStart = sel.from + 1;
-        cursorEnd = sel.from + 1 + selected.length;
-      } else if (action === 'code') {
+    const handleBubbleFormat = useCallback(
+      (action: 'bold' | 'italic' | 'strike' | 'code' | 'link') => {
+        const view = viewRef.current;
+        if (!view) return;
+        const sel = view.state.selection.main;
+        if (sel.empty) return;
+        const selected = view.state.sliceDoc(sel.from, sel.to);
+        let replacement = selected;
+        let cursorStart = sel.from;
+        let cursorEnd = sel.to;
+        if (action === 'bold') {
+          replacement = `**${selected}**`;
+          cursorStart = sel.from + 2;
+          cursorEnd = sel.from + 2 + selected.length;
+        } else if (action === 'italic') {
+          replacement = `*${selected}*`;
+          cursorStart = sel.from + 1;
+          cursorEnd = sel.from + 1 + selected.length;
+        } else if (action === 'strike') {
+          replacement = `~~${selected}~~`;
+          cursorStart = sel.from + 2;
+          cursorEnd = sel.from + 2 + selected.length;
+        } else if (action === 'code') {
         replacement = `\`${selected}\``;
         cursorStart = sel.from + 1;
         cursorEnd = sel.from + 1 + selected.length;
@@ -2805,6 +2810,14 @@ export const EditorPane = forwardRef<EditorHandle, EditorPaneProps>(
         }
         const from = doc.line(activeTableLoc.table.startLine).from;
         const to = doc.line(activeTableLoc.table.endLine).to;
+        if (op === 'deleteTable') {
+          const delTo = activeTableLoc.table.endLine < doc.lines ? to + 1 : to;
+          view.dispatch({
+            changes: { from, to: delTo, insert: '' },
+          });
+          view.focus();
+          return;
+        }
         const updated = applyMarkdownTableOperation(activeTableLoc, op);
         const serialized = serializeMarkdownTable(updated);
         view.dispatch({

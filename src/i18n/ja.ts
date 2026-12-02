@@ -1300,6 +1300,7 @@ export const ja: Translations = {
     closeRight: '右側のタブをすべて閉じる',
     copyPath: 'ファイルパスをコピー',
     reveal: 'ファイルマネージャーで表示',
+    revealAssets: '{folder} をファイルマネージャーで表示',
   },
   sideSplit: {
     title: '並列エディタ',

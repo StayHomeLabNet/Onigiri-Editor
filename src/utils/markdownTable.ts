@@ -215,7 +215,8 @@ export type TableEditOperation =
   | 'alignRight'
   | 'sortAsc'
   | 'sortDesc'
-  | 'format';
+  | 'format'
+  | 'deleteTable';
 
 /**
  * Applies a GUI table operation and returns the updated ParsedMarkdownTable.

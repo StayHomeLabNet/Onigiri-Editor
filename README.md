@@ -11,13 +11,13 @@
     <a href="#key-features">Key Features</a> ・
     <a href="#requirements">Requirements</a> ・
     <a href="#build">Build</a> ・
-    <a href="#whats-new-in-v203">What's New in v2.0.3</a> ・
+    <a href="#whats-new-in-v204">What's New in v2.0.4</a> ・
     <a href="#quick-start">Quick Start</a> ・
     <a href="#downloads">Downloads</a> ・
     <a href="#license">License</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-2.0.3-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-2.0.4-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 On first launch, it automatically detects the OS language across **8 supported languages** (**English**, **日本語**, **简体中文**, **繁體中文**, **한국어**, **Español**, **Français**, **Deutsch**) and switches both the UI and the native application menu bar accordingly.
 
-Current version: `v2.0.3`
+Current version: `v2.0.4`
 
 ## Key Features
 
@@ -100,6 +100,21 @@ npx tsc --noEmit && npm run build
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
 
+## What's New in v2.0.4
+
+- **Live Preview Editing Upgrade (6 Improvements)**:
+  - **Table Toolbar in Live Preview**: Shows an inline `MarkdownTableBar` when the cursor is inside a table (add/delete rows & columns, column alignment, sort asc/desc, format, and **Delete Table** — also added to the source editor's table bar).
+  - **Link URL Editor & Context Menu**: Added an inline link editor popover (text + URL + Unlink) when inserting/editing links from the Format Toolbar or Bubble Menu, plus **Edit Link URL...** and **Open Link in Browser** in the link right-click menu.
+  - **Image Drag-Resize Handle**: Drag the edge handle on images in Live Preview to resize to any pixel width with a live width badge and `Auto` reset button.
+  - **Selection Bubble Menu in Live Preview**: Floating quick-format bar (Bold, Italic, Strikethrough, Inline Code, Link, Inline AI Edit, and AI Custom Buttons) when selecting text in Live Preview.
+  - **Drop-Coordinate Image Insertion**: Dropping external image files onto Live Preview now inserts them at the exact drop coordinates instead of the previous cursor position.
+  - **Slash Commands (`/`) & TSV/CSV Table Paste**: Typing `/` at paragraph start opens the Slash Command menu, and pasting TSV/CSV tabular data in Live Preview automatically converts it into a Markdown table.
+- **Tab Context Menu `assets` Folder Reveal**:
+  - Right-clicking a file tab now offers **Show `assets` in File Manager** (or your configured asset folder name) whenever that folder exists next to the document.
+
+<details>
+<summary>Previous release: v2.0.3</summary>
+
 ## What's New in v2.0.3
 
 - **Preview Image Drag & Drop Reordering**:
@@ -111,6 +126,8 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
   - Added **Align Start**, **Align Center**, **Align End**, and **Justify** buttons to the Format Toolbar (supporting both horizontal and vertical writing modes, TipTap visual editing, Markdown round-trip, and HTML export).
 - **Novelist & Writer Tools Toggle**:
   - Added an **Enable novelist & writer tools** setting in **Settings → Editor** and the Inspector settings panel to turn Ruby, Bouten, Vertical Preview, 400-char Manuscript Sheets, Novel Studio, and web-novel compatibility checks on or off.
+
+</details>
 
 <details>
 <summary>Previous release: v2.0.2</summary>

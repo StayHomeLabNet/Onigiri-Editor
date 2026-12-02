@@ -1300,6 +1300,7 @@ export const en: Translations = {
     closeRight: 'Close Tabs to the Right',
     copyPath: 'Copy File Path',
     reveal: 'Reveal in File Manager',
+    revealAssets: 'Show {folder} in File Manager',
   },
   sideSplit: {
     title: 'Side-by-Side',

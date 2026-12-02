@@ -281,6 +281,34 @@ pub fn resolve_asset_base_dir(
     None
 }
 
+pub fn resolve_existing_asset_folder_impl(
+    doc_path: Option<&str>,
+    workspace_root: Option<&str>,
+    asset_dir: Option<&str>,
+) -> Option<(String, String)> {
+    let base_dir = resolve_asset_base_dir(doc_path, workspace_root)?;
+    let (rel_dir_path, rel_dir_posix) = sanitize_asset_folder(asset_dir).ok()?;
+    let assets_dir = base_dir.join(&rel_dir_path);
+    if assets_dir.exists() && assets_dir.is_dir() {
+        Some((assets_dir.to_string_lossy().to_string(), rel_dir_posix))
+    } else {
+        None
+    }
+}
+
+#[tauri::command]
+pub fn resolve_existing_asset_folder(
+    doc_path: Option<String>,
+    workspace_root: Option<String>,
+    asset_dir: Option<String>,
+) -> Option<(String, String)> {
+    resolve_existing_asset_folder_impl(
+        doc_path.as_deref(),
+        workspace_root.as_deref(),
+        asset_dir.as_deref(),
+    )
+}
+
 fn unique_dest_in_dir(assets_dir: &Path, orig_name: &str, src_for_same_check: Option<&Path>) -> PathBuf {
     let sanitized: String = orig_name
         .chars()
@@ -899,6 +927,41 @@ mod tests {
         assert!(res.content.contains("![shot2](<./assets/pasted-111.png>)"));
         assert!(save_dir.join("assets").join("pasted-111.png").exists());
         assert!(!tmp_img_1.exists());
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn resolve_existing_asset_folder_checks_existence_and_returns_folder_info() {
+        let base = make_temp_test_dir("onigiri_existing_assets_test");
+        let doc_path = base.join("note.md");
+        fs::write(&doc_path, "# Note\n").unwrap();
+
+        // When ./assets does not exist yet, returns None
+        assert_eq!(
+            resolve_existing_asset_folder_impl(
+                Some(&doc_path.to_string_lossy()),
+                None,
+                Some("assets")
+            ),
+            None
+        );
+
+        // When ./assets exists as a directory, returns Some((abs_path, "assets"))
+        let assets_dir = base.join("assets");
+        fs::create_dir_all(&assets_dir).unwrap();
+        let resolved = resolve_existing_asset_folder_impl(
+            Some(&doc_path.to_string_lossy()),
+            None,
+            Some("assets"),
+        );
+        assert_eq!(
+            resolved,
+            Some((assets_dir.to_string_lossy().to_string(), "assets".to_string()))
+        );
+
+        // Unsaved tab without workspace returns None
+        assert_eq!(resolve_existing_asset_folder_impl(None, None, Some("assets")), None);
 
         let _ = fs::remove_dir_all(&base);
     }

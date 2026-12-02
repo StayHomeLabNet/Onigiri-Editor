@@ -3,6 +3,7 @@ import { Plus, X, FileText, Pin } from 'lucide-react';
 import type { DocumentTab, Locale } from '../types';
 import type { Translations } from '../i18n/types';
 import { LANGUAGE_OPTIONS, type LanguageOption } from '../utils/language';
+import { resolveExistingAssetFolder } from '../utils/platform';
 
 interface TabBarProps {
   t: Translations;
@@ -10,6 +11,8 @@ interface TabBarProps {
   tabs: DocumentTab[];
   activeTabId: string;
   sideTabId?: string | null;
+  workspaceRoot?: string | null;
+  imageAssetFolder?: string;
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onNewTab: () => void;
@@ -23,6 +26,7 @@ interface TabBarProps {
   onCloseTabsToRight?: (id: string) => void;
   onCopyTabPath?: (path: string) => void;
   onRevealTabPath?: (path: string) => void;
+  onOpenAssetsFolder?: (path: string) => void;
 }
 
 export const TabBar: React.FC<TabBarProps> = ({
@@ -31,6 +35,8 @@ export const TabBar: React.FC<TabBarProps> = ({
   tabs,
   activeTabId,
   sideTabId,
+  workspaceRoot,
+  imageAssetFolder,
   onSelectTab,
   onCloseTab,
   onNewTab,
@@ -44,10 +50,14 @@ export const TabBar: React.FC<TabBarProps> = ({
   onCloseTabsToRight,
   onCopyTabPath,
   onRevealTabPath,
+  onOpenAssetsFolder,
 }) => {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; tabId: string } | null>(null);
+  const [ctxAssetsFolder, setCtxAssetsFolder] = useState<{ path: string; label: string } | null>(
+    null
+  );
   const [menuPos, setMenuPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [newTypeMenu, setNewTypeMenu] = useState<{ right: number; top: number } | null>(null);
@@ -102,7 +112,7 @@ export const TabBar: React.FC<TabBarProps> = ({
       top = Math.max(pad, window.innerHeight - rect.height - pad);
     }
     setMenuPos({ left, top });
-  }, [ctxMenu]);
+  }, [ctxMenu, ctxAssetsFolder]);
 
   useEffect(() => {
     if (!ctxMenu) return;
@@ -129,6 +139,24 @@ export const TabBar: React.FC<TabBarProps> = ({
 
   const ctxTabIndex = ctxMenu ? tabs.findIndex((tb) => tb.id === ctxMenu.tabId) : -1;
   const ctxTab = ctxTabIndex >= 0 ? tabs[ctxTabIndex] : null;
+
+  useEffect(() => {
+    if (!ctxMenu || !ctxTab || !onOpenAssetsFolder) {
+      setCtxAssetsFolder(null);
+      return;
+    }
+    let cancelled = false;
+    void resolveExistingAssetFolder(ctxTab.filePath, workspaceRoot, imageAssetFolder).then(
+      (found) => {
+        if (!cancelled) {
+          setCtxAssetsFolder(found);
+        }
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [ctxMenu, ctxTab?.filePath, workspaceRoot, imageAssetFolder, onOpenAssetsFolder]);
   const hasOtherCloseable = ctxTab
     ? tabs.some((tb) => tb.id !== ctxTab.id && !tb.pinned)
     : false;
@@ -454,6 +482,21 @@ export const TabBar: React.FC<TabBarProps> = ({
           >
             <span className="editor-ctx-label">{t.tabMenu.reveal}</span>
           </button>
+
+          {ctxAssetsFolder && onOpenAssetsFolder && (
+            <button
+              type="button"
+              className="editor-ctx-item"
+              onClick={() => {
+                onOpenAssetsFolder(ctxAssetsFolder.path);
+                setCtxMenu(null);
+              }}
+            >
+              <span className="editor-ctx-label">
+                {t.tabMenu.revealAssets.replace('{folder}', ctxAssetsFolder.label)}
+              </span>
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -1061,6 +1061,34 @@ export async function revealInFileManager(path: string): Promise<void> {
   await invoke('reveal_in_file_manager', { path });
 }
 
+export async function openFolderInFileManager(path: string): Promise<void> {
+  if (!isTauri()) {
+    throw new Error('Opening folder in file manager requires the desktop application');
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('open_folder_in_file_manager', { path });
+}
+
+export async function resolveExistingAssetFolder(
+  docPath?: string | null,
+  workspaceRoot?: string | null,
+  assetDir?: string | null
+): Promise<{ path: string; label: string } | null> {
+  if (!isTauri()) return null;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const res = await invoke<[string, string] | null>('resolve_existing_asset_folder', {
+      docPath: docPath || null,
+      workspaceRoot: workspaceRoot || null,
+      assetDir: assetDir || null,
+    });
+    if (!res) return null;
+    return { path: res[0], label: res[1] };
+  } catch {
+    return null;
+  }
+}
+
 export async function createWorkspaceFolder(
   rootPath: string,
   relativePath: string

@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Bold, Code, Italic, Link, Wand2 } from 'lucide-react';
+import { Bold, Code, Italic, Link, Strikethrough, Wand2 } from 'lucide-react';
 import type { AiCustomButton, Locale } from '../../types';
 import { formatShortcut } from '../../utils/platform';
 import { AiCustomIcon } from '../AiCustomIcon';
@@ -12,7 +12,7 @@ interface SelectionBubbleMenuProps {
   isMarkdown: boolean;
   aiCustomButtons: AiCustomButton[];
   runningAiCustomId: string | null;
-  onFormat: (action: 'bold' | 'italic' | 'code' | 'link') => void;
+  onFormat: (action: 'bold' | 'italic' | 'strike' | 'code' | 'link') => void;
   onInlineAiEdit?: () => void;
   onRunAiCustomButton?: (btn: AiCustomButton) => void;
 }
@@ -67,6 +67,16 @@ export const SelectionBubbleMenu: React.FC<SelectionBubbleMenuProps> = ({
             aria-label={ja ? '斜体' : 'Italic'}
           >
             <Italic size={13} />
+          </button>
+          <button
+            type="button"
+            className="bubble-btn"
+            onMouseDown={keepFocus}
+            onClick={() => onFormat('strike')}
+            data-tooltip={ja ? '取り消し線' : 'Strikethrough'}
+            aria-label={ja ? '取り消し線' : 'Strikethrough'}
+          >
+            <Strikethrough size={13} />
           </button>
           <button
             type="button"
