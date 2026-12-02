@@ -69,7 +69,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                   type="button"
                   className="primary-btn compact-btn"
                   disabled={isUpdatingApp}
-                  onClick={onAutoUpdateNow}
+                  onClick={() => onAutoUpdateNow()}
                 >
                   <Rocket size={13} />
                   <span>
