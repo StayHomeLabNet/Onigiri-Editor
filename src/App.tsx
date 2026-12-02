@@ -8153,7 +8153,9 @@ export function App() {
         onConfirmSaveAllAndUpdate={() => void handleConfirmSaveAllAndUpdate()}
         onConfirmRestartWithoutSaving={() => void handleConfirmRestartWithoutSaving()}
         onCancelPendingRestart={handleCancelPendingRestart}
-        onAutoUpdateNow={(targetInfo) => void handleAutoUpdateNow(targetInfo)}
+        onAutoUpdateNow={(targetInfo, forceRedownload) =>
+          void handleAutoUpdateNow(targetInfo, forceRedownload)
+        }
         onDownloadUpdateInstaller={(url, fileName) =>
           void handleDownloadUpdateInstaller(url, fileName, false)
         }

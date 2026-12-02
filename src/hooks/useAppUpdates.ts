@@ -302,7 +302,7 @@ export function useAppUpdates({
       if (!isTauri() || !targetInfo) return;
       if (forceRedownload) {
         try {
-          const fresh = await checkAppUpdates(null);
+          const fresh = await checkAppUpdates(null, true);
           setUpdateInfo(fresh);
           const targetMajor = parseMajorVersion(targetInfo.latestVersion);
           targetInfo = selectUpdateMajorTrack(fresh, targetMajor) || fresh;
@@ -376,7 +376,10 @@ export function useAppUpdates({
       if (!isTauri()) return;
       setCheckingUpdates(true);
       try {
-        const info = await checkAppUpdates(updateInfoRef.current?.etag ?? null);
+        const info = await checkAppUpdates(
+          silent ? (updateInfoRef.current?.etag ?? null) : null,
+          !silent
+        );
         setUpdateInfo(info);
 
         // Clear stale downloaded file if a newer version arrived or we are already up-to-date

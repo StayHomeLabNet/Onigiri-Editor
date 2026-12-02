@@ -421,6 +421,7 @@ fn can_auto_apply_for_os(file_name: &str, os: &str) -> bool {
 pub async fn check_app_updates(
     state: tauri::State<'_, UpdateManagerState>,
     if_none_match: Option<String>,
+    force_refresh: Option<bool>,
 ) -> Result<AppUpdateInfo, String> {
     let current_version = env!("CARGO_PKG_VERSION").to_string();
     let client = reqwest::Client::builder()
@@ -429,9 +430,13 @@ pub async fn check_app_updates(
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {}", e))?;
 
-    let effective_etag = if_none_match
-        .filter(|s| !s.trim().is_empty())
-        .or_else(|| state.last_etag.lock().ok().and_then(|g| g.clone()));
+    let effective_etag = if force_refresh.unwrap_or(false) {
+        None
+    } else {
+        if_none_match
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| state.last_etag.lock().ok().and_then(|g| g.clone()))
+    };
 
     let mut req = client
         .get(GITHUB_RELEASES_LIST_API)
