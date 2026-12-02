@@ -148,6 +148,20 @@
   align-items: center;
 }
 
+.mf-image-figure.is-align-left {
+  margin-left: 0;
+  margin-right: auto;
+  width: fit-content;
+  align-items: flex-start;
+}
+
+.mf-image-figure.is-align-right {
+  margin-left: auto;
+  margin-right: 0;
+  width: fit-content;
+  align-items: flex-end;
+}
+
 .mf-image-figure[data-drag-handle] {
   cursor: grab;
 }
@@ -515,7 +529,7 @@
 
 .image-align-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
 }
 

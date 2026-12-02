@@ -695,7 +695,9 @@ export interface Translations {
     sizeCustomPlaceholder: string;
     alignLabel: string;
     alignDefault: string;
+    alignLeft: string;
     alignCenter: string;
+    alignRight: string;
     alignFloatLeft: string;
     alignFloatRight: string;
   };

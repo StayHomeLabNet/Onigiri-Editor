@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlignCenter,
   AlignJustify,
+  AlignLeft,
+  AlignRight,
   Image as ImageIcon,
   Link2,
   PanelLeft,
@@ -328,11 +330,11 @@ export const ImageModal: React.FC<ImageModalProps> = ({
               <div className="image-align-grid">
                 <button
                   type="button"
-                  className={`image-align-btn ${align === '' ? 'is-active' : ''}`}
-                  onClick={() => handleSelectAlign('')}
+                  className={`image-align-btn ${align === 'left-block' ? 'is-active' : ''}`}
+                  onClick={() => handleSelectAlign('left-block')}
                 >
-                  <AlignJustify size={13} />
-                  <span>{t.imageModal.alignDefault}</span>
+                  <AlignLeft size={13} />
+                  <span>{t.imageModal.alignLeft}</span>
                 </button>
                 <button
                   type="button"
@@ -341,6 +343,22 @@ export const ImageModal: React.FC<ImageModalProps> = ({
                 >
                   <AlignCenter size={13} />
                   <span>{t.imageModal.alignCenter}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`image-align-btn ${align === 'right-block' ? 'is-active' : ''}`}
+                  onClick={() => handleSelectAlign('right-block')}
+                >
+                  <AlignRight size={13} />
+                  <span>{t.imageModal.alignRight}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`image-align-btn ${align === '' ? 'is-active' : ''}`}
+                  onClick={() => handleSelectAlign('')}
+                >
+                  <AlignJustify size={13} />
+                  <span>{t.imageModal.alignDefault}</span>
                 </button>
                 <button
                   type="button"
@@ -367,9 +385,9 @@ export const ImageModal: React.FC<ImageModalProps> = ({
               className={`image-modal-preview ${
                 align === 'center'
                   ? 'is-center'
-                  : align === 'left'
+                  : align === 'left' || align === 'left-block'
                     ? 'is-left'
-                    : align === 'right'
+                    : align === 'right' || align === 'right-block'
                       ? 'is-right'
                       : ''
               }`}

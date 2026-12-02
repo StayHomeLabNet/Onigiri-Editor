@@ -344,7 +344,7 @@ export interface EditorSettings {
   verticalWritingMode?: boolean;
 }
 
-export type ImageAlignOption = '' | 'left' | 'center' | 'right';
+export type ImageAlignOption = '' | 'left' | 'center' | 'right' | 'left-block' | 'right-block';
 
 export interface ImageInsertOptions {
   width?: string;

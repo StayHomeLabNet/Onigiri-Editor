@@ -1,7 +1,7 @@
 <div align="center">
   <img src="../public/icon.png" alt="Onigiri Editor" width="84" height="84" />
   <h1>Onigiri Editor User Manual 🍙</h1>
-  <p><strong>AI-era cross-platform Markdown, code &amp; dev-preview desktop editor (v1.6.0)</strong></p>
+  <p><strong>AI-era cross-platform Markdown, code &amp; dev-preview desktop editor (v1.6.1)</strong></p>
   <p>
     <strong>English</strong> | <a href="README.ja.md">日本語</a> ・
     <a href="../README.md">Repository Home (README)</a>
@@ -112,7 +112,9 @@ Switch anytime via the top header bar, **View** menu, **`⌘\` / `Ctrl+\`** (cyc
   - **PDF / HTML Export Page Setup**: Open **Page Setup & Export (PDF / HTML)...** from the Export menu or Command Palette to pick Design Theme (Modern / Business / Academic), Paper Size (A4 / Letter / B5), Orientation, Margins, Page Numbers (`1 / N`), and Header / Footer (`{{title}}`).
   - **Quick Scratchpad & Global Summon Hotkey**: Auto-persisted save-free scratchpad (Copy, Clear, Open in Tab) accessible from the Status Bar, plus an optional global hotkey (`CommandOrControl+Shift+Space`) in **Settings → General** to summon Onigiri Editor from any app.
   - **PTY Integrated Terminal Drawer (Advanced Mode, upgraded in `v1.5.7`)**: Toggle from the Status Bar or Command Palette for a full `xterm.js` + `portable-pty` interactive shell (`vim`, `less`, CLIs), multi-tab management (double-click to rename), shell profile picker (`zsh`/`bash`/`PowerShell`/`cmd`/`Git Bash`/`WSL`), split panes with draggable divider, OSC 7 real-time `cwd` tracking, clickable `file:line` jump links, Markdown code-block **`▶ Run`**, Sidebar **Open in Integrated Terminal**, `pnpm`/`yarn`/`bun`/`npm` Quick Scripts, persistent sessions across drawer hide / Zen Mode, font-size controls (`⌘+`/`⌘-`/`⌘0`), search (`⌘F`), shortcuts (`⌘K`/`⌘T`/`⌘W`/`⌘Shift+[`/`]`), and 1-click **Ask AI** prompt insertion into AI Chat (toggleable in **Settings → General**).
-- **Images & Clipboard Auto-Save**:
+- **Images, Insert Modal & Clipboard Auto-Save**:
+  - **Insert Image Dialog (`ImageModal`)**: Includes a dedicated drag-and-drop zone (for both browser and desktop file drops), **Size (Width)** presets (`Auto`, `200px`, `320px`, `480px`, `50%`, `100%`, or custom input), and **Alignment & Text Wrap** options (**Default**, **Align Left**, **Align Center**, **Align Right**, **Float Left**, **Float Right**).
+  - **Live Preview Image Controls & Drag Reordering**: Drag and drop images directly inside the visual preview (`PreviewPane`) to move them to another paragraph or section, and use the inline image toolbar to switch alignment (`Align Left` / `Align Center` / `Align Right` / `Float Left` / `Float Right`), cycle width (`200 / 280 / 380 / 480px`), edit Alt text, or delete.
   - Paste screenshots (`⌘V` / `Ctrl+V`) or drag & drop image files directly onto the editor or visual preview to auto-save PNG/image assets to your configured **Image Asset Folder** (default `assets`, falls back to workspace root for unsaved tabs) and insert `![image](assets/...)`.
   - When pasting images into an unsaved tab without an open workspace folder, images are staged safely in a temporary cache (`onigiri-markdown-images`) and **automatically moved into `./assets/`** (with Markdown links rewritten) the first time you save or Save As the document.
   - When dropping images into an unsaved tab without an open workspace folder, Onigiri Editor automatically formats local/Windows paths with forward slashes and angle brackets (`<C:/.../my image.png>`) and resolves spaces, parentheses, Japanese/Unicode folders, and `file:///` URIs cleanly in Markdown Preview and Slide Mode.
@@ -129,6 +131,8 @@ Switch anytime via the top header bar, **View** menu, **`⌘\` / `Ctrl+\`** (cyc
 - Automatically splits your document at `---` horizontal rules (ignoring fences/frontmatter) and presents clean cards with Mermaid & KaTeX support, **Overview Grid (`G`)**, **Fullscreen (`F`)**, and keyboard navigation (`←` / `→` / `Space` / `Esc`).
 
 ### Novelist & Creative Writing Studio (Vertical Preview, Furigana Ruby, Plot & Platform Converters)
+
+> **Settings Toggle**: You can enable or disable all novelist & writer tools (Ruby, Bouten, Vertical Preview, 400-char Manuscript Sheets, Novel Studio, and web-novel compatibility checks) anytime from **Settings → Editor** or the Inspector settings panel (**Enable novelist & writer tools**).
 
 - **Vertical Writing Preview (`writing-mode: vertical-rl`)**: Toggle Japanese Mincho vertical typesetting from the Format Toolbar, TopBar Tools menu, Command Palette, or **Settings → Editor**. Includes automatic vertical mouse-wheel-to-horizontal scrolling, editor scroll-ratio sync, and standalone vertical HTML export.
 - **Furigana Ruby & Bouten Emphasis**: Renders `｜漢字《かんじ》`, `|漢字《かんじ》`, auto Kanji-run `漢字《かんじ》`, `|漢字(かんじ)`, HTML `<ruby>`, and `《《bouten》》` sesame emphasis dots (`text-emphasis: filled sesame`) with lossless bidirectional TipTap visual editing and click-to-edit popovers (insert quickly via the **Ruby** / **Bouten** toolbar buttons).
