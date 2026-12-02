@@ -39,6 +39,10 @@ import {
   Rows2,
   BookMarked,
   BookOpen,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
   AlignVerticalJustifyEnd,
   Loader2,
   ChevronLeft,
@@ -610,6 +614,46 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
               <Minus size={15} />
             </button>
           )}
+        </div>
+
+        <span className="tb-sep" />
+        <div className="tb-group">
+          <button
+            type="button"
+            className="tb-btn"
+            onClick={() => onAction('alignStart')}
+            data-tooltip={t.toolbar.alignStart}
+            aria-label={t.toolbar.alignStart}
+          >
+            <AlignLeft size={15} />
+          </button>
+          <button
+            type="button"
+            className="tb-btn"
+            onClick={() => onAction('alignCenter')}
+            data-tooltip={t.toolbar.alignCenter}
+            aria-label={t.toolbar.alignCenter}
+          >
+            <AlignCenter size={15} />
+          </button>
+          <button
+            type="button"
+            className="tb-btn"
+            onClick={() => onAction('alignEnd')}
+            data-tooltip={t.toolbar.alignEnd}
+            aria-label={t.toolbar.alignEnd}
+          >
+            <AlignRight size={15} />
+          </button>
+          <button
+            type="button"
+            className="tb-btn"
+            onClick={() => onAction('alignJustify')}
+            data-tooltip={t.toolbar.alignJustify}
+            aria-label={t.toolbar.alignJustify}
+          >
+            <AlignJustify size={15} />
+          </button>
         </div>
 
         {mode === 'advanced' && (

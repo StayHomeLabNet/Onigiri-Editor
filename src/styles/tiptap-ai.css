@@ -194,6 +194,24 @@
   clear: both;
 }
 
+.mf-tiptap-editor [align="start"],
+.mf-tiptap-editor [align="left"] {
+  text-align: start;
+}
+
+.mf-tiptap-editor [align="center"] {
+  text-align: center;
+}
+
+.mf-tiptap-editor [align="end"],
+.mf-tiptap-editor [align="right"] {
+  text-align: end;
+}
+
+.mf-tiptap-editor [align="justify"] {
+  text-align: justify;
+}
+
 .mf-mini-btn.is-active {
   background: var(--accent);
   color: var(--accent-fg);

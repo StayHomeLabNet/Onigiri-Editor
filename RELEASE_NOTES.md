@@ -6,6 +6,8 @@ Onigiri Editor `v1.6.1` enhances image handling in both the live preview and the
 - **Insert Image Modal Drop Zone & Layout Options**:
   - Added a dedicated drag-and-drop zone inside the **Insert Image** dialog (`Local File` tab) supporting both browser drops and desktop file drops.
   - Added **Size (Width)** presets (`Auto`, `200px`, `320px`, `480px`, `50%`, `100%`, or custom value) and **Alignment & Text Wrap** options (`Default`, `Align Left`, `Align Center`, `Align Right`, `Float Left`, `Float Right`), along with alignment toggles in the live preview image toolbar and HTML export CSS support.
+- **Format Toolbar Text Alignment**:
+  - Added **Align Start**, **Align Center**, **Align End**, and **Justify** buttons to the Format Toolbar (supporting horizontal & vertical writing modes, bidirectional Markdown round-trip, and HTML export).
 - **Novelist & Writer Tools Toggle**:
   - Added an **Enable novelist & writer tools** setting in Settings → Editor and the Inspector settings panel to turn Ruby, Bouten, Vertical Preview, 400-char Manuscript Sheets, Novel Studio, and web-novel compatibility checks on or off.
 
@@ -24,6 +26,8 @@ Onigiri Editor `v1.6.1` では、ライブプレビューおよび「画像を�
 - **「画像を挿入」ダイアログのドロップゾーン＆配置オプション追加**:
   - 「画像を挿入」モーダル内に専用の画像ドロップゾーンを配置しました（クリックでのファイル選択にも対応）。
   - **サイズ（幅）**の指定（自動 / 200px / 320px / 480px / 50% / 100% / カスタム入力）および**配置と回り込み**（標準 / 左寄せ / 中央寄せ / 右寄せ / 左回り込み / 右回り込み）を指定できるようになり、プレビュー上の画像ツールバーや HTML エクスポートにも反映されます。
+- **書式ツールバーの行揃え（行頭揃え・中央揃え・行末揃え・両端揃え）**:
+  - 書式ツールバーに **行頭揃え・中央揃え・行末揃え・両端揃え** ボタンを追加しました（横書き・縦書き両対応、双方向 Markdown 保存、HTML エクスポート対応）。
 - **小説家・作家特化機能のオン/オフ設定**:
   - 設定（エディタタブ）およびインスペクタの設定パネルから、小説家・作家特化機能（ルビ・傍点・縦書きプレビュー・400字詰め原稿用紙換算・小説執筆スタジオ・投稿サイト互換チェック）の有効/無効を切り替えられるようになりました。
 

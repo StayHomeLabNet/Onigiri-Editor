@@ -937,6 +937,36 @@ const CalloutNodeView: React.FC<NodeViewProps> = ({ node, updateAttributes }) =>
 
 /* ---------------------------- TipTap Extensions ---------------------------- */
 
+const TextAlignExtension = Extension.create({
+  name: 'textAlign',
+  addGlobalAttributes() {
+    return [
+      {
+        types: ['heading', 'paragraph'],
+        attributes: {
+          textAlign: {
+            default: null,
+            parseHTML: (element) => {
+              const raw = (element.style?.textAlign || element.getAttribute('align') || '')
+                .trim()
+                .toLowerCase();
+              if (raw === 'center' || raw === 'justify') return raw;
+              if (raw === 'end' || raw === 'right') return 'end';
+              if (raw === 'start' || raw === 'left') return 'start';
+              return null;
+            },
+            renderHTML: (attributes) => {
+              const val = String(attributes.textAlign || '').trim().toLowerCase();
+              if (!val || val === 'start') return {};
+              return { align: val, style: `text-align: ${val}` };
+            },
+          },
+        },
+      },
+    ];
+  },
+});
+
 const OnigiriImage = ImageExtension.extend({
   draggable: true,
   addAttributes() {
@@ -1563,6 +1593,7 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
             autolink: true,
           },
         }),
+        TextAlignExtension,
         OnigiriCodeBlock,
         OnigiriImage.configure({
           inline: false,
@@ -2058,6 +2089,40 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
             case 'hr':
               chain.setHorizontalRule().run();
               break;
+            case 'alignStart':
+            case 'alignCenter':
+            case 'alignEnd':
+            case 'alignJustify': {
+              const nextAlign =
+                action === 'alignCenter'
+                  ? 'center'
+                  : action === 'alignEnd'
+                    ? 'end'
+                    : action === 'alignJustify'
+                      ? 'justify'
+                      : null;
+              editor
+                .chain()
+                .focus()
+                .command(({ tr, state }) => {
+                  const { from, to } = state.selection;
+                  let changed = false;
+                  state.doc.nodesBetween(from, to, (node, pos) => {
+                    if (node.type.name === 'paragraph' || node.type.name === 'heading') {
+                      tr.setNodeMarkup(pos, undefined, {
+                        ...node.attrs,
+                        textAlign: nextAlign,
+                      });
+                      changed = true;
+                      return false;
+                    }
+                    return true;
+                  });
+                  return changed;
+                })
+                .run();
+              break;
+            }
             case 'math':
               chain.insertContent({ type: 'mathBlock', attrs: { latex: 'E = mc^2' } }).run();
               break;
