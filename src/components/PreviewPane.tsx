@@ -30,7 +30,7 @@ import { all, createLowlight } from 'lowlight';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import katex from 'katex';
-import type { EditorSettings, ImageInsertOptions, ThemeId } from '../types';
+import type { EditorSettings, ImageInsertOptions, Locale, ThemeId } from '../types';
 import { computePreviewSelectionDecorations } from '../utils/previewSelectionSync';
 import { sanitizeRenderedSvg } from '../utils/sanitizeSvg';
 import {
@@ -72,6 +72,7 @@ interface PreviewPaneProps {
   markdown: string;
   docPath?: string;
   workspaceRoot?: string | null;
+  locale?: Locale;
   theme: ThemeId;
   settings: EditorSettings;
   onMarkdownChange: (nextMarkdown: string, sourceDocId?: string) => void;
@@ -1454,6 +1455,7 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
       markdown,
       docPath,
       workspaceRoot,
+      locale = 'ja',
       theme,
       settings,
       onMarkdownChange,
@@ -1475,6 +1477,28 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
     const scrollRef = useRef<HTMLDivElement | null>(null);
     const articleHostRef = useRef<HTMLDivElement | null>(null);
     const [zoomSvg, setZoomSvg] = useState<string | null>(null);
+    const [linkCtxMenu, setLinkCtxMenu] = useState<{
+      x: number;
+      y: number;
+      href: string;
+      pos: number;
+    } | null>(null);
+
+    useEffect(() => {
+      if (!linkCtxMenu) return;
+      const close = () => setLinkCtxMenu(null);
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setLinkCtxMenu(null);
+      };
+      window.addEventListener('click', close);
+      window.addEventListener('blur', close);
+      window.addEventListener('keydown', onKey);
+      return () => {
+        window.removeEventListener('click', close);
+        window.removeEventListener('blur', close);
+        window.removeEventListener('keydown', onKey);
+      };
+    }, [linkCtxMenu]);
 
     const isDark = theme === 'dark' || theme === 'midnight';
     const frontmatter = useMemo(() => extractFrontmatter(markdown), [markdown]);
@@ -1629,6 +1653,29 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
           focus: () => {
             callbacksRef.current.onFocusPane?.();
             return false;
+          },
+          contextmenu: (view, event) => {
+            const target = event.target as HTMLElement | null;
+            const anchor = target?.closest('a') as HTMLAnchorElement | null;
+            if (!anchor || !view.dom.contains(anchor)) return false;
+            const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+            let pos = coords?.pos;
+            if (typeof pos !== 'number') {
+              try {
+                pos = view.posAtDOM(anchor, 0);
+              } catch {
+                pos = view.state.selection.from;
+              }
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            setLinkCtxMenu({
+              x: event.clientX,
+              y: event.clientY,
+              href: anchor.getAttribute('href') || '',
+              pos,
+            });
+            return true;
           },
           compositionstart: () => {
             isComposingRef.current = true;
@@ -2266,6 +2313,44 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
               <EditorContent editor={editor} />
             </div>
           </div>
+
+          {linkCtxMenu && (
+            <div
+              className="diagram-context-menu"
+              style={{ left: linkCtxMenu.x, top: linkCtxMenu.y }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  const targetPos = linkCtxMenu.pos;
+                  setLinkCtxMenu(null);
+                  if (!editor) return;
+                  editor
+                    .chain()
+                    .focus()
+                    .setTextSelection(targetPos)
+                    .extendMarkRange('link')
+                    .unsetLink()
+                    .run();
+                }}
+              >
+                {locale === 'ja' ? 'リンクを解除（テキストに戻す）' : 'Remove Link'}
+              </button>
+              {linkCtxMenu.href && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const href = linkCtxMenu.href;
+                    setLinkCtxMenu(null);
+                    void writeClipboardText(href);
+                  }}
+                >
+                  {locale === 'ja' ? 'URLをコピー' : 'Copy Link URL'}
+                </button>
+              )}
+            </div>
+          )}
 
           {zoomSvg && (
             <div className="modal-backdrop" onClick={() => setZoomSvg(null)}>

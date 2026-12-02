@@ -7928,6 +7928,7 @@ export function App() {
                       markdown={activeTab.content}
                       docPath={activeTab.filePath}
                       workspaceRoot={workspaceRoot}
+                      locale={locale}
                       theme={theme}
                       settings={effectiveSettings}
                       onMarkdownChange={(next, sourceDocId) =>
