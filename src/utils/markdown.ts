@@ -586,7 +586,24 @@ const visualTurndown = new TurndownService({
     return (node as any).isBlock ? '\n\n' : '';
   },
 });
+function formatTurndownTableCell(content: string, node: globalThis.Node): string {
+  const parent = node.parentNode;
+  const cells = parent ? Array.from(parent.childNodes) : [];
+  const index = cells.indexOf(node as ChildNode);
+  const prefix = index === 0 ? '| ' : ' ';
+  const cleaned = content
+    .trim()
+    .replace(/\n{2,}/g, '<br>')
+    .replace(/\n/g, ' ')
+    .replace(/\|/g, '\\|');
+  return `${prefix}${cleaned} |`;
+}
+
 visualTurndown.use(turndownGfm);
+visualTurndown.addRule('tiptapTableCell', {
+  filter: ['th', 'td'],
+  replacement: formatTurndownTableCell,
+});
 
 // Prevent Turndown from escaping markdown inside math or code blocks, and handle custom nodes
 visualTurndown.addRule('tiptapTaskItem', {
@@ -752,8 +769,26 @@ visualTurndown.addRule('tiptapAlignedBlock', {
   },
 });
 
+function normalizeTableHtmlForTurndown(html: string): string {
+  if (!/<table\b/i.test(html)) return html;
+  return html
+    .replace(/<colgroup\b[^>]*>[\s\S]*?<\/colgroup>/gi, '')
+    .replace(/(<table\b[^>]*>)\s+(?=<(?:tbody|thead|tr)\b)/gi, '$1')
+    .replace(/<(th|td)\b([^>]*)>/gi, (full, tag: string, attrs: string) => {
+      if (/\balign\s*=/i.test(attrs)) return full;
+      const styleMatch = attrs.match(
+        /style\s*=\s*["'][^"']*text-align\s*:\s*(left|center|right|end)/i
+      );
+      if (!styleMatch) return full;
+      const raw = styleMatch[1].toLowerCase();
+      const align = raw === 'end' ? 'right' : raw;
+      return `<${tag}${attrs} align="${align}">`;
+    });
+}
+
 export function editableHtmlToMarkdown(html: string, frontmatterBlock = ''): string {
-  const bodyMd = visualTurndown.turndown(html).replace(/\n{3,}/g, '\n\n').trimEnd();
+  const normalizedHtml = normalizeTableHtmlForTurndown(html);
+  const bodyMd = visualTurndown.turndown(normalizedHtml).replace(/\n{3,}/g, '\n\n').trimEnd();
   if (frontmatterBlock.trim()) {
     return `${frontmatterBlock.trim()}\n\n${bodyMd}\n`;
   }
@@ -1087,6 +1122,10 @@ const htmlPasteTurndown = new TurndownService({
   emDelimiter: '*',
 });
 htmlPasteTurndown.use(turndownGfm);
+htmlPasteTurndown.addRule('pasteTableCell', {
+  filter: ['th', 'td'],
+  replacement: formatTurndownTableCell,
+});
 htmlPasteTurndown.addRule('pasteRuby', {
   filter: 'ruby',
   replacement(_content, node) {
@@ -1103,7 +1142,7 @@ htmlPasteTurndown.addRule('pasteRuby', {
 });
 
 export function htmlToMarkdown(html: string): string {
-  return htmlPasteTurndown.turndown(html);
+  return htmlPasteTurndown.turndown(normalizeTableHtmlForTurndown(html));
 }
 
 export function toggleTaskCheckboxAtLine(markdown: string, lineNumber: number): string {
