@@ -6,7 +6,7 @@ describe('v2.0.0 AI Harness configuration & i18n', () => {
   it('provides complete AI Harness translations and v2.0.0 label across all 8 locales', () => {
     for (const loc of SUPPORTED_LOCALES) {
       const t = getTranslations(loc);
-      expect(t.versionLabel).toBe('v2.0.2');
+      expect(t.versionLabel).toBe('v2.0.4');
       expect(t.harness.modeLabel.length).toBeGreaterThan(0);
       expect(t.harness.editorLabel.length).toBeGreaterThan(0);
       expect(t.harness.executePlanBtn.length).toBeGreaterThan(0);
