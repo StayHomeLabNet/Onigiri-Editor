@@ -194,6 +194,9 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
   const copyRichBtnRef = useRef<HTMLButtonElement>(null);
 
   const [collapseLevel, setCollapseLevel] = useState<FormatToolbarCollapseLevel>(0);
+  const collapseLevelRef = useRef<FormatToolbarCollapseLevel>(0);
+  collapseLevelRef.current = collapseLevel;
+  const evalRafRef = useRef<number | null>(null);
   const savedWidthsRef = useRef<FormatToolbarSavedWidths>({
     ...DEFAULT_FORMAT_TOOLBAR_SAVED_WIDTHS,
   });
@@ -219,64 +222,82 @@ export const FormatToolbar: React.FC<FormatToolbarProps> = ({
 
     const isOverflowing = el.scrollWidth > el.clientWidth + 1;
     const spacerWidth = spacerRef.current?.offsetWidth ?? 0;
+    const prev = collapseLevelRef.current;
 
     if (mode === 'advanced') {
-      setCollapseLevel((prev) => {
-        const next = computeNextFormatToolbarLevel(
-          prev,
-          isOverflowing,
-          spacerWidth,
-          savedWidthsRef.current
-        );
+      const next = computeNextFormatToolbarLevel(
+        prev,
+        isOverflowing,
+        spacerWidth,
+        savedWidthsRef.current
+      );
 
-        // Cache actual width freed right before collapsing each stage
-        if (next > prev) {
-          if (prev === 0 && next >= 1 && copyRichBtnRef.current) {
-            const delta = copyRichBtnRef.current.getBoundingClientRect().width - 26;
-            if (delta > 16) savedWidthsRef.current[1] = Math.ceil(delta);
-          }
-          if (prev <= 1 && next >= 2 && aiCleanBtnRef.current) {
-            const delta = aiCleanBtnRef.current.getBoundingClientRect().width - 26;
-            if (delta > 16) savedWidthsRef.current[2] = Math.ceil(delta);
-          }
+      // Cache actual width freed right before collapsing each stage
+      if (next > prev) {
+        if (prev === 0 && next >= 1 && copyRichBtnRef.current) {
+          const delta = copyRichBtnRef.current.getBoundingClientRect().width - 26;
+          if (delta > 16) savedWidthsRef.current[1] = Math.ceil(delta);
         }
+        if (prev <= 1 && next >= 2 && aiCleanBtnRef.current) {
+          const delta = aiCleanBtnRef.current.getBoundingClientRect().width - 26;
+          if (delta > 16) savedWidthsRef.current[2] = Math.ceil(delta);
+        }
+      }
 
-        return next;
-      });
-    } else if (collapseLevel !== 0) {
+      if (next !== prev) {
+        collapseLevelRef.current = next;
+        setCollapseLevel(next);
+      }
+    } else if (prev !== 0) {
+      collapseLevelRef.current = 0;
       setCollapseLevel(0);
     }
 
     updateScrollIndicators();
-  }, [mode, collapseLevel, updateScrollIndicators]);
+  }, [mode, updateScrollIndicators]);
+
+  const scheduleEvaluateLayout = useCallback(() => {
+    if (evalRafRef.current !== null) {
+      window.cancelAnimationFrame(evalRafRef.current);
+    }
+    evalRafRef.current = window.requestAnimationFrame(() => {
+      evalRafRef.current = null;
+      evaluateLayout();
+    });
+  }, [evaluateLayout]);
 
   useEffect(() => {
     const el = toolbarRef.current;
     if (!el) return;
 
-    const rafId = window.requestAnimationFrame(evaluateLayout);
+    scheduleEvaluateLayout();
 
     if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(() => evaluateLayout());
+      const ro = new ResizeObserver(() => scheduleEvaluateLayout());
       ro.observe(el);
       return () => {
-        window.cancelAnimationFrame(rafId);
+        if (evalRafRef.current !== null) {
+          window.cancelAnimationFrame(evalRafRef.current);
+          evalRafRef.current = null;
+        }
         ro.disconnect();
       };
     }
 
-    window.addEventListener('resize', evaluateLayout);
+    window.addEventListener('resize', scheduleEvaluateLayout);
     return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', evaluateLayout);
+      if (evalRafRef.current !== null) {
+        window.cancelAnimationFrame(evalRafRef.current);
+        evalRafRef.current = null;
+      }
+      window.removeEventListener('resize', scheduleEvaluateLayout);
     };
-  }, [evaluateLayout]);
+  }, [scheduleEvaluateLayout]);
 
   // Re-evaluate after collapse level or toolbar contents change
   useEffect(() => {
-    const rafId = window.requestAnimationFrame(evaluateLayout);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [collapseLevel, mode, showFileActions, aiCustomButtons.length, evaluateLayout]);
+    scheduleEvaluateLayout();
+  }, [collapseLevel, mode, showFileActions, aiCustomButtons.length, scheduleEvaluateLayout]);
 
   const handleWheelScroll = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
     const el = toolbarRef.current;
