@@ -34,6 +34,32 @@ export function normalizeVersionString(raw: string | undefined | null): string {
   return (raw || '').trim().replace(/^[vV]+/, '');
 }
 
+export function isNewerSemver(
+  currentVersion: string | undefined | null,
+  candidateVersion: string | undefined | null
+): boolean {
+  const curParts = normalizeVersionString(currentVersion)
+    .split('.')
+    .map((p) => Number.parseInt(p, 10));
+  const candParts = normalizeVersionString(candidateVersion)
+    .split('.')
+    .map((p) => Number.parseInt(p, 10));
+  if (
+    curParts.length < 3 ||
+    candParts.length < 3 ||
+    curParts.slice(0, 3).some(Number.isNaN) ||
+    candParts.slice(0, 3).some(Number.isNaN)
+  ) {
+    return false;
+  }
+  for (let i = 0; i < 3; i += 1) {
+    if (candParts[i] !== curParts[i]) {
+      return candParts[i] > curParts[i];
+    }
+  }
+  return false;
+}
+
 export function isVersionSkipped(
   latestVersion: string | undefined | null,
   skippedVersion: string | undefined | null
@@ -181,6 +207,7 @@ export interface UpdateModalProps {
   onCheckUpdates: () => void;
   updateProgress: AppUpdateProgressEvent | null;
   downloadedUpdate: AppUpdateDownloadResult | null;
+  downloadedVersion?: string | null;
   applyOnQuitPath?: string | null;
   isDownloadingUpdate: boolean;
   isApplyingUpdate: boolean;
@@ -216,6 +243,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   onCheckUpdates,
   updateProgress,
   downloadedUpdate,
+  downloadedVersion,
   applyOnQuitPath,
   isDownloadingUpdate,
   isApplyingUpdate,
@@ -633,7 +661,11 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           )}
 
           {/* Downloaded & Ready card */}
-          {downloadedUpdate && !isDownloadingUpdate && (
+          {downloadedUpdate &&
+            !isDownloadingUpdate &&
+            (!downloadedVersion ||
+              normalizeVersionString(downloadedVersion) ===
+                normalizeVersionString(latestVersion)) && (
             <div className="update-ready-card">
               <div className="update-ready-info">
                 <CheckCircle2 size={15} className="update-ready-icon" />
@@ -717,7 +749,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                     type="button"
                     className={`${isSameVersion ? 'secondary-btn' : 'primary-btn'} compact-btn`}
                     disabled={isDownloadingUpdate || isApplyingUpdate}
-                    onClick={() => onAutoUpdateNow(activeInfo, isSameVersion)}
+                    onClick={() => onAutoUpdateNow(activeInfo, isSameVersion || isDifferentMajorTrack)}
                   >
                     {isSameVersion ? <RefreshCw size={13} /> : <Rocket size={13} />}
                     <span>

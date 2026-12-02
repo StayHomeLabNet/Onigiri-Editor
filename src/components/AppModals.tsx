@@ -122,6 +122,7 @@ export interface AppModalsProps {
   onCheckUpdates: () => void;
   updateProgress: UpdateModalProps['updateProgress'];
   downloadedUpdate: UpdateModalProps['downloadedUpdate'];
+  downloadedVersion?: UpdateModalProps['downloadedVersion'];
   applyOnQuitPath: UpdateModalProps['applyOnQuitPath'];
   isDownloadingUpdate: boolean;
   isApplyingUpdate: boolean;
@@ -277,6 +278,7 @@ export const AppModals: React.FC<AppModalsProps> = (props) => {
         onCheckUpdates={props.onCheckUpdates}
         updateProgress={props.updateProgress}
         downloadedUpdate={props.downloadedUpdate}
+        downloadedVersion={props.downloadedVersion}
         applyOnQuitPath={props.applyOnQuitPath}
         isDownloadingUpdate={props.isDownloadingUpdate}
         isApplyingUpdate={props.isApplyingUpdate}

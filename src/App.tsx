@@ -294,7 +294,7 @@ function formatErrorMessage(err: unknown): string {
   return String(err);
 }
 
-import { shouldShowAutoUpdateNotification } from './components/UpdateModal';
+import { isVersionSkipped, shouldShowAutoUpdateNotification } from './components/UpdateModal';
 import { useAppUpdates } from './hooks/useAppUpdates';
 import { useProjectServer } from './hooks/useProjectServer';
 
@@ -1115,6 +1115,7 @@ export function App() {
     setUpdateBannerDismissed,
     updateProgress,
     downloadedUpdate,
+    downloadedVersion,
     applyOnQuitPath,
     isDownloadingUpdate,
     isApplyingUpdate,
@@ -6737,7 +6738,12 @@ export function App() {
               onSelectTab={setActiveTabId}
               onCloseTab={handleCloseTab}
               onCloseOtherTabs={handleCloseOtherTabs}
-              updateAvailableVersion={updateInfo?.hasUpdate ? updateInfo.latestVersion : null}
+              updateAvailableVersion={
+                updateInfo?.hasUpdate &&
+                !isVersionSkipped(updateInfo.latestVersion, settings.skippedUpdateVersion)
+                  ? updateInfo.latestVersion
+                  : null
+              }
               updateReadyToInstall={Boolean(downloadedUpdate)}
               onOpenUpdateModal={() => setShowUpdateModal(true)}
             />
@@ -8092,7 +8098,12 @@ export function App() {
           isRecordingMacro={isRecordingMacro}
           macroStepCount={recordingMacroSteps.length}
           onToggleMacroRecording={handleToggleMacroRecording}
-          updateAvailableVersion={updateInfo?.hasUpdate ? updateInfo.latestVersion : null}
+          updateAvailableVersion={
+            updateInfo?.hasUpdate &&
+            !isVersionSkipped(updateInfo.latestVersion, settings.skippedUpdateVersion)
+              ? updateInfo.latestVersion
+              : null
+          }
           updateReadyToInstall={Boolean(downloadedUpdate)}
           onOpenUpdateModal={() => setShowUpdateModal(true)}
           projectServer={projectServer}
@@ -8143,6 +8154,7 @@ export function App() {
         onCheckUpdates={() => void handleCheckUpdates(false)}
         updateProgress={updateProgress}
         downloadedUpdate={downloadedUpdate}
+        downloadedVersion={downloadedVersion}
         applyOnQuitPath={applyOnQuitPath}
         isDownloadingUpdate={isDownloadingUpdate}
         isApplyingUpdate={isApplyingUpdate}

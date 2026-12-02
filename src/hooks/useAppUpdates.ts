@@ -21,6 +21,7 @@ import {
 import {
   buildReleaseNotesDocument,
   findExpectedSha256ForUrl,
+  isNewerSemver,
   isVersionSkipped,
   normalizeVersionString,
   parseMajorVersion,
@@ -38,13 +39,37 @@ interface PersistedUpdateCache {
   applyOnQuitPath?: string | null;
 }
 
-function loadPersistedUpdateCache(): PersistedUpdateCache {
+function loadPersistedUpdateCache(runningVersion: string): PersistedUpdateCache {
   try {
     const raw = localStorage.getItem(UPDATE_CACHE_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
-      return parsed as PersistedUpdateCache;
+      const cache = parsed as PersistedUpdateCache;
+      if (cache.updateInfo) {
+        const latest = cache.updateInfo.latestVersion;
+        const stillHasUpdate = isNewerSemver(runningVersion, latest);
+        const versionChanged =
+          normalizeVersionString(cache.updateInfo.currentVersion) !==
+          normalizeVersionString(runningVersion);
+        if (!stillHasUpdate || versionChanged) {
+          cache.updateInfo = {
+            ...cache.updateInfo,
+            currentVersion: normalizeVersionString(runningVersion) || cache.updateInfo.currentVersion,
+            hasUpdate: stillHasUpdate,
+            etag: versionChanged ? null : cache.updateInfo.etag,
+          };
+        }
+      }
+      if (
+        cache.downloadedUpdate &&
+        (!cache.downloadedVersion || !isNewerSemver(runningVersion, cache.downloadedVersion))
+      ) {
+        cache.downloadedUpdate = null;
+        cache.downloadedVersion = null;
+        cache.applyOnQuitPath = null;
+      }
+      return cache;
     }
   } catch {
     // ignore
@@ -87,9 +112,10 @@ export function useAppUpdates({
   notify,
   formatErrorMessage,
 }: UseAppUpdatesOptions) {
+  const runningVersion = normalizeVersionString(t.versionLabel);
   const initialCacheRef = useRef<PersistedUpdateCache | null>(null);
   if (initialCacheRef.current === null) {
-    initialCacheRef.current = loadPersistedUpdateCache();
+    initialCacheRef.current = loadPersistedUpdateCache(runningVersion);
   }
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -226,13 +252,19 @@ export function useAppUpdates({
       try {
         notify(t.updates.applyingUpdateToast);
         await applyDownloadedAppUpdate(filePath, restartApp);
+        setDownloadedUpdate(null);
+        setDownloadedVersion(null);
+        if (applyOnQuitPath) {
+          void scheduleAppUpdateOnExit(null).catch(() => {});
+          setApplyOnQuitPath(null);
+        }
       } catch (err) {
         notify(`${t.toasts.errorPrefix} ${formatErrorMessage(err)}`);
       } finally {
         setIsApplyingUpdate(false);
       }
     },
-    [formatErrorMessage, notify, t.toasts.errorPrefix, t.updates.applyingUpdateToast]
+    [applyOnQuitPath, formatErrorMessage, notify, t.toasts.errorPrefix, t.updates.applyingUpdateToast]
   );
 
   const handleApplyDownloadedUpdate = useCallback(
@@ -353,10 +385,18 @@ export function useAppUpdates({
         ...prev,
         skippedUpdateVersion: normalized,
       }));
+      if (downloadedVersion && normalizeVersionString(downloadedVersion) === normalized) {
+        setDownloadedUpdate(null);
+        setDownloadedVersion(null);
+        if (applyOnQuitPath) {
+          void scheduleAppUpdateOnExit(null).catch(() => {});
+          setApplyOnQuitPath(null);
+        }
+      }
       setUpdateBannerDismissed(true);
       notify(t.updates.skippedVersionToast.replace('{version}', normalized));
     },
-    [notify, setSettings, t.updates.skippedVersionToast]
+    [applyOnQuitPath, downloadedVersion, notify, setSettings, t.updates.skippedVersionToast]
   );
 
   const handleUnskipUpdateVersion = useCallback(() => {
@@ -518,6 +558,7 @@ export function useAppUpdates({
     setUpdateBannerDismissed,
     updateProgress,
     downloadedUpdate,
+    downloadedVersion,
     applyOnQuitPath,
     isDownloadingUpdate,
     isApplyingUpdate,

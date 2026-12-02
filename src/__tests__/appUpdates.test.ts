@@ -4,6 +4,7 @@ import {
   computeCheckIntervalMs,
   findExpectedSha256ForUrl,
   formatAssetSize,
+  isNewerSemver,
   isVersionSkipped,
   normalizeVersionString,
   parseMajorVersion,
@@ -204,5 +205,14 @@ describe('App update & auto-update helpers', () => {
     expect(findExpectedSha256ForUrl(multiTrackInfo, 'https://example.com/v2.0.1.dmg')).toBe(
       'sha256:1111111111111111111111111111111111111111111111111111111111111111'
     );
+  });
+
+  it('compares semver strings accurately to avoid stale update ready badges', () => {
+    expect(isNewerSemver('1.6.2', '2.0.4')).toBe(true);
+    expect(isNewerSemver('2.0.4', '2.0.4')).toBe(false);
+    expect(isNewerSemver('v2.0.4', 'v2.0.4')).toBe(false);
+    expect(isNewerSemver('2.0.4', '1.6.2')).toBe(false);
+    expect(isNewerSemver('2.0.4', '2.0.5')).toBe(true);
+    expect(isNewerSemver('2.0.4', '')).toBe(false);
   });
 });
