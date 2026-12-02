@@ -129,8 +129,14 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
   const alt = String(node.attrs.alt || '');
   const title = node.attrs.title ? String(node.attrs.title) : '';
   const rawAlign = String(node.attrs.align || '').trim().toLowerCase();
-  const align: 'left' | 'center' | 'right' | '' =
-    rawAlign === 'left' || rawAlign === 'center' || rawAlign === 'right' ? rawAlign : '';
+  const align: 'left' | 'center' | 'right' | 'left-block' | 'right-block' | '' =
+    rawAlign === 'left' ||
+    rawAlign === 'center' ||
+    rawAlign === 'right' ||
+    rawAlign === 'left-block' ||
+    rawAlign === 'right-block'
+      ? rawAlign
+      : '';
   const rawWidth = node.attrs.width ? String(node.attrs.width).trim() : '';
   const cssWidth = rawWidth ? (/^\d+$/.test(rawWidth) ? `${rawWidth}px` : rawWidth) : undefined;
 
@@ -171,7 +177,11 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
         ? 'is-float-right'
         : align === 'center'
           ? 'is-align-center'
-          : '';
+          : align === 'left-block'
+            ? 'is-align-left'
+            : align === 'right-block'
+              ? 'is-align-right'
+              : '';
   const figureStyle: React.CSSProperties | undefined =
     align === 'left' || align === 'right'
       ? { width: cssWidth || '280px' }
@@ -182,9 +192,23 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
             marginLeft: 'auto',
             marginRight: 'auto',
           }
-        : cssWidth
-          ? { width: cssWidth, maxWidth: '100%' }
-          : undefined;
+        : align === 'left-block'
+          ? {
+              width: cssWidth || 'fit-content',
+              maxWidth: '100%',
+              marginLeft: 0,
+              marginRight: 'auto',
+            }
+          : align === 'right-block'
+            ? {
+                width: cssWidth || 'fit-content',
+                maxWidth: '100%',
+                marginLeft: 'auto',
+                marginRight: 0,
+              }
+            : cssWidth
+              ? { width: cssWidth, maxWidth: '100%' }
+              : undefined;
 
   const cycleWidth = () => {
     const presets = ['200', '280', '380', '480'];
@@ -260,6 +284,40 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
             <div className="mf-image-actions">
               <button
                 type="button"
+                className={`mf-mini-btn ${align === 'left-block' ? 'is-active' : ''}`}
+                title="左寄せ（回り込みなし）"
+                onClick={() =>
+                  updateAttributes(
+                    align === 'left-block' ? { align: null } : { align: 'left-block' }
+                  )
+                }
+              >
+                ⇤
+              </button>
+              <button
+                type="button"
+                className={`mf-mini-btn ${align === 'center' ? 'is-active' : ''}`}
+                title="中央寄せ（センタリング）"
+                onClick={() =>
+                  updateAttributes(align === 'center' ? { align: null } : { align: 'center' })
+                }
+              >
+                ◫
+              </button>
+              <button
+                type="button"
+                className={`mf-mini-btn ${align === 'right-block' ? 'is-active' : ''}`}
+                title="右寄せ（回り込みなし）"
+                onClick={() =>
+                  updateAttributes(
+                    align === 'right-block' ? { align: null } : { align: 'right-block' }
+                  )
+                }
+              >
+                ⇥
+              </button>
+              <button
+                type="button"
                 className={`mf-mini-btn ${align === 'left' ? 'is-active' : ''}`}
                 title="左寄せ（テキスト回り込み）"
                 onClick={() =>
@@ -271,16 +329,6 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
                 }
               >
                 ◧
-              </button>
-              <button
-                type="button"
-                className={`mf-mini-btn ${align === 'center' ? 'is-active' : ''}`}
-                title="中央寄せ（センタリング）"
-                onClick={() =>
-                  updateAttributes(align === 'center' ? { align: null } : { align: 'center' })
-                }
-              >
-                ◫
               </button>
               <button
                 type="button"

@@ -11,13 +11,13 @@
     <a href="#key-features">Key Features</a> ・
     <a href="#requirements">Requirements</a> ・
     <a href="#build">Build</a> ・
-    <a href="#whats-new-in-v202">What's New in v2.0.2</a> ・
+    <a href="#whats-new-in-v203">What's New in v2.0.3</a> ・
     <a href="#quick-start">Quick Start</a> ・
     <a href="#downloads">Downloads</a> ・
     <a href="#license">License</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-2.0.2-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-2.0.3-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 On first launch, it automatically detects the OS language across **8 supported languages** (**English**, **日本語**, **简体中文**, **繁體中文**, **한국어**, **Español**, **Français**, **Deutsch**) and switches both the UI and the native application menu bar accordingly.
 
-Current version: `v2.0.2`
+Current version: `v2.0.3`
 
 ## Key Features
 
@@ -100,6 +100,19 @@ npx tsc --noEmit && npm run build
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
 
+## What's New in v2.0.3
+
+- **Preview Image Drag & Drop Reordering**:
+  - Drag and drop inserted images directly inside the live preview (`PreviewPane`) to move them to another paragraph or section.
+- **Insert Image Modal Drop Zone & Layout Controls**:
+  - Added a dedicated drag-and-drop zone inside the **Insert Image** dialog (`Local File` tab) supporting both browser drops and desktop file drops.
+  - Added **Size (Width)** presets (`Auto`, `200px`, `320px`, `480px`, `50%`, `100%`, or custom input) and **Alignment & Text Wrap** options (**Default**, **Align Left**, **Align Center**, **Align Right**, **Float Left**, **Float Right**), reflected in the live preview image toolbar and HTML export CSS.
+- **Novelist & Writer Tools Toggle**:
+  - Added an **Enable novelist & writer tools** setting in **Settings → Editor** and the Inspector settings panel to turn Ruby, Bouten, Vertical Preview, 400-char Manuscript Sheets, Novel Studio, and web-novel compatibility checks on or off.
+
+<details>
+<summary>Previous release: v2.0.2</summary>
+
 ## What's New in v2.0.2
 
 - **Novelist & Creative Writing Studio (`小説執筆スタジオ`)**:
@@ -108,6 +121,8 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
   - **400-Character Manuscript Sheet Calculation & Dialogue Ratio**: Exact `20×20` grid line & page calculation, pure body character count (excluding ruby readings & Markdown syntax), and dialogue ratio (`%`) in the StatusBar and Inspector Stats tab.
   - **Novel Typesetting Auto-Formatter & Web Novel Site Export**: 1-click Japanese commercial/literary prize typesetting formatter (fullwidth paragraph indent, unindented dialogue, even `……`/`――` pairs, fullwidth space after `！`/`？`, closing-quote period cleanup), plus compatibility checks & format converters for **Narou (`小説家になろう`)**, **Kakuyomu (`カクヨム`)**, and **Aozora Bunko (`青空文庫`)**.
   - **Plot Cards & Character Relationship Diagram**: Dedicated modal for Ki-Sho-Ten-Ketsu / chapter plot cards, character sheets (pronouns & speech style), live **Mermaid relationship chart**, `[[Character]].md` note creation, **AI Character Voice consistency prompt** copy, and built-in Novel templates.
+
+</details>
 
 <details>
 <summary>Previous release: v2.0.1</summary>

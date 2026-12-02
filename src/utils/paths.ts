@@ -185,7 +185,10 @@ export function formatMarkdownImageSyntax(
 export function formatImageSyntaxWithOptions(
   src: string,
   alt = '',
-  options?: { width?: string; align?: '' | 'left' | 'center' | 'right' },
+  options?: {
+    width?: string;
+    align?: '' | 'left' | 'center' | 'right' | 'left-block' | 'right-block';
+  },
   title?: string | null
 ): string {
   const cleanedSrc = src.trim();
@@ -193,7 +196,13 @@ export function formatImageSyntaxWithOptions(
   const width = (options?.width || '').trim();
   const rawAlign = (options?.align || '').trim().toLowerCase();
   const align =
-    rawAlign === 'left' || rawAlign === 'center' || rawAlign === 'right' ? rawAlign : '';
+    rawAlign === 'left' ||
+    rawAlign === 'center' ||
+    rawAlign === 'right' ||
+    rawAlign === 'left-block' ||
+    rawAlign === 'right-block'
+      ? rawAlign
+      : '';
   if (!width && !align) {
     return formatMarkdownImageSyntax(cleanedSrc, alt, title);
   }

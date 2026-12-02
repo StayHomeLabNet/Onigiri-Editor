@@ -59,5 +59,11 @@ describe('paths utilities', () => {
     expect(
       formatImageSyntaxWithOptions('./assets/pic.png', 'pic', { align: 'left', width: '50%' })
     ).toBe('<img src="./assets/pic.png" alt="pic" align="left" width="50%" />');
+    expect(
+      formatImageSyntaxWithOptions('./assets/pic.png', 'pic', { align: 'left-block', width: '200' })
+    ).toBe('<img src="./assets/pic.png" alt="pic" align="left-block" width="200" />');
+    expect(
+      formatImageSyntaxWithOptions('./assets/pic.png', 'pic', { align: 'right-block' })
+    ).toBe('<img src="./assets/pic.png" alt="pic" align="right-block" />');
   });
 });
