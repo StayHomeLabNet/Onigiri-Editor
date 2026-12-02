@@ -310,13 +310,36 @@
 .mf-link-editor-field {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
+.mf-link-editor-field > span,
 .mf-link-editor-field label {
   font-size: 11px;
   font-weight: 600;
   color: var(--fg-secondary);
+}
+
+.mf-link-editor-field input {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-app);
+  color: var(--fg-primary);
+  font-size: 12.5px;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.mf-link-editor-field input::placeholder {
+  color: var(--fg-muted);
+}
+
+.mf-link-editor-field input:focus {
+  border-color: var(--accent);
 }
 
 .mf-link-editor-actions {
