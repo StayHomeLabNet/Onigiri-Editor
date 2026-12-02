@@ -174,6 +174,19 @@ export const MarkdownTableBar: React.FC<MarkdownTableBarProps> = ({
       >
         <Sparkles size={12} />
       </button>
+
+      <span className="md-table-bar-sep" />
+
+      <button
+        type="button"
+        className="md-table-bar-btn is-danger"
+        onMouseDown={keepFocus}
+        onClick={() => onOp('deleteTable')}
+        data-tooltip={ja ? 'テーブル全体を削除' : 'Delete Entire Table'}
+      >
+        <Trash2 size={12} />
+        <span>{ja ? '表削除' : 'Table'}</span>
+      </button>
     </div>
   );
 };

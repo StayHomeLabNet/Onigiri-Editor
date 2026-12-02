@@ -1033,6 +1033,7 @@ export interface Translations {
     closeRight: string;
     copyPath: string;
     reveal: string;
+    revealAssets: string;
   };
   sideSplit: {
     title: string;

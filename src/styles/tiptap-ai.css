@@ -227,6 +227,106 @@
   display: block;
 }
 
+.mf-image-resize-box {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+  width: 100%;
+}
+
+.mf-image-resize-handle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 8px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: 1.5px solid var(--bg-panel);
+  box-shadow: var(--shadow-sm);
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 4;
+}
+
+.mf-image-resize-handle.is-left {
+  right: auto;
+  left: 4px;
+}
+
+.mf-image-figure:hover .mf-image-resize-handle,
+.mf-image-figure.is-selected .mf-image-resize-handle,
+.mf-image-figure.is-resizing .mf-image-resize-handle {
+  opacity: 0.92;
+}
+
+.mf-image-resize-handle:hover,
+.mf-image-figure.is-resizing .mf-image-resize-handle {
+  transform: translateY(-50%) scaleX(1.2);
+  opacity: 1;
+}
+
+.mf-image-resize-badge {
+  position: absolute;
+  bottom: 8px;
+  right: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.preview-host-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.mf-link-editor-popover {
+  position: fixed;
+  z-index: 1450;
+  width: min(340px, calc(100vw - 24px));
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  writing-mode: horizontal-tb;
+}
+
+.mf-link-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mf-link-editor-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-secondary);
+}
+
+.mf-link-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .mf-image-fallback {
   padding: 20px;
   text-align: center;

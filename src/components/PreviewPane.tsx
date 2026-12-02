@@ -30,7 +30,13 @@ import { all, createLowlight } from 'lowlight';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import katex from 'katex';
-import type { EditorSettings, ImageInsertOptions, Locale, ThemeId } from '../types';
+import type {
+  AiCustomButton,
+  EditorSettings,
+  ImageInsertOptions,
+  Locale,
+  ThemeId,
+} from '../types';
 import { computePreviewSelectionDecorations } from '../utils/previewSelectionSync';
 import { sanitizeRenderedSvg } from '../utils/sanitizeSvg';
 import {
@@ -39,8 +45,10 @@ import {
   getMarkdownBlockLineRanges,
   renderMarkdownToEditableHtml,
   splitFrontmatter,
+  upsertTocInMarkdown,
 } from '../utils/markdown';
 import {
+  openInExternalBrowser,
   readClipboardText,
   resolveImageSrc,
   writeClipboardText,
@@ -51,6 +59,25 @@ import {
   saveSvgFile,
 } from '../utils/diagramExport';
 import { computeRelativePath, normalizeLocalMarkdownPath } from '../utils/paths';
+import type { CustomSnippetRecord } from '../utils/snippets';
+import type { TableEditOperation } from '../utils/markdownTable';
+import {
+  applyPreviewTableColumnAlignment,
+  delimitedTextToTipTapTableNode,
+  detectPreviewSlashQuery,
+  getActivePreviewTableState,
+  sortPreviewTableRows,
+  type ActivePreviewTableState,
+} from '../utils/previewEditHelpers';
+import { MarkdownTableBar } from './editor/MarkdownTableBar';
+import { SelectionBubbleMenu } from './editor/SelectionBubbleMenu';
+import {
+  EditorInlinePopup,
+  buildSlashItems,
+  filterInlinePopupItems,
+  type InlinePopupItem,
+  type InlinePopupState,
+} from './editor/EditorInlinePopup';
 
 const lowlight = createLowlight(all);
 
@@ -62,7 +89,14 @@ export interface PreviewHandle {
   focus: () => void;
   isFocused: () => boolean;
   applyFormat: (action: string) => void;
-  insertImage: (src: string, alt?: string, options?: ImageInsertOptions) => void;
+  insertImage: (
+    src: string,
+    alt?: string,
+    options?: ImageInsertOptions,
+    dropCoords?: { clientX: number; clientY: number }
+  ) => void;
+  getSelectedText: () => string;
+  replaceSelectionText: (text: string) => void;
 }
 
 export type DiagramExportNotifyKind = 'saved-svg' | 'saved-png' | 'copied-latex' | 'error';
@@ -86,6 +120,12 @@ interface PreviewPaneProps {
     copyLatex: string;
   };
   onImagePasteOrDrop?: (file: File) => Promise<void>;
+  onTablePasteNotify?: () => void;
+  customSnippets?: CustomSnippetRecord[];
+  aiCustomButtons?: AiCustomButton[];
+  runningAiCustomId?: string | null;
+  onRunAiCustomButton?: (btn: AiCustomButton) => void;
+  onAiEditSelection?: () => void;
   activePane?: 'code' | 'visual';
   editorSyncLine?: number | null;
   editorSelectionRange?: { from: number; to: number } | null;
@@ -147,6 +187,8 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
   const [loadFailed, setLoadFailed] = useState(false);
   const [editingAlt, setEditingAlt] = useState(false);
   const [altDraft, setAltDraft] = useState(alt);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [liveResizeWidth, setLiveResizeWidth] = useState<number | null>(null);
 
   useEffect(() => {
     setAltDraft(alt);
@@ -171,6 +213,12 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
     };
   }, [origSrc, baseDir]);
 
+  const effectiveRawWidth = liveResizeWidth !== null ? String(liveResizeWidth) : rawWidth;
+  const effectiveCssWidth =
+    liveResizeWidth !== null
+      ? `${liveResizeWidth}px`
+      : cssWidth;
+
   const floatClass =
     align === 'left'
       ? 'is-float-left'
@@ -185,30 +233,30 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
               : '';
   const figureStyle: React.CSSProperties | undefined =
     align === 'left' || align === 'right'
-      ? { width: cssWidth || '280px' }
+      ? { width: effectiveCssWidth || '280px' }
       : align === 'center'
         ? {
-            width: cssWidth || 'fit-content',
+            width: effectiveCssWidth || 'fit-content',
             maxWidth: '100%',
             marginLeft: 'auto',
             marginRight: 'auto',
           }
         : align === 'left-block'
           ? {
-              width: cssWidth || 'fit-content',
+              width: effectiveCssWidth || 'fit-content',
               maxWidth: '100%',
               marginLeft: 0,
               marginRight: 'auto',
             }
           : align === 'right-block'
             ? {
-                width: cssWidth || 'fit-content',
+                width: effectiveCssWidth || 'fit-content',
                 maxWidth: '100%',
                 marginLeft: 'auto',
                 marginRight: 0,
               }
-            : cssWidth
-              ? { width: cssWidth, maxWidth: '100%' }
+            : effectiveCssWidth
+              ? { width: effectiveCssWidth, maxWidth: '100%' }
               : undefined;
 
   const cycleWidth = () => {
@@ -218,24 +266,67 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
     updateAttributes({ width: next });
   };
 
+  const isLeftResizeHandle = align === 'right' || align === 'right-block';
+
+  const startImageResize = (e: React.PointerEvent<HTMLDivElement>, side: 'left' | 'right') => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startWidth = imgRef.current?.getBoundingClientRect().width || Number(rawWidth) || 280;
+    const proseHost = imgRef.current?.closest('.ProseMirror') as HTMLElement | null;
+    const maxWidth = Math.max(160, (proseHost?.clientWidth || 820) - 20);
+    let latestWidth = Math.round(startWidth);
+    setLiveResizeWidth(latestWidth);
+
+    const onMove = (ev: PointerEvent) => {
+      const delta = side === 'left' ? startX - ev.clientX : ev.clientX - startX;
+      latestWidth = Math.max(60, Math.min(maxWidth, Math.round(startWidth + delta)));
+      setLiveResizeWidth(latestWidth);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setLiveResizeWidth(null);
+      updateAttributes({ width: String(latestWidth) });
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   return (
     <NodeViewWrapper
       as="figure"
-      className={`mf-image-figure ${floatClass} ${selected ? 'is-selected' : ''}`}
+      className={`mf-image-figure ${floatClass} ${selected ? 'is-selected' : ''} ${liveResizeWidth !== null ? 'is-resizing' : ''}`}
       style={figureStyle}
       data-drag-handle=""
     >
       {resolvedSrc && !loadFailed ? (
-        <img
-          src={resolvedSrc}
-          data-orig-src={origSrc}
-          alt={alt}
-          title={title || undefined}
-          width={rawWidth || undefined}
-          draggable={false}
-          className="mf-preview-img"
-          onError={() => setLoadFailed(true)}
-        />
+        <div className="mf-image-resize-box">
+          <img
+            ref={imgRef}
+            src={resolvedSrc}
+            data-orig-src={origSrc}
+            alt={alt}
+            title={title || undefined}
+            width={effectiveRawWidth || undefined}
+            draggable={false}
+            className="mf-preview-img"
+            onError={() => setLoadFailed(true)}
+          />
+          <div
+            className={`mf-image-resize-handle ${isLeftResizeHandle ? 'is-left' : ''}`}
+            contentEditable={false}
+            draggable={false}
+            title="ドラッグして画像幅を変更"
+            onPointerDown={(e) => startImageResize(e, isLeftResizeHandle ? 'left' : 'right')}
+            onDragStart={(e) => e.preventDefault()}
+          />
+          {liveResizeWidth !== null && (
+            <span className="mf-image-resize-badge" contentEditable={false}>
+              {liveResizeWidth}px
+            </span>
+          )}
+        </div>
       ) : (
         <div className="mf-image-fallback">
           <span>🖼️ {origSrc || 'Image'}</span>
@@ -349,10 +440,20 @@ const ImageNodeView: React.FC<NodeViewProps> = ({ node, selected, updateAttribut
                 <button
                   type="button"
                   className="mf-mini-btn"
-                  title="画像幅を切り替え (200 / 280 / 380px)"
+                  title="画像幅を切り替え (200 / 280 / 380 / 480px)"
                   onClick={cycleWidth}
                 >
-                  {rawWidth || '280'}px
+                  {/^\d+$/.test(rawWidth || '280') ? `${rawWidth || '280'}px` : rawWidth}
+                </button>
+              )}
+              {rawWidth && align !== 'left' && align !== 'right' && (
+                <button
+                  type="button"
+                  className="mf-mini-btn"
+                  title="画像幅を自動に戻す"
+                  onClick={() => updateAttributes({ width: null })}
+                >
+                  Auto
                 </button>
               )}
               <button
@@ -964,6 +1065,28 @@ const TextAlignExtension = Extension.create({
           },
         },
       },
+      {
+        types: ['tableHeader', 'tableCell'],
+        attributes: {
+          textAlign: {
+            default: null,
+            parseHTML: (element) => {
+              const raw = (element.getAttribute('align') || element.style?.textAlign || '')
+                .trim()
+                .toLowerCase();
+              if (raw === 'center') return 'center';
+              if (raw === 'right' || raw === 'end') return 'right';
+              if (raw === 'left' || raw === 'start') return 'left';
+              return null;
+            },
+            renderHTML: (attributes) => {
+              const val = String(attributes.textAlign || '').trim().toLowerCase();
+              if (!val || val === 'left') return {};
+              return { align: val, style: `text-align: ${val}` };
+            },
+          },
+        },
+      },
     ];
   },
 });
@@ -1465,6 +1588,12 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
       onDiagramExportNotify,
       diagramLabels,
       onImagePasteOrDrop,
+      onTablePasteNotify,
+      customSnippets = [],
+      aiCustomButtons = [],
+      runningAiCustomId = null,
+      onRunAiCustomButton,
+      onAiEditSelection,
       activePane,
       editorSyncLine,
       editorSelectionRange,
@@ -1474,9 +1603,30 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
     },
     ref
   ) => {
+    const hostWrapRef = useRef<HTMLDivElement | null>(null);
     const scrollRef = useRef<HTMLDivElement | null>(null);
     const articleHostRef = useRef<HTMLDivElement | null>(null);
+    const slashPopupRef = useRef<HTMLDivElement | null>(null);
+    const linkPopoverRef = useRef<HTMLFormElement | null>(null);
+    const pendingDropCoordsRef = useRef<{ clientX: number; clientY: number; atMs: number } | null>(
+      null
+    );
     const [zoomSvg, setZoomSvg] = useState<string | null>(null);
+    const [activeTableState, setActiveTableState] = useState<ActivePreviewTableState | null>(null);
+    const [selectionBubble, setSelectionBubble] = useState<{ top: number; left: number } | null>(
+      null
+    );
+    const [slashPopup, setSlashPopup] = useState<InlinePopupState | null>(null);
+    const [slashActiveIndex, setSlashActiveIndex] = useState(0);
+    const [linkEditor, setLinkEditor] = useState<{
+      x: number;
+      y: number;
+      from: number;
+      to: number;
+      text: string;
+      url: string;
+      hasExistingLink: boolean;
+    } | null>(null);
     const [linkCtxMenu, setLinkCtxMenu] = useState<{
       x: number;
       y: number;
@@ -1499,6 +1649,68 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
         window.removeEventListener('keydown', onKey);
       };
     }, [linkCtxMenu]);
+
+    useEffect(() => {
+      if (!linkEditor) return;
+      const onDown = (e: MouseEvent) => {
+        if (linkPopoverRef.current && !linkPopoverRef.current.contains(e.target as globalThis.Node)) {
+          setLinkEditor(null);
+        }
+      };
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setLinkEditor(null);
+      };
+      window.addEventListener('mousedown', onDown, true);
+      window.addEventListener('keydown', onKey);
+      return () => {
+        window.removeEventListener('mousedown', onDown, true);
+        window.removeEventListener('keydown', onKey);
+      };
+    }, [linkEditor]);
+
+    useEffect(() => {
+      if (!slashPopup) return;
+      const onDown = (e: MouseEvent) => {
+        if (slashPopupRef.current && !slashPopupRef.current.contains(e.target as globalThis.Node)) {
+          setSlashPopup(null);
+        }
+      };
+      window.addEventListener('mousedown', onDown);
+      return () => window.removeEventListener('mousedown', onDown);
+    }, [slashPopup]);
+
+    useEffect(() => {
+      if (!(settings.selectionBubbleMenuEnabled ?? true) && selectionBubble) {
+        setSelectionBubble(null);
+      }
+    }, [settings.selectionBubbleMenuEnabled, selectionBubble]);
+
+    useEffect(() => {
+      if (!(settings.markdownTableBarEnabled ?? true) && activeTableState) {
+        setActiveTableState(null);
+      }
+    }, [settings.markdownTableBarEnabled, activeTableState]);
+
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
+    const markdownRef = useRef(markdown);
+    markdownRef.current = markdown;
+    const slashPopupStateRef = useRef<InlinePopupState | null>(null);
+    slashPopupStateRef.current = slashPopup;
+    const slashKeyHandlerRef = useRef<(key: string) => boolean>(() => false);
+
+    const slashCandidates = useMemo(
+      () => buildSlashItems(locale, customSnippets),
+      [locale, customSnippets]
+    );
+    const slashItems = useMemo(
+      () => filterInlinePopupItems(slashPopup, slashCandidates, []),
+      [slashPopup, slashCandidates]
+    );
+    const slashItemsRef = useRef<InlinePopupItem[]>(slashItems);
+    slashItemsRef.current = slashItems;
+    const slashActiveIndexRef = useRef(slashActiveIndex);
+    slashActiveIndexRef.current = slashActiveIndex;
 
     const isDark = theme === 'dark' || theme === 'midnight';
     const frontmatter = useMemo(() => extractFrontmatter(markdown), [markdown]);
@@ -1544,6 +1756,7 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
       onMarkdownChange,
       onFocusPane,
       onImagePasteOrDrop,
+      onTablePasteNotify,
       onActiveBlockLinesChange,
       docPath,
       workspaceRoot,
@@ -1552,6 +1765,7 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
       onMarkdownChange,
       onFocusPane,
       onImagePasteOrDrop,
+      onTablePasteNotify,
       onActiveBlockLinesChange,
       docPath,
       workspaceRoot,
@@ -1608,6 +1822,127 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
       callbacksRef.current.onMarkdownChange(nextMd, expectedDocId);
     }, []);
 
+    const openLinkEditorAtRange = useCallback(
+      (ed: NonNullable<ReturnType<typeof useEditor>>, targetPos?: number) => {
+        if (ed.isDestroyed) return;
+        if (typeof targetPos === 'number') {
+          ed.chain().focus().setTextSelection(targetPos).run();
+        }
+        const isActiveLink = ed.isActive('link');
+        if (isActiveLink) {
+          ed.chain().focus().extendMarkRange('link').run();
+        }
+        const { from, to } = ed.state.selection;
+        const text = ed.state.doc.textBetween(from, to, ' ');
+        const prevHref = String(ed.getAttributes('link').href || '');
+        let x = Math.round(window.innerWidth / 2 - 160);
+        let y = Math.round(window.innerHeight / 3);
+        try {
+          const coords = ed.view.coordsAtPos(from);
+          x = Math.max(12, Math.min(window.innerWidth - 352, coords.left));
+          y = Math.max(12, Math.min(window.innerHeight - 210, coords.bottom + 8));
+        } catch {
+          // fallback center
+        }
+        setSelectionBubble(null);
+        setLinkEditor({
+          x,
+          y,
+          from,
+          to,
+          text,
+          url: prevHref || 'https://',
+          hasExistingLink: isActiveLink && Boolean(prevHref),
+        });
+      },
+      []
+    );
+
+    const syncPreviewUiStates = useCallback(
+      (ed: NonNullable<ReturnType<typeof useEditor>>, checkSlash = false) => {
+        if (ed.isDestroyed) return;
+
+        // 1. Table toolbar state
+        if (settingsRef.current.markdownTableBarEnabled ?? true) {
+          setActiveTableState(getActivePreviewTableState(ed.state));
+        } else {
+          setActiveTableState(null);
+        }
+
+        // 2. Selection bubble menu state
+        const sel: any = ed.state.selection;
+        const isNodeSel = Boolean(sel && sel.node);
+        const inCodeBlock = Boolean(sel?.$from?.parent?.type?.spec?.code);
+        if (
+          (settingsRef.current.selectionBubbleMenuEnabled ?? true) &&
+          ed.isFocused &&
+          !sel.empty &&
+          !isNodeSel &&
+          !inCodeBlock &&
+          sel.from < sel.to &&
+          ed.state.doc.textBetween(sel.from, sel.to, ' ').trim().length > 0
+        ) {
+          try {
+            const startCoords = ed.view.coordsAtPos(sel.from);
+            const endCoords = ed.view.coordsAtPos(sel.to);
+            const top = Math.max(8, Math.min(startCoords.top, endCoords.top) - 42);
+            const left = Math.max(
+              12,
+              Math.min(window.innerWidth - 240, (startCoords.left + endCoords.right) / 2 - 90)
+            );
+            setSelectionBubble({ top, left });
+          } catch {
+            setSelectionBubble(null);
+          }
+        } else {
+          setSelectionBubble(null);
+        }
+
+        // 3. Slash command popup state
+        if (checkSlash && !inCodeBlock) {
+          const detected = detectPreviewSlashQuery(ed.state);
+          const wrapEl = hostWrapRef.current;
+          if (detected && wrapEl) {
+            try {
+              const coords = ed.view.coordsAtPos(detected.from);
+              const wrapRect = wrapEl.getBoundingClientRect();
+              const left = Math.max(
+                10,
+                Math.min(wrapRect.width - 330, coords.left - wrapRect.left)
+              );
+              const top = Math.max(
+                10,
+                Math.min(wrapRect.height - 280, coords.bottom - wrapRect.top + 6)
+              );
+              setSlashPopup((prev) => {
+                if (!prev || prev.query !== detected.query) {
+                  setSlashActiveIndex(0);
+                }
+                return {
+                  kind: 'slash',
+                  from: detected.from,
+                  to: detected.to,
+                  query: detected.query,
+                  left,
+                  top,
+                };
+              });
+            } catch {
+              setSlashPopup(null);
+            }
+          } else {
+            setSlashPopup(null);
+          }
+        } else if (!checkSlash) {
+          const detected = detectPreviewSlashQuery(ed.state);
+          if (!detected && slashPopupStateRef.current) {
+            setSlashPopup(null);
+          }
+        }
+      },
+      []
+    );
+
     const editor = useEditor({
       extensions: [
         StarterKit.configure({
@@ -1649,9 +1984,33 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
           class: 'markdown-body mf-tiptap-editor',
           spellcheck: 'false',
         },
+        handleKeyDown: (_view, event) => {
+          if (
+            slashPopupStateRef.current &&
+            (event.key === 'ArrowDown' ||
+              event.key === 'ArrowUp' ||
+              event.key === 'Enter' ||
+              event.key === 'Tab' ||
+              event.key === 'Escape')
+          ) {
+            if (slashKeyHandlerRef.current(event.key)) {
+              event.preventDefault();
+              event.stopPropagation();
+              return true;
+            }
+          }
+          return false;
+        },
         handleDOMEvents: {
           focus: () => {
             callbacksRef.current.onFocusPane?.();
+            return false;
+          },
+          blur: () => {
+            window.setTimeout(() => {
+              setSelectionBubble(null);
+              setSlashPopup(null);
+            }, 120);
             return false;
           },
           contextmenu: (view, event) => {
@@ -1697,7 +2056,7 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
             }, 0);
             return false;
           },
-          paste: (_view, event) => {
+          paste: (view, event) => {
             const items = Array.from(event.clipboardData?.items || []);
             const imgItem = items.find((it) => it.type.startsWith('image/'));
             if (imgItem && callbacksRef.current.onImagePasteOrDrop) {
@@ -1705,6 +2064,20 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
               if (file) {
                 event.preventDefault();
                 callbacksRef.current.onImagePasteOrDrop(file);
+                return true;
+              }
+            }
+
+            // TSV / CSV spreadsheet paste -> auto TipTap GFM table
+            const inCodeBlock = Boolean(view.state.selection.$from.parent.type.spec.code);
+            const inExistingTable = Boolean(getActivePreviewTableState(view.state));
+            const plain = event.clipboardData?.getData('text/plain') || '';
+            if (!inCodeBlock && !inExistingTable && plain) {
+              const tableNodeJson = delimitedTextToTipTapTableNode(plain);
+              if (tableNodeJson && editorRef.current && !editorRef.current.isDestroyed) {
+                event.preventDefault();
+                editorRef.current.chain().focus().insertContent(tableNodeJson).run();
+                callbacksRef.current.onTablePasteNotify?.();
                 return true;
               }
             }
@@ -1768,6 +2141,11 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
             );
             if (imgFile && callbacksRef.current.onImagePasteOrDrop) {
               event.preventDefault();
+              pendingDropCoordsRef.current = {
+                clientX: event.clientX,
+                clientY: event.clientY,
+                atMs: Date.now(),
+              };
               callbacksRef.current.onImagePasteOrDrop(imgFile);
               return true;
             }
@@ -1778,10 +2156,12 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
       onSelectionUpdate: ({ editor: ed }) => {
         if (suppressingUpdateRef.current) return;
         reportActiveBlockLines(ed);
+        syncPreviewUiStates(ed, false);
       },
       onUpdate: ({ editor: ed }) => {
         if (suppressingUpdateRef.current || isComposingRef.current) return;
         reportActiveBlockLines(ed);
+        syncPreviewUiStates(ed, true);
         const scheduledDocId = currentDocIdRef.current;
         if (emitTimerRef.current) window.clearTimeout(emitTimerRef.current);
         emitTimerRef.current = window.setTimeout(() => {
@@ -1933,6 +2313,7 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
       settings.novelToolsEnabled !== false && Boolean(settings.verticalWritingMode);
 
     const handleScroll = () => {
+      setSelectionBubble((prev) => (prev ? null : prev));
       const el = scrollRef.current;
       if (!el) return;
       if (isVertical) {
@@ -1961,6 +2342,266 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
         }
       },
       [isVertical]
+    );
+
+    const handlePreviewTableOp = useCallback(
+      (op: TableEditOperation) => {
+        if (!editor || editor.isDestroyed || !activeTableState) return;
+        const chain = editor.chain().focus();
+        switch (op) {
+          case 'addRowAbove':
+            if (activeTableState.isHeaderRow) {
+              chain.addRowAfter().run();
+            } else {
+              chain.addRowBefore().run();
+            }
+            break;
+          case 'addRowBelow':
+            chain.addRowAfter().run();
+            break;
+          case 'deleteRow':
+            if (!activeTableState.isHeaderRow && activeTableState.rowCount > 1) {
+              chain.deleteRow().run();
+            }
+            break;
+          case 'addColLeft':
+            chain.addColumnBefore().run();
+            break;
+          case 'addColRight':
+            chain.addColumnAfter().run();
+            break;
+          case 'deleteCol':
+            if (activeTableState.colCount > 1) {
+              chain.deleteColumn().run();
+            }
+            break;
+          case 'deleteTable':
+            chain.deleteTable().run();
+            break;
+          case 'alignLeft':
+          case 'alignCenter':
+          case 'alignRight': {
+            const align =
+              op === 'alignLeft' ? 'left' : op === 'alignCenter' ? 'center' : 'right';
+            chain
+              .command(({ tr }) =>
+                applyPreviewTableColumnAlignment(
+                  tr,
+                  activeTableState.tablePos,
+                  activeTableState.tableNode,
+                  activeTableState.colIndex,
+                  align
+                )
+              )
+              .run();
+            break;
+          }
+          case 'sortAsc':
+          case 'sortDesc':
+            chain
+              .command(({ tr }) =>
+                sortPreviewTableRows(
+                  tr,
+                  activeTableState.tablePos,
+                  activeTableState.tableNode,
+                  activeTableState.colIndex,
+                  op === 'sortAsc' ? 1 : -1
+                )
+              )
+              .run();
+            break;
+          case 'format':
+            emitMarkdownFromEditor(editor.getHTML(), currentDocIdRef.current);
+            break;
+        }
+      },
+      [activeTableState, editor, emitMarkdownFromEditor]
+    );
+
+    const applySlashPopupItem = useCallback(
+      (entry: InlinePopupItem) => {
+        const popup = slashPopupStateRef.current;
+        if (!editor || editor.isDestroyed || !popup || entry.kind !== 'slash') return;
+        setSlashPopup(null);
+        editor.chain().focus().deleteRange({ from: popup.from, to: popup.to }).run();
+
+        if (entry.item.action === 'toc') {
+          const curMd = editableHtmlToMarkdown(editor.getHTML(), frontmatterBlockRef.current);
+          const { nextMarkdown } = upsertTocInMarkdown(curMd, frontmatterBlockRef.current.length);
+          if (nextMarkdown !== curMd) {
+            lastSyncedMdRef.current = '';
+            callbacksRef.current.onMarkdownChange(nextMarkdown, currentDocIdRef.current);
+          }
+          return;
+        }
+
+        if (entry.item.isCustom && entry.item.insertText) {
+          const snippetText = entry.item.insertText;
+          void renderMarkdownToEditableHtml(snippetText, {
+            breaks: breaksEnabledRef.current,
+          }).then((html) => {
+            if (!editor || editor.isDestroyed) return;
+            editor.chain().focus().insertContent(html).run();
+          });
+          return;
+        }
+
+        const chain = editor.chain().focus();
+        switch (entry.item.id) {
+          case 'h1':
+            chain.toggleHeading({ level: 1 }).run();
+            break;
+          case 'h2':
+            chain.toggleHeading({ level: 2 }).run();
+            break;
+          case 'h3':
+            chain.toggleHeading({ level: 3 }).run();
+            break;
+          case 'todo':
+            chain.toggleTaskList().run();
+            break;
+          case 'table':
+            chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+            break;
+          case 'code':
+            chain.toggleNode('codeBlock', 'paragraph', { language: 'typescript' }).run();
+            break;
+          case 'mermaid':
+            chain
+              .insertContent({
+                type: 'codeBlock',
+                attrs: { language: 'mermaid' },
+                content: [
+                  { type: 'text', text: 'flowchart TD\n  Start["Start"] --> End["Done"]' },
+                ],
+              })
+              .run();
+            break;
+          case 'math':
+            chain
+              .insertContent({
+                type: 'mathBlock',
+                attrs: { latex: '\\sum_{i=1}^{n} x_i' },
+              })
+              .run();
+            break;
+          case 'callout':
+            chain
+              .insertContent({
+                type: 'calloutBlock',
+                attrs: { calloutType: 'note' },
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: 'Important note here.' }],
+                  },
+                ],
+              })
+              .run();
+            break;
+          default:
+            if (entry.item.insertText) {
+              chain.insertContent(entry.item.insertText).run();
+            }
+            break;
+        }
+      },
+      [editor]
+    );
+
+    slashKeyHandlerRef.current = (key: string) => {
+      const items = slashItemsRef.current;
+      if (key === 'Escape') {
+        setSlashPopup(null);
+        return true;
+      }
+      if (!items.length) return false;
+      if (key === 'ArrowDown') {
+        setSlashActiveIndex((idx) => (idx + 1) % items.length);
+        return true;
+      }
+      if (key === 'ArrowUp') {
+        setSlashActiveIndex((idx) => (idx - 1 + items.length) % items.length);
+        return true;
+      }
+      if (key === 'Enter' || key === 'Tab') {
+        const picked = items[slashActiveIndexRef.current] ?? items[0];
+        if (picked) {
+          applySlashPopupItem(picked);
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const handleApplyLinkEditor = useCallback(
+      (e?: React.FormEvent) => {
+        e?.preventDefault();
+        if (!editor || editor.isDestroyed || !linkEditor) return;
+        const trimmedUrl = linkEditor.url.trim();
+        const trimmedText = linkEditor.text.trim();
+        if (!trimmedUrl || trimmedUrl === 'https://' || trimmedUrl === 'http://') {
+          if (linkEditor.hasExistingLink) {
+            editor
+              .chain()
+              .focus()
+              .setTextSelection({ from: linkEditor.from, to: linkEditor.to })
+              .unsetLink()
+              .run();
+          }
+          setLinkEditor(null);
+          return;
+        }
+
+        const label = trimmedText || trimmedUrl;
+        const currentText = editor.state.doc.textBetween(linkEditor.from, linkEditor.to, ' ');
+        if (linkEditor.from < linkEditor.to && label === currentText) {
+          editor
+            .chain()
+            .focus()
+            .setTextSelection({ from: linkEditor.from, to: linkEditor.to })
+            .setLink({ href: trimmedUrl })
+            .run();
+        } else {
+          editor
+            .chain()
+            .focus()
+            .setTextSelection({ from: linkEditor.from, to: linkEditor.to })
+            .insertContent({
+              type: 'text',
+              text: label,
+              marks: [{ type: 'link', attrs: { href: trimmedUrl } }],
+            })
+            .run();
+        }
+        setLinkEditor(null);
+      },
+      [editor, linkEditor]
+    );
+
+    const handlePreviewBubbleFormat = useCallback(
+      (action: 'bold' | 'italic' | 'strike' | 'code' | 'link') => {
+        if (!editor || editor.isDestroyed) return;
+        const chain = editor.chain().focus();
+        switch (action) {
+          case 'bold':
+            chain.toggleBold().run();
+            break;
+          case 'italic':
+            chain.toggleItalic().run();
+            break;
+          case 'strike':
+            chain.toggleStrike().run();
+            break;
+          case 'code':
+            chain.toggleCode().run();
+            break;
+          case 'link':
+            openLinkEditorAtRange(editor);
+            break;
+        }
+      },
+      [editor, openLinkEditorAtRange]
     );
 
     useImperativeHandle(
@@ -2020,12 +2661,47 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
           editor?.commands.focus();
         },
         isFocused: () => Boolean(editor?.isFocused),
-        insertImage: (src: string, alt = '', options?: ImageInsertOptions) => {
-          if (!editor) return;
+        insertImage: (
+          src: string,
+          alt = '',
+          options?: ImageInsertOptions,
+          dropCoords?: { clientX: number; clientY: number }
+        ) => {
+          if (!editor || editor.isDestroyed) return;
           const attrs: Record<string, unknown> = { src, alt };
           if (options?.width) attrs.width = options.width;
           if (options?.align) attrs.align = options.align;
+
+          const pending = pendingDropCoordsRef.current;
+          pendingDropCoordsRef.current = null;
+          const effectiveCoords =
+            dropCoords || (pending && Date.now() - pending.atMs < 5000 ? pending : null);
+
+          if (effectiveCoords) {
+            try {
+              const hit = editor.view.posAtCoords({
+                left: effectiveCoords.clientX,
+                top: effectiveCoords.clientY,
+              });
+              if (hit && typeof hit.pos === 'number') {
+                editor.chain().focus().setTextSelection(hit.pos).setImage(attrs as any).run();
+                return;
+              }
+            } catch {
+              // fallback to current selection
+            }
+          }
           editor.chain().focus().setImage(attrs as any).run();
+        },
+        getSelectedText: () => {
+          if (!editor || editor.isDestroyed) return '';
+          const { from, to } = editor.state.selection;
+          if (from >= to) return '';
+          return editor.state.doc.textBetween(from, to, '\n');
+        },
+        replaceSelectionText: (text: string) => {
+          if (!editor || editor.isDestroyed) return;
+          editor.chain().focus().insertContent(text).run();
         },
         applyFormat: (action: string) => {
           if (!editor) return;
@@ -2113,11 +2789,9 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
             case 'codeblock':
               chain.toggleNode('codeBlock', 'paragraph', { language: 'typescript' }).run();
               break;
-            case 'link': {
-              const prevHref = editor.getAttributes('link').href || 'https://example.com';
-              chain.setLink({ href: prevHref }).run();
+            case 'link':
+              openLinkEditorAtRange(editor);
               break;
-            }
             case 'ul':
               chain.toggleBulletList().run();
               break;
@@ -2233,7 +2907,7 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
           }
         },
       }),
-      [editor, isVertical]
+      [editor, isVertical, openLinkEditorAtRange]
     );
 
     const resolvedDiagramLabels = useMemo(
@@ -2272,135 +2946,261 @@ export const PreviewPane = forwardRef<PreviewHandle, PreviewPaneProps>(
 
     return (
       <PreviewRuntimeContext.Provider value={runtimeValue}>
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          onWheel={handleWheel}
-          className={`preview-scroller preview-theme-${settings.previewTheme}${isVertical ? ' is-vertical-writing' : ''}`}
-        >
-          {settings.customCss ? <style>{settings.customCss}</style> : null}
+        <div ref={hostWrapRef} className="preview-host-wrap">
+          {(settings.markdownTableBarEnabled ?? true) && activeTableState && (
+            <MarkdownTableBar
+              locale={locale}
+              currentAlignment={activeTableState.currentAlignment}
+              rowCount={activeTableState.rowCount}
+              colCount={activeTableState.colCount}
+              canDeleteRow={!activeTableState.isHeaderRow && activeTableState.rowCount > 1}
+              canDeleteCol={activeTableState.colCount > 1}
+              onOp={handlePreviewTableOp}
+            />
+          )}
+
           <div
-            className="preview-inner"
-            style={
-              {
-                maxWidth: isVertical ? 'none' : `${Math.round(settings.previewWidth * zoomScale)}px`,
-                '--preview-zoom': String(zoomScale),
-              } as React.CSSProperties
-            }
+            ref={scrollRef}
+            onScroll={handleScroll}
+            onWheel={handleWheel}
+            className={`preview-scroller preview-theme-${settings.previewTheme}${isVertical ? ' is-vertical-writing' : ''}`}
           >
-            {settings.showFrontmatterCard && fmEntries.length > 0 && (
-              <div className="mf-frontmatter-card">
-                <div className="mf-fm-grid">
-                  {fmEntries.map(([k, v]) => (
-                    <div key={k} className="mf-fm-row">
-                      <span className="mf-fm-key">{k}</span>
-                      <span className="mf-fm-val">
-                        {Array.isArray(v)
-                          ? v.map((item, idx) => (
-                              <span key={idx} className="mf-fm-tag">
-                                {String(item)}
-                              </span>
-                            ))
-                          : String(v ?? '')}
-                      </span>
-                    </div>
-                  ))}
+            {settings.customCss ? <style>{settings.customCss}</style> : null}
+            <div
+              className="preview-inner"
+              style={
+                {
+                  maxWidth: isVertical ? 'none' : `${Math.round(settings.previewWidth * zoomScale)}px`,
+                  '--preview-zoom': String(zoomScale),
+                } as React.CSSProperties
+              }
+            >
+              {settings.showFrontmatterCard && fmEntries.length > 0 && (
+                <div className="mf-frontmatter-card">
+                  <div className="mf-fm-grid">
+                    {fmEntries.map(([k, v]) => (
+                      <div key={k} className="mf-fm-row">
+                        <span className="mf-fm-key">{k}</span>
+                        <span className="mf-fm-val">
+                          {Array.isArray(v)
+                            ? v.map((item, idx) => (
+                                <span key={idx} className="mf-fm-tag">
+                                  {String(item)}
+                                </span>
+                              ))
+                            : String(v ?? '')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
+              )}
+
+              <div ref={articleHostRef} className="mf-editable-preview-host">
+                <EditorContent editor={editor} />
               </div>
+            </div>
+
+            {selectionBubble && (
+              <SelectionBubbleMenu
+                top={selectionBubble.top}
+                left={selectionBubble.left}
+                locale={locale}
+                isMarkdown={true}
+                aiCustomButtons={aiCustomButtons}
+                runningAiCustomId={runningAiCustomId}
+                onFormat={handlePreviewBubbleFormat}
+                onInlineAiEdit={onAiEditSelection}
+                onRunAiCustomButton={onRunAiCustomButton}
+              />
             )}
 
-            <div ref={articleHostRef} className="mf-editable-preview-host">
-              <EditorContent editor={editor} />
-            </div>
-          </div>
-
-          {linkCtxMenu && (
-            <div
-              className="diagram-context-menu"
-              style={{ left: linkCtxMenu.x, top: linkCtxMenu.y }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  const targetPos = linkCtxMenu.pos;
-                  setLinkCtxMenu(null);
-                  if (!editor) return;
-                  editor
-                    .chain()
-                    .focus()
-                    .setTextSelection(targetPos)
-                    .extendMarkRange('link')
-                    .unsetLink()
-                    .run();
-                }}
+            {linkEditor && (
+              <form
+                ref={linkPopoverRef}
+                className="mf-link-editor-popover"
+                style={{ left: linkEditor.x, top: linkEditor.y }}
+                onSubmit={handleApplyLinkEditor}
+                onClick={(e) => e.stopPropagation()}
               >
-                {locale === 'ja' ? 'リンクを解除（テキストに戻す）' : 'Remove Link'}
-              </button>
-              {linkCtxMenu.href && (
+                <label className="mf-link-editor-field">
+                  <span>{locale === 'ja' ? '表示テキスト' : 'Link Text'}</span>
+                  <input
+                    type="text"
+                    value={linkEditor.text}
+                    onChange={(e) =>
+                      setLinkEditor((prev) => (prev ? { ...prev, text: e.target.value } : null))
+                    }
+                    placeholder={locale === 'ja' ? '表示テキスト（任意）' : 'Link text (optional)'}
+                  />
+                </label>
+                <label className="mf-link-editor-field">
+                  <span>URL</span>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={linkEditor.url}
+                    onChange={(e) =>
+                      setLinkEditor((prev) => (prev ? { ...prev, url: e.target.value } : null))
+                    }
+                    placeholder="https://example.com"
+                  />
+                </label>
+                <div className="mf-link-editor-actions">
+                  {linkEditor.hasExistingLink && (
+                    <button
+                      type="button"
+                      className="secondary-btn sm"
+                      onClick={() => {
+                        if (editor && !editor.isDestroyed) {
+                          editor
+                            .chain()
+                            .focus()
+                            .setTextSelection({ from: linkEditor.from, to: linkEditor.to })
+                            .unsetLink()
+                            .run();
+                        }
+                        setLinkEditor(null);
+                      }}
+                    >
+                      {locale === 'ja' ? '解除' : 'Unlink'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="secondary-btn sm"
+                    onClick={() => setLinkEditor(null)}
+                  >
+                    {locale === 'ja' ? 'キャンセル' : 'Cancel'}
+                  </button>
+                  <button type="submit" className="primary-btn sm">
+                    {locale === 'ja' ? '適用' : 'Apply'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {linkCtxMenu && (
+              <div
+                className="diagram-context-menu"
+                style={{ left: linkCtxMenu.x, top: linkCtxMenu.y }}
+                onClick={(e) => e.stopPropagation()}
+              >
                 <button
                   type="button"
                   onClick={() => {
-                    const href = linkCtxMenu.href;
+                    const targetPos = linkCtxMenu.pos;
                     setLinkCtxMenu(null);
-                    void writeClipboardText(href);
+                    if (!editor) return;
+                    openLinkEditorAtRange(editor, targetPos);
                   }}
                 >
-                  {locale === 'ja' ? 'URLをコピー' : 'Copy Link URL'}
+                  {locale === 'ja' ? 'URLを編集...' : 'Edit Link URL...'}
                 </button>
-              )}
-            </div>
-          )}
-
-          {zoomSvg && (
-            <div className="modal-backdrop" onClick={() => setZoomSvg(null)}>
-              <div className="mermaid-zoom-modal" onClick={(e) => e.stopPropagation()}>
-                <div className="mermaid-zoom-actions">
+                {linkCtxMenu.href && (
                   <button
                     type="button"
-                    className="secondary-btn sm"
-                    onClick={async () => {
-                      try {
-                        const ok = await saveSvgFile(zoomSvg, 'mermaid-diagram.svg');
-                        if (ok) onDiagramExportNotify?.('saved-svg');
-                      } catch {
-                        onDiagramExportNotify?.('error');
-                      }
+                    onClick={() => {
+                      const href = linkCtxMenu.href;
+                      setLinkCtxMenu(null);
+                      void openInExternalBrowser(href);
                     }}
                   >
-                    {resolvedDiagramLabels.saveSvg}
+                    {locale === 'ja' ? 'リンクをブラウザで開く' : 'Open Link in Browser'}
                   </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetPos = linkCtxMenu.pos;
+                    setLinkCtxMenu(null);
+                    if (!editor) return;
+                    editor
+                      .chain()
+                      .focus()
+                      .setTextSelection(targetPos)
+                      .extendMarkRange('link')
+                      .unsetLink()
+                      .run();
+                  }}
+                >
+                  {locale === 'ja' ? 'リンクを解除（テキストに戻す）' : 'Remove Link'}
+                </button>
+                {linkCtxMenu.href && (
                   <button
                     type="button"
-                    className="secondary-btn sm"
-                    onClick={async () => {
-                      try {
-                        const ok = await saveSvgAsPngFile(zoomSvg, 'mermaid-diagram.png', {
-                          backgroundColor: isDark ? '#14171c' : '#ffffff',
-                        });
-                        if (ok) onDiagramExportNotify?.('saved-png');
-                      } catch {
-                        onDiagramExportNotify?.('error');
-                      }
+                    onClick={() => {
+                      const href = linkCtxMenu.href;
+                      setLinkCtxMenu(null);
+                      void writeClipboardText(href);
                     }}
                   >
-                    {resolvedDiagramLabels.savePng}
+                    {locale === 'ja' ? 'URLをコピー' : 'Copy Link URL'}
                   </button>
-                  <button
-                    type="button"
-                    className="modal-close-btn"
-                    onClick={() => setZoomSvg(null)}
-                  >
-                    ✕
-                  </button>
-                </div>
-                <div
-                  className="mermaid-zoom-svg"
-                  dangerouslySetInnerHTML={{ __html: zoomSvg }}
-                />
+                )}
               </div>
-            </div>
-          )}
+            )}
+
+            {zoomSvg && (
+              <div className="modal-backdrop" onClick={() => setZoomSvg(null)}>
+                <div className="mermaid-zoom-modal" onClick={(e) => e.stopPropagation()}>
+                  <div className="mermaid-zoom-actions">
+                    <button
+                      type="button"
+                      className="secondary-btn sm"
+                      onClick={async () => {
+                        try {
+                          const ok = await saveSvgFile(zoomSvg, 'mermaid-diagram.svg');
+                          if (ok) onDiagramExportNotify?.('saved-svg');
+                        } catch {
+                          onDiagramExportNotify?.('error');
+                        }
+                      }}
+                    >
+                      {resolvedDiagramLabels.saveSvg}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-btn sm"
+                      onClick={async () => {
+                        try {
+                          const ok = await saveSvgAsPngFile(zoomSvg, 'mermaid-diagram.png', {
+                            backgroundColor: isDark ? '#14171c' : '#ffffff',
+                          });
+                          if (ok) onDiagramExportNotify?.('saved-png');
+                        } catch {
+                          onDiagramExportNotify?.('error');
+                        }
+                      }}
+                    >
+                      {resolvedDiagramLabels.savePng}
+                    </button>
+                    <button
+                      type="button"
+                      className="modal-close-btn"
+                      onClick={() => setZoomSvg(null)}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div
+                    className="mermaid-zoom-svg"
+                    dangerouslySetInnerHTML={{ __html: zoomSvg }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <EditorInlinePopup
+            popup={slashPopup}
+            items={slashItems}
+            activeIndex={slashActiveIndex}
+            locale={locale}
+            popupRef={slashPopupRef}
+            onHoverIndex={setSlashActiveIndex}
+            onSelectItem={applySlashPopupItem}
+          />
         </div>
       </PreviewRuntimeContext.Provider>
     );

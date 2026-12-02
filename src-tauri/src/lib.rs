@@ -1718,6 +1718,39 @@ fn reveal_in_file_manager(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn open_folder_in_file_manager(path: String) -> Result<(), String> {
+    let p = PathBuf::from(&path);
+    if !p.exists() || !p.is_dir() {
+        return Err(format!("Folder does not exist: {}", path));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&path)
+            .spawn()
+            .map_err(|e| format!("Failed to open folder in Finder: {}", e))?;
+        return Ok(());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let win_path = path.replace('/', "\\");
+        std::process::Command::new("explorer")
+            .arg(&win_path)
+            .spawn()
+            .map_err(|e| format!("Failed to open folder in Explorer: {}", e))?;
+        return Ok(());
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&p)
+            .spawn()
+            .map_err(|e| format!("Failed to open folder in file manager: {}", e))?;
+        return Ok(());
+    }
+}
+
+#[tauri::command]
 fn create_workspace_folder(root_path: String, relative_path: String) -> Result<String, String> {
     let root = PathBuf::from(&root_path)
         .canonicalize()
@@ -3158,6 +3191,7 @@ pub fn run() {
             read_workspace_file_if_exists,
             write_workspace_file,
             reveal_in_file_manager,
+            open_folder_in_file_manager,
             create_workspace_folder,
             rename_workspace_entry,
             duplicate_workspace_file,
@@ -3170,6 +3204,7 @@ pub fn run() {
             images::read_image_asset_with_meta,
             images::save_image_asset,
             images::save_pasted_image,
+            images::resolve_existing_asset_folder,
             images::migrate_temp_images_on_save,
             updates::check_app_updates,
             updates::download_app_update,
