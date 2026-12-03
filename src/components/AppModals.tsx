@@ -548,6 +548,7 @@ export const AppModals: React.FC<AppModalsProps> = (props) => {
         open={props.exportOptionsModalMode !== null}
         locale={locale}
         initialMode={props.exportOptionsModalMode ?? 'pdf'}
+        printUnit={settings.printUnit}
         settings={settings.exportPageSettings ?? props.defaultExportPageSettings}
         onSaveSettings={(next) =>
           props.onSettingsChange((s) => ({ ...s, exportPageSettings: next }))

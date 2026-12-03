@@ -286,6 +286,33 @@ export const GeneralTab: React.FC<GeneralTabProps> = ({
           />
           <span>{t.inspector.settingsLabels.embedImagesOnHtmlExport}</span>
         </label>
+        <div className="field-row" style={{ marginTop: 8 }}>
+          <label>
+            {locale === 'ja' ? '印刷・書き出しの寸法単位' : 'Print & Export Unit'}
+          </label>
+          <select
+            className="select-input"
+            value={settings.printUnit ?? 'auto'}
+            onChange={(e) =>
+              onSettingsChange({
+                ...settings,
+                printUnit: e.target.value as 'auto' | 'mm' | 'in',
+              })
+            }
+          >
+            <option value="auto">
+              {locale === 'ja'
+                ? '自動（日本語は mm）'
+                : 'Auto (mm for Japanese, in for English)'}
+            </option>
+            <option value="mm">
+              {locale === 'ja' ? 'ミリメートル (mm)' : 'Millimeters (mm)'}
+            </option>
+            <option value="in">
+              {locale === 'ja' ? 'インチ (in)' : 'Inches (in)'}
+            </option>
+          </select>
+        </div>
       </div>
 
       <div className="settings-card settings-update-card">
