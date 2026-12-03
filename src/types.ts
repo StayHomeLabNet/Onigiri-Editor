@@ -342,7 +342,10 @@ export interface EditorSettings {
   showAllWorkspaceFiles?: boolean;
   novelToolsEnabled?: boolean;
   verticalWritingMode?: boolean;
+  printUnit?: PrintMeasurementUnit;
 }
+
+export type PrintMeasurementUnit = 'auto' | 'mm' | 'in';
 
 export type ImageAlignOption = '' | 'left' | 'center' | 'right' | 'left-block' | 'right-block';
 

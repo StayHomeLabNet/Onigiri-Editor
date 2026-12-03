@@ -11,6 +11,9 @@ import {
 import {
   buildExportPageCss,
   DEFAULT_EXPORT_PAGE_SETTINGS,
+  formatMarginOptionLabel,
+  formatPaperSizeOptionLabel,
+  resolvePrintMeasurementUnit,
 } from '../utils/exportPresets';
 import { splitTooltipAndShortcut } from '../components/TooltipLayer';
 
@@ -106,6 +109,19 @@ describe('Export Page Settings CSS builder', () => {
     expect(css).toContain('Confidential');
     expect(css).toContain('counter(page) " / " counter(pages)');
     expect(css).toContain('.export-theme-business');
+  });
+
+  it('resolves print measurement unit (auto -> mm for Japanese, in for English) and formats labels', () => {
+    expect(resolvePrintMeasurementUnit('auto', 'ja')).toBe('mm');
+    expect(resolvePrintMeasurementUnit(undefined, 'ja')).toBe('mm');
+    expect(resolvePrintMeasurementUnit('auto', 'en')).toBe('in');
+    expect(resolvePrintMeasurementUnit('mm', 'en')).toBe('mm');
+    expect(resolvePrintMeasurementUnit('in', 'ja')).toBe('in');
+
+    expect(formatPaperSizeOptionLabel('Letter', 'mm')).toBe('Letter (215.9 × 279.4 mm)');
+    expect(formatPaperSizeOptionLabel('A4', 'in')).toBe('A4 (8.27 × 11.69 in)');
+    expect(formatMarginOptionLabel('normal', 'mm', 'ja')).toBe('標準 (20 mm)');
+    expect(formatMarginOptionLabel('narrow', 'in', 'en')).toBe('Narrow (0.47 in)');
   });
 });
 

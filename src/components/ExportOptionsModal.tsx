@@ -7,13 +7,20 @@ import type {
   ExportPageSettings,
   ExportPaperSize,
   Locale,
+  PrintMeasurementUnit,
 } from '../types';
-import { DEFAULT_EXPORT_PAGE_SETTINGS } from '../utils/exportPresets';
+import {
+  DEFAULT_EXPORT_PAGE_SETTINGS,
+  formatMarginOptionLabel,
+  formatPaperSizeOptionLabel,
+  resolvePrintMeasurementUnit,
+} from '../utils/exportPresets';
 
 interface ExportOptionsModalProps {
   open: boolean;
   locale: Locale;
   initialMode: 'html' | 'pdf';
+  printUnit?: PrintMeasurementUnit;
   settings: ExportPageSettings;
   onSaveSettings: (next: ExportPageSettings) => void;
   onExportHtml: (settings: ExportPageSettings) => void;
@@ -25,6 +32,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
   open,
   locale,
   initialMode,
+  printUnit,
   settings,
   onSaveSettings,
   onExportHtml,
@@ -38,6 +46,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
 
   if (!open) return null;
   const ja = locale === 'ja';
+  const effectiveUnit = resolvePrintMeasurementUnit(printUnit, locale);
 
   const update = <K extends keyof ExportPageSettings>(key: K, value: ExportPageSettings[K]) => {
     const next = { ...draft, [key]: value };
@@ -96,9 +105,9 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
                 value={draft.paperSize}
                 onChange={(e) => update('paperSize', e.target.value as ExportPaperSize)}
               >
-                <option value="A4">A4 (210 × 297 mm)</option>
-                <option value="Letter">Letter (8.5 × 11 in)</option>
-                <option value="B5">B5 (176 × 250 mm)</option>
+                <option value="A4">{formatPaperSizeOptionLabel('A4', effectiveUnit)}</option>
+                <option value="Letter">{formatPaperSizeOptionLabel('Letter', effectiveUnit)}</option>
+                <option value="B5">{formatPaperSizeOptionLabel('B5', effectiveUnit)}</option>
               </select>
             </label>
 
@@ -119,9 +128,9 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
                 value={draft.margin}
                 onChange={(e) => update('margin', e.target.value as ExportMarginPreset)}
               >
-                <option value="narrow">{ja ? '狭い (12mm)' : 'Narrow (12mm)'}</option>
-                <option value="normal">{ja ? '標準 (20mm)' : 'Normal (20mm)'}</option>
-                <option value="wide">{ja ? '広い (28mm)' : 'Wide (28mm)'}</option>
+                <option value="narrow">{formatMarginOptionLabel('narrow', effectiveUnit, locale)}</option>
+                <option value="normal">{formatMarginOptionLabel('normal', effectiveUnit, locale)}</option>
+                <option value="wide">{formatMarginOptionLabel('wide', effectiveUnit, locale)}</option>
               </select>
             </label>
           </div>
