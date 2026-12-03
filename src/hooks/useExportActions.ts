@@ -112,11 +112,25 @@ export function useExportActions({
       const rawHtmlBody = await renderMarkdownToHtml(activeTab.content, {
         breaks: Boolean(effectiveSettings.previewSingleLineBreak),
       });
+      const renderedMermaidNodes = Array.from(
+        document.querySelectorAll('.preview-scroller .mf-mermaid-rendered')
+      );
+      let mermaidIdx = 0;
+      const htmlWithMermaid =
+        renderedMermaidNodes.length > 0
+          ? rawHtmlBody.replace(
+              /<pre><code[^>]*language-mermaid[^>]*>[\s\S]*?<\/code><\/pre>/gi,
+              (match) => {
+                const node = renderedMermaidNodes[mermaidIdx++];
+                return node ? `<div class="mermaid-diagram">${node.innerHTML}</div>` : match;
+              }
+            )
+          : rawHtmlBody;
       const docBaseDir = activeTab.filePath || workspaceRoot || undefined;
       const htmlBody =
         effectiveSettings.embedImagesOnHtmlExport !== false
-          ? await inlineLocalImagesInHtml(rawHtmlBody, docBaseDir)
-          : rawHtmlBody;
+          ? await inlineLocalImagesInHtml(htmlWithMermaid, docBaseDir)
+          : htmlWithMermaid;
       const pageOpts = {
         ...DEFAULT_EXPORT_PAGE_SETTINGS,
         ...(settings.exportPageSettings ?? {}),
