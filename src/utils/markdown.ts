@@ -1172,17 +1172,76 @@ export function exportStandaloneHtml(
   }
 ): string {
   const isDark = theme === 'dark' || theme === 'midnight';
-  const bg = theme === 'sepia' ? '#f8f2e4' : isDark ? '#0f172a' : '#ffffff';
-  const fg = theme === 'sepia' ? '#3b2f23' : isDark ? '#e2e8f0' : '#1e293b';
-  const muted = isDark ? '#94a3b8' : '#64748b';
-  const border = isDark ? '#334155' : '#e2e8f0';
-  const codeBg = isDark ? '#1e293b' : '#f1f5f9';
+  const bg =
+    theme === 'sepia'
+      ? '#f8f2e4'
+      : theme === 'midnight'
+        ? '#090d16'
+        : isDark
+          ? '#141821'
+          : '#ffffff';
+  const bgElevated =
+    theme === 'sepia'
+      ? '#ece3cf'
+      : theme === 'midnight'
+        ? '#111726'
+        : isDark
+          ? '#1c222e'
+          : '#f1f5f9';
+  const fg =
+    theme === 'sepia'
+      ? '#3b2f23'
+      : theme === 'midnight'
+        ? '#e2e8f0'
+        : isDark
+          ? '#f1f5f9'
+          : '#0f172a';
+  const muted = theme === 'sepia' ? '#6b5845' : isDark ? '#94a3b8' : '#475569';
+  const border =
+    theme === 'sepia'
+      ? '#ddd0b6'
+      : theme === 'midnight'
+        ? '#1b2438'
+        : isDark
+          ? '#262e3d'
+          : '#e2e8f0';
+  const accent =
+    theme === 'sepia'
+      ? '#b45309'
+      : theme === 'midnight'
+        ? '#38bdf8'
+        : isDark
+          ? '#818cf8'
+          : '#6366f1';
+  const codeBg =
+    theme === 'sepia'
+      ? '#ece3cf'
+      : theme === 'midnight'
+        ? '#131c31'
+        : isDark
+          ? '#1e293b'
+          : '#f1f5f9';
+  const codeFg = theme === 'sepia' ? '#9a3412' : isDark ? '#f472b6' : '#be185d';
+  const preBg =
+    theme === 'sepia'
+      ? '#f1e9d7'
+      : theme === 'midnight'
+        ? '#0d1322'
+        : isDark
+          ? '#111622'
+          : '#f8fafc';
   const maxW = Math.max(480, Math.min(1600, options?.previewWidth ?? 820));
-  const fontSizePx = Math.max(11, Math.min(28, options?.previewFontSize ?? 15));
+  const fontSizePx = Math.max(11, Math.min(28, options?.previewFontSize ?? 15.5));
+  const lineHeight =
+    options?.previewTheme === 'academic'
+      ? 1.88
+      : options?.previewTheme === 'notion'
+        ? 1.65
+        : 1.78;
   const baseFont =
     options?.previewTheme === 'academic'
-      ? "'Hiragino Mincho ProN', 'Yu Mincho', Georgia, 'Times New Roman', serif"
-      : "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', 'Noto Sans JP', 'Ubuntu', sans-serif";
+      ? "Georgia, 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', 'Noto Serif JP', serif"
+      : "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', 'Noto Sans JP', 'Ubuntu', sans-serif";
   const isVertical = Boolean(options?.verticalWriting);
   const verticalCss = isVertical
     ? `
@@ -1201,23 +1260,41 @@ export function exportStandaloneHtml(
   <title>${title.replace(/</g, '&lt;')}</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css" />
   <style>
+    :root {
+      --bg-panel: ${bg};
+      --bg-elevated: ${bgElevated};
+      --fg-primary: ${fg};
+      --fg-secondary: ${muted};
+      --fg-muted: ${muted};
+      --border: ${border};
+      --accent: ${accent};
+      --code-bg: ${codeBg};
+      --code-fg: ${codeFg};
+      --pre-bg: ${preBg};
+    }
     body {
       margin: 0;
-      padding: 40px 24px;
+      padding: 28px 28px 64px;
       background: ${bg};
       color: ${fg};
       font-family: ${baseFont};
       font-size: ${fontSizePx}px;
-      line-height: 1.75;
+      line-height: ${lineHeight};
+      word-wrap: break-word;
     }
     .markdown-body { max-width: ${maxW}px; margin: 0 auto; }
     .markdown-body::after { content: ''; display: table; clear: both; }
     ruby { ruby-align: center; }
-    rt { font-size: 0.55em; line-height: 1.1; }
+    rt { font-size: 0.55em; line-height: 1.1; color: ${muted}; }
     .mf-bouten { font-style: normal; text-emphasis: filled sesame; -webkit-text-emphasis: filled sesame; text-emphasis-position: over right; -webkit-text-emphasis-position: over right; }
     h1, h2, h3, h4, h5, h6, hr { clear: both; }
-    h1, h2, h3, h4 { line-height: 1.3; margin-top: 1.6em; }
-    h1, h2 { border-bottom: 1px solid ${border}; padding-bottom: 0.3em; }
+    h1, h2, h3, h4 { margin-top: 1.55em; margin-bottom: 0.55em; font-weight: 700; line-height: 1.3; letter-spacing: -0.015em; }
+    h1 { font-size: 2em; border-bottom: 1px solid ${border}; padding-bottom: 0.3em; margin-top: 0.3em; }
+    h2 { font-size: 1.48em; border-bottom: 1px solid ${border}; padding-bottom: 0.25em; }
+    h3 { font-size: 1.22em; }
+    p { margin: 0.85em 0; }
+    ul, ol { padding-left: 1.6em; margin: 0.7em 0; }
+    li { margin: 0.28em 0; }
     img { max-width: 100%; height: auto; border-radius: 6px; }
     img[align="left"] { float: left; margin: 0.25em 1.25em 0.85em 0; max-width: 58%; }
     img[align="right"] { float: right; margin: 0.25em 0 0.85em 1.25em; max-width: 58%; }
@@ -1228,21 +1305,39 @@ export function exportStandaloneHtml(
     p[align="center"], h1[align="center"], h2[align="center"], h3[align="center"], h4[align="center"], h5[align="center"], h6[align="center"] { text-align: center; }
     p[align="end"], p[align="right"], h1[align="end"], h2[align="end"], h3[align="end"], h4[align="end"], h5[align="end"], h6[align="end"] { text-align: end; }
     p[align="justify"], h1[align="justify"], h2[align="justify"], h3[align="justify"], h4[align="justify"], h5[align="justify"], h6[align="justify"] { text-align: justify; }
-    a { color: #6366f1; }
-    code { font-family: 'JetBrains Mono', 'Cascadia Mono', 'SF Mono', Consolas, Menlo, 'Ubuntu Mono', 'Noto Sans Mono', monospace; background: ${codeBg}; padding: 0.18em 0.4em; border-radius: 5px; font-size: 0.9em; }
-    pre { background: ${codeBg}; padding: 14px 16px; border-radius: 10px; overflow-x: auto; border: 1px solid ${border}; }
-    pre code { background: transparent; padding: 0; }
-    blockquote { margin: 1em 0; padding: 0.4em 1em; border-left: 4px solid #6366f1; color: ${muted}; }
+    a { color: ${accent}; text-decoration: underline; text-underline-offset: 3px; }
+    code { font-family: 'JetBrains Mono', 'Cascadia Mono', 'SF Mono', Consolas, Menlo, 'Ubuntu Mono', 'Noto Sans Mono', monospace; background: ${codeBg}; color: ${codeFg}; padding: 0.16em 0.42em; border-radius: 5px; font-size: 0.88em; }
+    pre { margin: 1.2em 0; background: ${preBg}; padding: 14px 16px; border-radius: 10px; overflow-x: auto; border: 1px solid ${border}; }
+    pre code { background: transparent; color: ${fg}; padding: 0; font-size: 0.87em; line-height: 1.6; }
+    blockquote { margin: 1.1em 0; padding: 0.45em 1.1em; border-left: 4px solid ${accent}; background: ${bgElevated}; border-radius: 0 8px 8px 0; color: ${muted}; }
     blockquote::after { content: ''; display: table; clear: both; }
-    table { border-collapse: collapse; width: 100%; margin: 1.2em 0; }
+    table { border-collapse: collapse; width: 100%; margin: 1.25em 0; font-size: 0.94em; border-radius: 8px; overflow: hidden; border: 1px solid ${border}; }
     th, td { border: 1px solid ${border}; padding: 8px 12px; text-align: left; }
-    th { background: ${codeBg}; }
-    .mf-callout { padding: 12px 16px; border-radius: 10px; border-left: 4px solid #3b82f6; background: ${codeBg}; margin: 1em 0; }
+    th { background: ${bgElevated}; font-weight: 600; }
+    hr { border: none; border-top: 1px solid ${border}; margin: 2em 0; }
+    .mf-callout { padding: 12px 16px; border-radius: 10px; border: 1px solid ${border}; border-left: 4px solid #3b82f6; background: ${bgElevated}; margin: 1.2em 0; }
     .mf-callout-tip { border-left-color: #10b981; }
     .mf-callout-important { border-left-color: #8b5cf6; }
     .mf-callout-warning { border-left-color: #f59e0b; }
     .mf-callout-caution { border-left-color: #ef4444; }
-    .mf-callout-title { font-weight: 700; margin-bottom: 4px; }
+    .mf-callout-title { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 6px; }
+    .mf-callout-note .mf-callout-title { color: #3b82f6; }
+    .mf-callout-tip .mf-callout-title { color: #10b981; }
+    .mf-callout-important .mf-callout-title { color: #8b5cf6; }
+    .mf-callout-warning .mf-callout-title { color: #f59e0b; }
+    .mf-callout-caution .mf-callout-title { color: #ef4444; }
+    .hljs-keyword, .hljs-selector-tag, .hljs-meta .hljs-keyword { color: #8b5cf6; }
+    .hljs-string, .hljs-regexp, .hljs-template-tag, .hljs-addition { color: #10b981; }
+    .hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet { color: #f59e0b; }
+    .hljs-comment, .hljs-quote, .hljs-deletion { color: ${muted}; font-style: italic; }
+    .hljs-title, .hljs-title.function_, .hljs-function, .hljs-section { color: #3b82f6; }
+    .hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-class .hljs-title, .hljs-doctag { color: #0ea5e9; }
+    .hljs-variable, .hljs-template-variable, .hljs-params, .hljs-subst { color: #e11d48; }
+    .hljs-operator, .hljs-punctuation { color: ${muted}; }
+    .hljs-tag, .hljs-name, .hljs-selector-id, .hljs-selector-class { color: #ef4444; }
+    .hljs-attr, .hljs-attribute, .hljs-property, .hljs-meta { color: #06b6d4; }
+    .hljs-emphasis { font-style: italic; }
+    .hljs-strong { font-weight: 700; }
     mark { background: rgba(250, 204, 21, 0.35); color: inherit; padding: 0.05em 0.25em; border-radius: 3px; }
     kbd { font-family: inherit; font-size: 0.85em; padding: 1px 5px; border: 1px solid ${border}; border-radius: 4px; background: ${codeBg}; }
     ul[data-type="taskList"], ul.contains-task-list { list-style: none; padding-left: 0.25em; }

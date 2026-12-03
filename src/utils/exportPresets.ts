@@ -151,13 +151,7 @@ body.export-theme-academic .preview-scroller:not(.is-vertical-writing),
   font-style: italic;
 }
 `
-        : `
-body.export-theme-modern .preview-scroller:not(.is-vertical-writing),
-.export-theme-modern .md-preview {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
-  line-height: 1.75;
-}
-`;
+        : '';
 
   return `
 @page {

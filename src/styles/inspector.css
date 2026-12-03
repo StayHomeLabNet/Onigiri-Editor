@@ -1099,19 +1099,27 @@
 
 @media print {
   :root,
+  [data-theme],
   .app-shell,
   .preview-scroller {
+    color-scheme: light !important;
     --bg-app: #ffffff !important;
     --bg-panel: #ffffff !important;
+    --bg-elevated: #f8fafc !important;
     --bg-subtle: #f8fafc !important;
     --bg-hover: #f1f5f9 !important;
-    --bg-active: #e2e8f0 !important;
-    --fg-primary: #111827 !important;
-    --fg-secondary: #374151 !important;
-    --fg-muted: #6b7280 !important;
-    --border: #e5e7eb !important;
-    --border-strong: #d1d5db !important;
-    --code-bg: #f3f4f6 !important;
+    --bg-active: #eef2ff !important;
+    --fg-primary: #0f172a !important;
+    --fg-secondary: #475569 !important;
+    --fg-muted: #64748b !important;
+    --border: #e2e8f0 !important;
+    --border-strong: #cbd5e1 !important;
+    --accent: #6366f1 !important;
+    --accent-hover: #4f46e5 !important;
+    --accent-fg: #ffffff !important;
+    --code-bg: #f1f5f9 !important;
+    --code-fg: #be185d !important;
+    --pre-bg: #f8fafc !important;
   }
 
   .topbar,
