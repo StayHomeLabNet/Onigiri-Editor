@@ -127,6 +127,9 @@ export function useExportActions({
       const themedBody = `<div class="export-theme-${pageOpts.designTheme}">${htmlBody}</div>`;
       const full = exportStandaloneHtml(activeTab.title, themedBody, theme, combinedCss, {
         verticalWriting: Boolean(effectiveSettings.verticalWritingMode),
+        previewWidth: effectiveSettings.previewWidth,
+        previewFontSize: effectiveSettings.fontSize,
+        previewTheme: effectiveSettings.previewTheme,
       });
       const baseName = activeTab.title.replace(/\.(md|markdown|txt)$/i, '');
       const ok = await runWithHiddenNativeBrowser(() =>
@@ -142,6 +145,9 @@ export function useExportActions({
       effectiveSettings.previewSingleLineBreak,
       effectiveSettings.embedImagesOnHtmlExport,
       effectiveSettings.verticalWritingMode,
+      effectiveSettings.previewWidth,
+      effectiveSettings.fontSize,
+      effectiveSettings.previewTheme,
       theme,
       settings.customCss,
       settings.exportPageSettings,
@@ -222,7 +228,9 @@ export function useExportActions({
 
       setPrintMode('preview');
       requestAnimationFrame(() => {
-        window.print();
+        requestAnimationFrame(() => {
+          window.print();
+        });
       });
     },
     [settings.exportPageSettings, activeTab.title, setPrintMode]
