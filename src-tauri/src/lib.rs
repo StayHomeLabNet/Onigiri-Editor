@@ -3070,8 +3070,43 @@ fn read_project_config_bundle(
     read_project_config_bundle_impl(workspace_root.as_deref(), target_path.as_deref())
 }
 
+#[cfg(target_os = "windows")]
+fn configure_windows_webview_locale() {
+    let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
+    if existing.contains("--lang=") {
+        return;
+    }
+    let saved_locale = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .and_then(|dir| std::fs::read_to_string(dir.join("app.onigiri.markdown").join("app-locale.txt")).ok())
+        .map(|s| parse_locale_tag(&s).to_string())
+        .unwrap_or_else(|| detect_os_locale_impl().to_string());
+
+    let webview_lang = match saved_locale.as_str() {
+        "ja" => "ja",
+        "zh-CN" => "zh-CN",
+        "zh-TW" => "zh-TW",
+        "ko" => "ko",
+        "es" => "es",
+        "fr" => "fr",
+        "de" => "de",
+        _ => "en-US",
+    };
+    let next_args = if existing.trim().is_empty() {
+        format!("--lang={}", webview_lang)
+    } else {
+        format!("{} --lang={}", existing.trim(), webview_lang)
+    };
+    unsafe {
+        std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", next_args);
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    configure_windows_webview_locale();
+
     let mut initial_files = Vec::new();
     let mut seen = HashSet::new();
     for arg in std::env::args().skip(1) {
