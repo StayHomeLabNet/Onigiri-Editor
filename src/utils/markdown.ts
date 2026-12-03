@@ -1164,7 +1164,12 @@ export function exportStandaloneHtml(
   bodyHtml: string,
   theme: ThemeId,
   customCss: string,
-  options?: { verticalWriting?: boolean }
+  options?: {
+    verticalWriting?: boolean;
+    previewWidth?: number;
+    previewFontSize?: number;
+    previewTheme?: string;
+  }
 ): string {
   const isDark = theme === 'dark' || theme === 'midnight';
   const bg = theme === 'sepia' ? '#f8f2e4' : isDark ? '#0f172a' : '#ffffff';
@@ -1172,6 +1177,12 @@ export function exportStandaloneHtml(
   const muted = isDark ? '#94a3b8' : '#64748b';
   const border = isDark ? '#334155' : '#e2e8f0';
   const codeBg = isDark ? '#1e293b' : '#f1f5f9';
+  const maxW = Math.max(480, Math.min(1600, options?.previewWidth ?? 820));
+  const fontSizePx = Math.max(11, Math.min(28, options?.previewFontSize ?? 15));
+  const baseFont =
+    options?.previewTheme === 'academic'
+      ? "'Hiragino Mincho ProN', 'Yu Mincho', Georgia, 'Times New Roman', serif"
+      : "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', 'Noto Sans JP', 'Ubuntu', sans-serif";
   const isVertical = Boolean(options?.verticalWriting);
   const verticalCss = isVertical
     ? `
@@ -1195,10 +1206,11 @@ export function exportStandaloneHtml(
       padding: 40px 24px;
       background: ${bg};
       color: ${fg};
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', 'Noto Sans JP', 'Ubuntu', sans-serif;
+      font-family: ${baseFont};
+      font-size: ${fontSizePx}px;
       line-height: 1.75;
     }
-    .markdown-body { max-width: 820px; margin: 0 auto; }
+    .markdown-body { max-width: ${maxW}px; margin: 0 auto; }
     .markdown-body::after { content: ''; display: table; clear: both; }
     ruby { ruby-align: center; }
     rt { font-size: 0.55em; line-height: 1.1; }
@@ -1230,6 +1242,12 @@ export function exportStandaloneHtml(
     .mf-callout-important { border-left-color: #8b5cf6; }
     .mf-callout-warning { border-left-color: #f59e0b; }
     .mf-callout-caution { border-left-color: #ef4444; }
+    .mf-callout-title { font-weight: 700; margin-bottom: 4px; }
+    mark { background: rgba(250, 204, 21, 0.35); color: inherit; padding: 0.05em 0.25em; border-radius: 3px; }
+    kbd { font-family: inherit; font-size: 0.85em; padding: 1px 5px; border: 1px solid ${border}; border-radius: 4px; background: ${codeBg}; }
+    ul[data-type="taskList"], ul.contains-task-list { list-style: none; padding-left: 0.25em; }
+    .mermaid-diagram, .mf-mermaid-wrap { margin: 1.2em 0; text-align: center; }
+    .mermaid-diagram svg, .mf-mermaid-wrap svg { max-width: 100%; height: auto; }
     ${verticalCss}
     ${customCss}
   </style>

@@ -1098,6 +1098,22 @@
 }
 
 @media print {
+  :root,
+  .app-shell,
+  .preview-scroller {
+    --bg-app: #ffffff !important;
+    --bg-panel: #ffffff !important;
+    --bg-subtle: #f8fafc !important;
+    --bg-hover: #f1f5f9 !important;
+    --bg-active: #e2e8f0 !important;
+    --fg-primary: #111827 !important;
+    --fg-secondary: #374151 !important;
+    --fg-muted: #6b7280 !important;
+    --border: #e5e7eb !important;
+    --border-strong: #d1d5db !important;
+    --code-bg: #f3f4f6 !important;
+  }
+
   .topbar,
   .format-toolbar,
   .format-toolbar-wrap,
@@ -1116,6 +1132,11 @@
   .right-browser-pane,
   .mf-code-toolbar,
   .mf-mermaid-actions,
+  .mf-image-resize-handle,
+  .mf-image-resize-badge,
+  .mf-link-editor-popover,
+  .mf-ruby-editor-popover,
+  .mermaid-zoom-modal,
   .mf-image-caption,
   .side-compare-pane,
   .toast-banner,
@@ -1133,14 +1154,35 @@
   .center-stage,
   .panes-container,
   .preview-pane,
+  .preview-host-wrap,
   .preview-scroller {
+    display: block !important;
+    position: static !important;
     height: auto !important;
     min-height: 0 !important;
+    max-height: none !important;
     width: 100% !important;
     overflow: visible !important;
     padding: 0 !important;
+    margin: 0 !important;
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #111827 !important;
+  }
+
+  .preview-inner {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    --preview-zoom: 1 !important;
+  }
+
+  .preview-scroller.is-vertical-writing,
+  .preview-scroller.is-vertical-writing .preview-inner,
+  .preview-scroller.is-vertical-writing .mf-editable-preview-host,
+  .preview-scroller.is-vertical-writing .ProseMirror {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   .app-shell[data-print-mode='source'] .workspace-main {
