@@ -1427,6 +1427,7 @@ export function App() {
 
   // Sync native menu bar on locale, bar-visibility, editor-split, or recent history change
   useEffect(() => {
+    document.documentElement.lang = locale;
     if (hasSavedLocaleOnStartRef.current) {
       localStorage.setItem('onigiri-markdown.locale', locale);
     }

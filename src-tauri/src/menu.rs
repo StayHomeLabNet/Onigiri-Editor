@@ -2,7 +2,7 @@ use tauri::{
     menu::{
         CheckMenuItemBuilder, Menu, MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder,
     },
-    AppHandle, Emitter, Runtime,
+    AppHandle, Emitter, Manager, Runtime,
 };
 
 pub fn build_app_menu<R: Runtime>(
@@ -922,6 +922,10 @@ pub fn rebuild_app_menu(
     recent_files: Option<Vec<String>>,
     recent_folders: Option<Vec<String>>,
 ) -> Result<(), String> {
+    if let Ok(config_dir) = app.path().app_config_dir() {
+        let _ = std::fs::create_dir_all(&config_dir);
+        let _ = std::fs::write(config_dir.join("app-locale.txt"), locale.trim());
+    }
     let rf = recent_files.unwrap_or_default();
     let rd = recent_folders.unwrap_or_default();
     let menu = build_app_menu_with_state(
