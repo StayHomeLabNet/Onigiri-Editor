@@ -111,6 +111,18 @@ describe('Export Page Settings CSS builder', () => {
     expect(css).toContain('.export-theme-business');
   });
 
+  it('builds @page rules with inches when unit is in', () => {
+    const css = buildExportPageCss(
+      {
+        ...DEFAULT_EXPORT_PAGE_SETTINGS,
+        margin: 'wide',
+      },
+      'Test Doc',
+      'in'
+    );
+    expect(css).toContain('margin: 1.10in;');
+  });
+
   it('resolves print measurement unit (auto -> mm for Japanese, in for English) and formats labels', () => {
     expect(resolvePrintMeasurementUnit('auto', 'ja')).toBe('mm');
     expect(resolvePrintMeasurementUnit(undefined, 'ja')).toBe('mm');

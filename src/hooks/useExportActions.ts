@@ -3,9 +3,9 @@ import type React from 'react';
 import type { EditorHandle } from '../components/EditorPane';
 import type { DiagramExportNotifyKind } from '../components/PreviewPane';
 import type { Translations } from '../i18n/types';
-import type { DocumentTab, EditorSettings, ThemeId } from '../types';
+import type { DocumentTab, EditorSettings, Locale, ThemeId } from '../types';
 import { inlineLocalImagesInHtml } from '../utils/exportHelpers';
-import { buildExportPageCss, DEFAULT_EXPORT_PAGE_SETTINGS } from '../utils/exportPresets';
+import { buildExportPageCss, DEFAULT_EXPORT_PAGE_SETTINGS, resolvePrintMeasurementUnit } from '../utils/exportPresets';
 import { exportStandaloneHtml, htmlToMarkdown, renderMarkdownToHtml } from '../utils/markdown';
 import {
   saveBinaryExportFile,
@@ -16,6 +16,7 @@ import { buildRichClipboardPayload } from '../utils/richTextCopy';
 
 interface UseExportActionsParams {
   t: Translations;
+  locale: Locale;
   theme: ThemeId;
   activeTab: DocumentTab;
   sideTab: DocumentTab | null;
@@ -33,6 +34,7 @@ interface UseExportActionsParams {
 
 export function useExportActions({
   t,
+  locale,
   theme,
   activeTab,
   sideTab,
@@ -136,7 +138,11 @@ export function useExportActions({
         ...(settings.exportPageSettings ?? {}),
         ...(overridePageSettings ?? {}),
       };
-      const pageCss = buildExportPageCss(pageOpts, activeTab.title);
+      const pageCss = buildExportPageCss(
+        pageOpts,
+        activeTab.title,
+        resolvePrintMeasurementUnit(settings.printUnit, locale)
+      );
       const combinedCss = [pageCss, settings.customCss || ''].filter(Boolean).join('\n');
       const themedBody = `<div class="export-theme-${pageOpts.designTheme}">${htmlBody}</div>`;
       const full = exportStandaloneHtml(activeTab.title, themedBody, theme, combinedCss, {
@@ -165,6 +171,8 @@ export function useExportActions({
       theme,
       settings.customCss,
       settings.exportPageSettings,
+      settings.printUnit,
+      locale,
       runWithHiddenNativeBrowser,
       notify,
       t.toasts.exportedSuccess,
@@ -232,7 +240,11 @@ export function useExportActions({
         styleEl.id = styleId;
         document.head.appendChild(styleEl);
       }
-      styleEl.textContent = `@media print {\n${buildExportPageCss(pageOpts, activeTab.title)}\n}`;
+      styleEl.textContent = `@media print {\n${buildExportPageCss(
+        pageOpts,
+        activeTab.title,
+        resolvePrintMeasurementUnit(settings.printUnit, locale)
+      )}\n}`;
       document.body.classList.remove(
         'export-theme-modern',
         'export-theme-business',
@@ -247,7 +259,7 @@ export function useExportActions({
         });
       });
     },
-    [settings.exportPageSettings, activeTab.title, setPrintMode]
+    [settings.exportPageSettings, settings.printUnit, locale, activeTab.title, setPrintMode]
   );
 
   const handlePrintSource = useCallback(() => {

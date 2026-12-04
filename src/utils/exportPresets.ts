@@ -86,9 +86,22 @@ function escapeCssString(text: string): string {
  */
 export function buildExportPageCss(
   settings: ExportPageSettings,
-  docTitle?: string
+  docTitle?: string,
+  unit?: 'mm' | 'in'
 ): string {
-  const margin = MARGIN_MM[settings.margin] || '20mm';
+  const effectiveUnit = unit || 'mm';
+  const margin =
+    effectiveUnit === 'in'
+      ? settings.margin === 'narrow'
+        ? '0.47in'
+        : settings.margin === 'wide'
+          ? '1.10in'
+          : '0.79in'
+      : settings.margin === 'narrow'
+        ? '12mm'
+        : settings.margin === 'wide'
+          ? '28mm'
+          : '20mm';
   const sizeDecl = `${settings.paperSize} ${settings.orientation}`;
   const headerResolved = (settings.headerText || '').replace(/\{\{title\}\}/gi, docTitle || '').trim();
   const footerResolved = (settings.footerText || '').replace(/\{\{title\}\}/gi, docTitle || '').trim();

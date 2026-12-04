@@ -4116,6 +4116,7 @@ export function App() {
     handlePrintSource,
   } = useExportActions({
     t,
+    locale,
     theme,
     activeTab,
     sideTab,
