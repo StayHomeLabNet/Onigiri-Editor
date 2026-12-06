@@ -30,7 +30,7 @@ fn compile_apple_foundation_models_bridge() {
 
     let arch = "arm64";
     let deployment_target =
-        env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| "10.15".to_string());
+        env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| "11.0".to_string());
     let swift_target = format!("{}-apple-macos{}", arch, deployment_target);
 
     let sdk_path = Command::new("xcrun")
@@ -105,7 +105,7 @@ fn compile_apple_foundation_models_bridge() {
         let fm_framework = PathBuf::from(sdk)
             .join("System/Library/Frameworks/FoundationModels.framework");
         if fm_framework.exists() {
-            // Weak-link FoundationModels so the universal binary still launches on macOS 10.15 - 15.x
+            // Weak-link FoundationModels so the universal binary still launches on macOS 11.0 - 15.x
             println!("cargo:rustc-link-arg=-Wl,-weak_framework,FoundationModels");
         }
     }
