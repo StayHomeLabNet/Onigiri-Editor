@@ -1178,10 +1178,9 @@
   }
 
   .preview-inner {
-    max-width: none !important;
-    width: 100% !important;
-    margin: 0 !important;
-    --preview-zoom: 1 !important;
+    /* Keep the same max-width and --preview-zoom as the live preview.
+       Overriding them here made image widths and line wrapping differ on print. */
+    margin: 0 auto !important;
   }
 
   .preview-scroller.is-vertical-writing,

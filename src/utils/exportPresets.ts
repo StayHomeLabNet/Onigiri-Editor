@@ -65,7 +65,17 @@ export const DEFAULT_EXPORT_PAGE_SETTINGS: ExportPageSettings = {
   paperSize: 'A4',
   orientation: 'portrait',
   margin: 'normal',
+  customMargins: false,
+  marginTop: 20,
+  marginRight: 20,
+  marginBottom: 20,
+  marginLeft: 20,
   designTheme: 'modern',
+  contentScale: 100,
+  // Match the live Markdown preview's default 15.5px / 1.78 typography.
+  bodyFontSize: 11.625,
+  bodyLineHeight: 1.78,
+  contentMaxWidth: 0,
   showPageNumbers: true,
   headerText: '',
   footerText: '',
@@ -90,8 +100,11 @@ export function buildExportPageCss(
   unit?: 'mm' | 'in'
 ): string {
   const effectiveUnit = unit || 'mm';
-  const margin =
-    effectiveUnit === 'in'
+  const margin = settings.customMargins
+    ? effectiveUnit === 'in'
+      ? `${(settings.marginTop / 25.4).toFixed(2)}in ${(settings.marginRight / 25.4).toFixed(2)}in ${(settings.marginBottom / 25.4).toFixed(2)}in ${(settings.marginLeft / 25.4).toFixed(2)}in`
+      : `${settings.marginTop}mm ${settings.marginRight}mm ${settings.marginBottom}mm ${settings.marginLeft}mm`
+    : effectiveUnit === 'in'
       ? settings.margin === 'narrow'
         ? '0.47in'
         : settings.margin === 'wide'
@@ -173,5 +186,22 @@ body.export-theme-academic .preview-scroller:not(.is-vertical-writing),
   ${pageMarginBoxes.join('\n  ')}
 }
 ${themeCss}
+.export-theme-modern .md-preview,
+.export-theme-modern .markdown-body,
+.export-theme-business .md-preview,
+.export-theme-business .markdown-body,
+.export-theme-academic .md-preview,
+.export-theme-academic .markdown-body {
+  display: flow-root;
+  font-size: ${(settings.bodyFontSize * Math.max(50, Math.min(150, settings.contentScale)) / 100).toFixed(2)}pt;
+  line-height: ${settings.bodyLineHeight};
+  ${settings.contentMaxWidth > 0 ? `max-width: ${settings.contentMaxWidth}px; margin-left: auto; margin-right: auto;` : ''}
+}
+.export-theme-modern .md-preview h1,
+.export-theme-modern .markdown-body h1,
+.export-theme-business .md-preview h1,
+.export-theme-business .markdown-body h1,
+.export-theme-academic .md-preview h1,
+.export-theme-academic .markdown-body h1 { letter-spacing: -0.015em; }
 `;
 }

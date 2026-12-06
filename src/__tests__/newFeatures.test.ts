@@ -111,6 +111,27 @@ describe('Export Page Settings CSS builder', () => {
     expect(css).toContain('.export-theme-business');
   });
 
+  it('supports individual margins and document appearance controls', () => {
+    const css = buildExportPageCss({
+      ...DEFAULT_EXPORT_PAGE_SETTINGS,
+      customMargins: true,
+      marginTop: 10,
+      marginRight: 15,
+      marginBottom: 20,
+      marginLeft: 25,
+      contentScale: 85,
+      bodyFontSize: 12,
+      bodyLineHeight: 1.8,
+      contentMaxWidth: 720,
+    });
+    expect(css).toContain('margin: 10mm 15mm 20mm 25mm;');
+    expect(css).toContain('font-size: 10.20pt;');
+    expect(css).toContain('line-height: 1.8;');
+    expect(css).toContain('display: flow-root;');
+    expect(css).not.toContain('zoom: 0.85;');
+    expect(css).toContain('max-width: 720px;');
+  });
+
   it('builds @page rules with inches when unit is in', () => {
     const css = buildExportPageCss(
       {

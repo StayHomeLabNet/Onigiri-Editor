@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, FileCode, Printer, X } from 'lucide-react';
+import { ChevronDown, Download, FileCode, Minus, Plus, Printer, SlidersHorizontal, X } from 'lucide-react';
 import type {
   ExportDesignTheme,
   ExportMarginPreset,
@@ -43,6 +43,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
     ...DEFAULT_EXPORT_PAGE_SETTINGS,
     ...settings,
   });
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   if (!open) return null;
   const ja = locale === 'ja';
@@ -52,6 +53,12 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
     const next = { ...draft, [key]: value };
     setDraft(next);
     onSaveSettings(next);
+  };
+
+  const marginDisplayValue = (valueMm: number) =>
+    effectiveUnit === 'in' ? Math.round((valueMm / 25.4) * 100) / 100 : valueMm;
+  const updateMargin = (key: 'marginTop' | 'marginRight' | 'marginBottom' | 'marginLeft', value: number) => {
+    update(key, effectiveUnit === 'in' ? Math.round(value * 25.4 * 10) / 10 : value);
   };
 
   return (
@@ -134,6 +141,67 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
               </select>
             </label>
           </div>
+
+          <button
+            type="button"
+            className="export-opt-advanced-toggle"
+            onClick={() => setShowAdvanced((value) => !value)}
+          >
+            <SlidersHorizontal size={14} />
+            <span>{ja ? '詳細な見た目・倍率設定' : 'Advanced appearance & scale'}</span>
+            <ChevronDown size={14} className={showAdvanced ? 'is-rotated' : ''} />
+          </button>
+
+          {showAdvanced && (
+            <div className="export-opt-advanced">
+              <div className="export-opt-subtitle">
+                {ja ? '本文の表示' : 'Document appearance'}
+              </div>
+              <div className="export-opt-grid export-opt-grid-3">
+                <label className="export-opt-field">
+                  <span>{ja ? '出力倍率' : 'Scale'} ({draft.contentScale}%)</span>
+                  <div className="export-opt-stepper">
+                    <button type="button" aria-label={ja ? '倍率を下げる' : 'Decrease scale'} onClick={() => update('contentScale', Math.max(50, draft.contentScale - 5))}><Minus size={13} /></button>
+                    <input type="number" min={50} max={150} step={5} value={draft.contentScale} onChange={(e) => update('contentScale', Math.max(50, Math.min(150, Number(e.target.value) || 100)))} />
+                    <button type="button" aria-label={ja ? '倍率を上げる' : 'Increase scale'} onClick={() => update('contentScale', Math.min(150, draft.contentScale + 5))}><Plus size={13} /></button>
+                  </div>
+                </label>
+                <label className="export-opt-field">
+                  <span>{ja ? '本文サイズ' : 'Body size'} (pt)</span>
+                  <input type="number" min={8} max={28} step={0.5} value={draft.bodyFontSize} onChange={(e) => update('bodyFontSize', Math.max(8, Math.min(28, Number(e.target.value) || 11)))} />
+                </label>
+                <label className="export-opt-field">
+                  <span>{ja ? '行間' : 'Line height'}</span>
+                  <input type="number" min={1} max={3} step={0.05} value={draft.bodyLineHeight} onChange={(e) => update('bodyLineHeight', Math.max(1, Math.min(3, Number(e.target.value) || 1.65)))} />
+                </label>
+              </div>
+
+              <label className="export-opt-field">
+                <span>{ja ? '本文の最大幅（0 = 用紙幅いっぱい）' : 'Content max width (0 = full printable width)'} (px)</span>
+                <input type="number" min={0} max={1600} step={10} value={draft.contentMaxWidth} onChange={(e) => update('contentMaxWidth', Math.max(0, Math.min(1600, Number(e.target.value) || 0)))} />
+              </label>
+
+              <label className="export-opt-checkbox">
+                <input type="checkbox" checked={draft.customMargins} onChange={(e) => update('customMargins', e.target.checked)} />
+                <span>{ja ? '上下左右の余白を個別に指定する' : 'Set top, right, bottom and left margins individually'}</span>
+              </label>
+              {draft.customMargins && (
+                <div className="export-opt-grid export-opt-grid-4">
+                  {([
+                    ['marginTop', ja ? '上' : 'Top'],
+                    ['marginRight', ja ? '右' : 'Right'],
+                    ['marginBottom', ja ? '下' : 'Bottom'],
+                    ['marginLeft', ja ? '左' : 'Left'],
+                  ] as const).map(([key, label]) => (
+                    <label className="export-opt-field" key={key}>
+                      <span>{label} ({effectiveUnit})</span>
+                      <input type="number" min={0} max={100} step={effectiveUnit === 'in' ? 0.05 : 1} value={marginDisplayValue(draft[key])} onChange={(e) => updateMargin(key, Math.max(0, Math.min(100, Number(e.target.value) || 0)))} />
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <label className="export-opt-checkbox">
             <input
