@@ -10,6 +10,7 @@ import { exportStandaloneHtml, htmlToMarkdown, renderMarkdownToHtml } from '../u
 import {
   saveBinaryExportFile,
   saveExportFile,
+  printCurrentWindow,
   writeClipboardText,
 } from '../utils/platform';
 import { buildRichClipboardPayload } from '../utils/richTextCopy';
@@ -219,7 +220,7 @@ export function useExportActions({
   );
 
   const handleExportPdf = useCallback(
-    (overridePageSettings?: typeof DEFAULT_EXPORT_PAGE_SETTINGS) => {
+    async (overridePageSettings?: typeof DEFAULT_EXPORT_PAGE_SETTINGS) => {
       const pageOpts = {
         ...DEFAULT_EXPORT_PAGE_SETTINGS,
         ...(settings.exportPageSettings ?? {}),
@@ -243,21 +244,25 @@ export function useExportActions({
       setPrintMode('preview');
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          window.print();
+          void printCurrentWindow().catch((err) => {
+            notify(`${t.toasts.errorPrefix} ${formatErrorMessage(err)}`);
+          }).finally(() => setPrintMode('preview'));
         });
       });
     },
-    [settings.exportPageSettings, activeTab.title, setPrintMode]
+    [settings.exportPageSettings, activeTab.title, setPrintMode, notify, t.toasts.errorPrefix, formatErrorMessage]
   );
 
   const handlePrintSource = useCallback(() => {
     setPrintMode('source');
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        window.print();
+        void printCurrentWindow().catch((err) => {
+          notify(`${t.toasts.errorPrefix} ${formatErrorMessage(err)}`);
+        }).finally(() => setPrintMode('preview'));
       });
     });
-  }, [setPrintMode]);
+  }, [setPrintMode, notify, t.toasts.errorPrefix, formatErrorMessage]);
 
   return {
     handleCopyRichText,

@@ -19,6 +19,10 @@ use std::sync::Mutex;
 use tauri::{Emitter, Manager, Runtime, State};
 use walkdir::WalkDir;
 
+#[cfg(target_os = "macos")]
+#[link(name = "AppKit", kind = "framework")]
+extern "C" {}
+
 struct OpenedFilesState(Mutex<Vec<String>>);
 
 struct GlobalHotkeyState(Mutex<Option<String>>);
@@ -148,6 +152,52 @@ fn create_new_window(
     file_path: Option<String>,
 ) -> Result<String, String> {
     create_new_window_impl(&app, workspace_root, file_path)
+}
+
+/// Opens the native print panel for the requested Tauri window.
+/// WKWebView's `window.print()` can return without showing anything in Tauri.
+#[tauri::command]
+fn print_window<R: Runtime>(app: tauri::AppHandle<R>, label: Option<String>) -> Result<(), String> {
+    let window = label
+        .as_deref()
+        .and_then(|value| app.get_webview_window(value))
+        .or_else(|| {
+            focused_or_primary_window_label(&app).and_then(|value| app.get_webview_window(&value))
+        })
+        .ok_or_else(|| "No active editor window is available for printing".to_string())?;
+
+    #[cfg(target_os = "macos")]
+    {
+        use objc2::msg_send;
+        use objc2::runtime::AnyObject;
+
+        window
+            .with_webview(|pwv| unsafe {
+                let web_view = pwv.inner() as *mut AnyObject;
+                if web_view.is_null() {
+                    return;
+                }
+                let print_info: *mut AnyObject =
+                    msg_send![objc2::class!(NSPrintInfo), sharedPrintInfo];
+                if print_info.is_null() {
+                    return;
+                }
+                let operation: *mut AnyObject =
+                    msg_send![web_view, printOperationWithPrintInfo: print_info];
+                if operation.is_null() {
+                    return;
+                }
+                let _: bool = msg_send![operation, runOperation];
+            })
+            .map_err(|err| format!("Failed to open the macOS print panel: {}", err))?;
+        return Ok(());
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = window;
+        Err("Native printing is not implemented on this platform".to_string())
+    }
 }
 
 #[tauri::command]
@@ -3297,6 +3347,7 @@ pub fn run() {
             clear_app_caches,
             reset_window_state,
             create_new_window,
+            print_window,
             import_external_files_to_workspace_dir
         ])
         .build(tauri::generate_context!())
