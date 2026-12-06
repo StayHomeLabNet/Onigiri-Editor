@@ -58,6 +58,19 @@ export function isMacOs(): boolean {
   return getHostOs() === 'macos';
 }
 
+/** Opens the host print panel when running in the desktop app. */
+export async function printCurrentWindow(): Promise<void> {
+  if (!isTauri()) {
+    window.print();
+    return;
+  }
+  const [{ invoke }, { getCurrentWindow }] = await Promise.all([
+    import('@tauri-apps/api/core'),
+    import('@tauri-apps/api/window'),
+  ]);
+  await invoke('print_window', { label: getCurrentWindow().label });
+}
+
 export function formatShortcut(shortcut: string): string {
   if (isMacOs()) return shortcut;
   const spaced = shortcut.includes(' + ');
