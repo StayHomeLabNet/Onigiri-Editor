@@ -60,7 +60,10 @@ export function isMacOs(): boolean {
 
 /** Opens the host print panel when running in the desktop app. */
 export async function printCurrentWindow(): Promise<void> {
-  if (!isTauri()) {
+  // WKWebView on macOS needs the native AppKit print operation. WebView2
+  // (Windows) and WebKitGTK (Linux) expose a working window.print() dialog,
+  // and must not call the macOS-only Tauri command.
+  if (!isTauri() || getHostOs() !== 'macos') {
     window.print();
     return;
   }
