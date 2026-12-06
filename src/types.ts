@@ -371,7 +371,16 @@ export interface ExportPageSettings {
   paperSize: ExportPaperSize;
   orientation: ExportOrientation;
   margin: ExportMarginPreset;
+  customMargins: boolean;
+  marginTop: number;
+  marginRight: number;
+  marginBottom: number;
+  marginLeft: number;
   designTheme: ExportDesignTheme;
+  contentScale: number;
+  bodyFontSize: number;
+  bodyLineHeight: number;
+  contentMaxWidth: number;
   showPageNumbers: boolean;
   headerText: string;
   footerText: string;
