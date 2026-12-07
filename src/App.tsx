@@ -302,7 +302,12 @@ import { useAppUpdates } from './hooks/useAppUpdates';
 import { useHarness } from './hooks/useHarness';
 import { useProjectServer } from './hooks/useProjectServer';
 
-const ONLINE_MANUAL_URL = 'https://stayhomelab.net/help/onigiri-editor/';
+const ONLINE_MANUAL_URL_JA = 'https://stayhomelab.net/help/onigiri-editor/';
+const ONLINE_MANUAL_URL_EN = 'https://stayhomelab.net/en/help/onigiri-editor/';
+
+function getOnlineManualUrl(locale: Locale): string {
+  return locale === 'ja' ? ONLINE_MANUAL_URL_JA : ONLINE_MANUAL_URL_EN;
+}
 
 const DEFAULT_SETTINGS: EditorSettings = {
   fontSize: 15,
@@ -5051,10 +5056,10 @@ export function App() {
   );
 
   const handleOpenOnlineManual = useCallback(() => {
-    void openInExternalBrowser(ONLINE_MANUAL_URL).catch((err) => {
+    void openInExternalBrowser(getOnlineManualUrl(locale)).catch((err) => {
       notify(`${t.toasts.errorPrefix} ${formatErrorMessage(err)}`);
     });
-  }, [notify, t.toasts.errorPrefix]);
+  }, [locale, notify, t.toasts.errorPrefix]);
 
   const openSettingsModal = useCallback((tab: SettingsTab = 'general') => {
     setSettingsInitialTab(tab);
