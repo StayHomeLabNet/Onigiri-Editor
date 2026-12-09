@@ -10,9 +10,11 @@ import {
 } from '../utils/markdownTable';
 import {
   buildExportPageCss,
+  buildExportPrintStyleSheet,
   DEFAULT_EXPORT_PAGE_SETTINGS,
   formatMarginOptionLabel,
   formatPaperSizeOptionLabel,
+  resolveExportMarginsMm,
   resolvePrintMeasurementUnit,
 } from '../utils/exportPresets';
 import { splitTooltipAndShortcut } from '../components/TooltipLayer';
@@ -155,6 +157,36 @@ describe('Export Page Settings CSS builder', () => {
     expect(formatPaperSizeOptionLabel('A4', 'in')).toBe('A4 (8.27 × 11.69 in)');
     expect(formatMarginOptionLabel('normal', 'mm', 'ja')).toBe('標準 (20 mm)');
     expect(formatMarginOptionLabel('narrow', 'in', 'en')).toBe('Narrow (0.47 in)');
+  });
+
+  it('builds print stylesheet with top-level @page and resolves margins in mm', () => {
+    const css = buildExportPrintStyleSheet({
+      ...DEFAULT_EXPORT_PAGE_SETTINGS,
+      margin: 'narrow',
+    });
+    expect(css.trimStart().startsWith('@page {')).toBe(true);
+    expect(css).toContain('margin: 12mm;');
+    expect(css).toContain('@media print {');
+
+    expect(
+      resolveExportMarginsMm({
+        ...DEFAULT_EXPORT_PAGE_SETTINGS,
+        margin: 'narrow',
+        customMargins: false,
+      })
+    ).toEqual({ top: 12, right: 12, bottom: 12, left: 12 });
+
+    expect(
+      resolveExportMarginsMm({
+        ...DEFAULT_EXPORT_PAGE_SETTINGS,
+        margin: 'narrow',
+        customMargins: true,
+        marginTop: 5,
+        marginRight: 10,
+        marginBottom: 15,
+        marginLeft: 20,
+      })
+    ).toEqual({ top: 5, right: 10, bottom: 15, left: 20 });
   });
 });
 

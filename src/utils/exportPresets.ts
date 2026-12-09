@@ -91,10 +91,25 @@ function escapeCssString(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ');
 }
 
-/**
- * Generates `@page` and design-theme CSS rules for HTML export and PDF printing.
- */
-export function buildExportPageCss(
+export function resolveExportMarginsMm(settings: ExportPageSettings): {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+} {
+  if (settings.customMargins) {
+    return {
+      top: settings.marginTop,
+      right: settings.marginRight,
+      bottom: settings.marginBottom,
+      left: settings.marginLeft,
+    };
+  }
+  const presetMm = settings.margin === 'narrow' ? 12 : settings.margin === 'wide' ? 28 : 20;
+  return { top: presetMm, right: presetMm, bottom: presetMm, left: presetMm };
+}
+
+function buildPageRuleCss(
   settings: ExportPageSettings,
   docTitle?: string,
   unit?: 'mm' | 'in'
@@ -135,6 +150,15 @@ export function buildExportPageCss(
       `@bottom-right { content: counter(page) " / " counter(pages); font-size: 9pt; color: #64748b; }`
     );
   }
+
+  return `@page {
+  size: ${sizeDecl};
+  margin: ${margin};
+  ${pageMarginBoxes.join('\n  ')}
+}`;
+}
+
+function buildBodyThemeCss(settings: ExportPageSettings): string {
 
   const themeCss =
     settings.designTheme === 'business'
@@ -180,11 +204,6 @@ body.export-theme-academic .preview-scroller:not(.is-vertical-writing),
         : '';
 
   return `
-@page {
-  size: ${sizeDecl};
-  margin: ${margin};
-  ${pageMarginBoxes.join('\n  ')}
-}
 ${themeCss}
 .export-theme-modern .md-preview,
 .export-theme-modern .markdown-body,
@@ -204,4 +223,27 @@ ${themeCss}
 .export-theme-academic .md-preview h1,
 .export-theme-academic .markdown-body h1 { letter-spacing: -0.015em; }
 `;
+}
+
+/**
+ * Generates `@page` and design-theme CSS rules for HTML export and PDF printing.
+ */
+export function buildExportPageCss(
+  settings: ExportPageSettings,
+  docTitle?: string,
+  unit?: 'mm' | 'in'
+): string {
+  return `\n${buildPageRuleCss(settings, docTitle, unit)}\n${buildBodyThemeCss(settings)}`;
+}
+
+/**
+ * Generates a print stylesheet with top-level `@page` (required by CSS Paged Media / WebKit)
+ * and `@media print` scoped body/theme rules so screen preview is unaffected.
+ */
+export function buildExportPrintStyleSheet(
+  settings: ExportPageSettings,
+  docTitle?: string,
+  unit?: 'mm' | 'in'
+): string {
+  return `${buildPageRuleCss(settings, docTitle, unit)}\n@media print {\n${buildBodyThemeCss(settings)}\n}`;
 }

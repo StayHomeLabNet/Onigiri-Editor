@@ -51,8 +51,17 @@ export function isMacOs(): boolean {
   return getHostOs() === 'macos';
 }
 
+export interface NativePrintOptions {
+  paperSize: 'A4' | 'Letter' | 'B5';
+  orientation: 'portrait' | 'landscape';
+  marginTopMm: number;
+  marginRightMm: number;
+  marginBottomMm: number;
+  marginLeftMm: number;
+}
+
 /** Opens the host print panel when running in the desktop app. */
-export async function printCurrentWindow(): Promise<void> {
+export async function printCurrentWindow(options?: NativePrintOptions): Promise<void> {
   // WKWebView on macOS needs the native AppKit print operation. WebView2
   // (Windows) and WebKitGTK (Linux) expose a working window.print() dialog,
   // and must not call the macOS-only Tauri command.
@@ -64,7 +73,7 @@ export async function printCurrentWindow(): Promise<void> {
     import('@tauri-apps/api/core'),
     import('@tauri-apps/api/window'),
   ]);
-  await invoke('print_window', { label: getCurrentWindow().label });
+  await invoke('print_window', { label: getCurrentWindow().label, options: options ?? null });
 }
 
 export function formatShortcut(shortcut: string): string {
