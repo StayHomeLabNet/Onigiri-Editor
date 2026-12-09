@@ -155,10 +155,26 @@ fn create_new_window(
     create_new_window_impl(&app, workspace_root, file_path)
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[allow(dead_code)]
+struct PrintWindowOptions {
+    paper_size: String,
+    orientation: String,
+    margin_top_mm: f64,
+    margin_right_mm: f64,
+    margin_bottom_mm: f64,
+    margin_left_mm: f64,
+}
+
 /// Opens the native print panel for the requested Tauri window.
 /// WKWebView's `window.print()` can return without showing anything in Tauri.
 #[tauri::command]
-fn print_window<R: Runtime>(app: tauri::AppHandle<R>, label: Option<String>) -> Result<(), String> {
+fn print_window<R: Runtime>(
+    app: tauri::AppHandle<R>,
+    label: Option<String>,
+    options: Option<PrintWindowOptions>,
+) -> Result<(), String> {
     let window = label
         .as_deref()
         .and_then(|value| app.get_webview_window(value))
@@ -169,26 +185,64 @@ fn print_window<R: Runtime>(app: tauri::AppHandle<R>, label: Option<String>) -> 
 
     #[cfg(target_os = "macos")]
     {
-        use objc2::msg_send;
         use objc2::runtime::AnyObject;
+        use objc2::{msg_send, Encode, Encoding};
+
+        #[repr(C)]
+        #[derive(Copy, Clone)]
+        struct PrintSize {
+            width: f64,
+            height: f64,
+        }
+
+        unsafe impl Encode for PrintSize {
+            const ENCODING: Encoding =
+                Encoding::Struct("CGSize", &[f64::ENCODING, f64::ENCODING]);
+        }
+
+        let mm_to_pt = |mm: f64| -> f64 { mm.clamp(0.0, 100.0) * 72.0 / 25.4 };
 
         window
-            .with_webview(|pwv| unsafe {
+            .with_webview(move |pwv| unsafe {
                 let web_view = pwv.inner() as *mut AnyObject;
                 if web_view.is_null() {
                     return;
                 }
-                let print_info: *mut AnyObject =
+                let shared_print_info: *mut AnyObject =
                     msg_send![objc2::class!(NSPrintInfo), sharedPrintInfo];
+                if shared_print_info.is_null() {
+                    return;
+                }
+                let print_info: *mut AnyObject = msg_send![shared_print_info, copy];
                 if print_info.is_null() {
                     return;
                 }
+
+                if let Some(ref opts) = options {
+                    let (w_mm, h_mm) = match opts.paper_size.as_str() {
+                        "Letter" => (215.9_f64, 279.4_f64),
+                        "B5" => (176.0_f64, 250.0_f64),
+                        _ => (210.0_f64, 297.0_f64),
+                    };
+                    let paper_size = PrintSize {
+                        width: w_mm * 72.0 / 25.4,
+                        height: h_mm * 72.0 / 25.4,
+                    };
+                    let _: () = msg_send![print_info, setPaperSize: paper_size];
+                    let orientation: isize = if opts.orientation == "landscape" { 1 } else { 0 };
+                    let _: () = msg_send![print_info, setOrientation: orientation];
+                    let _: () = msg_send![print_info, setTopMargin: mm_to_pt(opts.margin_top_mm)];
+                    let _: () = msg_send![print_info, setRightMargin: mm_to_pt(opts.margin_right_mm)];
+                    let _: () = msg_send![print_info, setBottomMargin: mm_to_pt(opts.margin_bottom_mm)];
+                    let _: () = msg_send![print_info, setLeftMargin: mm_to_pt(opts.margin_left_mm)];
+                }
+
                 let operation: *mut AnyObject =
                     msg_send![web_view, printOperationWithPrintInfo: print_info];
-                if operation.is_null() {
-                    return;
+                if !operation.is_null() {
+                    let _: bool = msg_send![operation, runOperation];
                 }
-                let _: bool = msg_send![operation, runOperation];
+                let _: () = msg_send![print_info, release];
             })
             .map_err(|err| format!("Failed to open the macOS print panel: {}", err))?;
         return Ok(());
@@ -196,7 +250,7 @@ fn print_window<R: Runtime>(app: tauri::AppHandle<R>, label: Option<String>) -> 
 
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = window;
+        let _ = (window, options);
         Err("Native printing is not implemented on this platform".to_string())
     }
 }

@@ -5,7 +5,13 @@ import type { DiagramExportNotifyKind } from '../components/PreviewPane';
 import type { Translations } from '../i18n/types';
 import type { DocumentTab, EditorSettings, Locale, ThemeId } from '../types';
 import { inlineLocalImagesInHtml } from '../utils/exportHelpers';
-import { buildExportPageCss, DEFAULT_EXPORT_PAGE_SETTINGS, resolvePrintMeasurementUnit } from '../utils/exportPresets';
+import {
+  buildExportPageCss,
+  buildExportPrintStyleSheet,
+  DEFAULT_EXPORT_PAGE_SETTINGS,
+  resolveExportMarginsMm,
+  resolvePrintMeasurementUnit,
+} from '../utils/exportPresets';
 import { exportStandaloneHtml, htmlToMarkdown, renderMarkdownToHtml } from '../utils/markdown';
 import {
   saveBinaryExportFile,
@@ -241,11 +247,11 @@ export function useExportActions({
         styleEl.id = styleId;
         document.head.appendChild(styleEl);
       }
-      styleEl.textContent = `@media print {\n${buildExportPageCss(
+      styleEl.textContent = buildExportPrintStyleSheet(
         pageOpts,
         activeTab.title,
         resolvePrintMeasurementUnit(settings.printUnit, locale)
-      )}\n}`;
+      );
       document.body.classList.remove(
         'export-theme-modern',
         'export-theme-business',
@@ -253,12 +259,22 @@ export function useExportActions({
       );
       document.body.classList.add(`export-theme-${pageOpts.designTheme}`);
 
+      const margins = resolveExportMarginsMm(pageOpts);
       setPrintMode('preview');
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          void printCurrentWindow().catch((err) => {
-            notify(`${t.toasts.errorPrefix} ${formatErrorMessage(err)}`);
-          }).finally(() => setPrintMode('preview'));
+          void printCurrentWindow({
+            paperSize: pageOpts.paperSize,
+            orientation: pageOpts.orientation,
+            marginTopMm: margins.top,
+            marginRightMm: margins.right,
+            marginBottomMm: margins.bottom,
+            marginLeftMm: margins.left,
+          })
+            .catch((err) => {
+              notify(`${t.toasts.errorPrefix} ${formatErrorMessage(err)}`);
+            })
+            .finally(() => setPrintMode('preview'));
         });
       });
     },

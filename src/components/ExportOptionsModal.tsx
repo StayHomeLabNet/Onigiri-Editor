@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, Download, FileCode, Minus, Plus, Printer, SlidersHorizontal, X } from 'lucide-react';
 import type {
   ExportDesignTheme,
@@ -44,6 +44,15 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
     ...settings,
   });
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setDraft({
+        ...DEFAULT_EXPORT_PAGE_SETTINGS,
+        ...settings,
+      });
+    }
+  }, [open, settings]);
 
   if (!open) return null;
   const ja = locale === 'ja';
@@ -133,7 +142,21 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
               <span>{ja ? '余白' : 'Page Margins'}</span>
               <select
                 value={draft.margin}
-                onChange={(e) => update('margin', e.target.value as ExportMarginPreset)}
+                onChange={(e) => {
+                  const preset = e.target.value as ExportMarginPreset;
+                  const presetMm = preset === 'narrow' ? 12 : preset === 'wide' ? 28 : 20;
+                  const next: ExportPageSettings = {
+                    ...draft,
+                    margin: preset,
+                    customMargins: false,
+                    marginTop: presetMm,
+                    marginRight: presetMm,
+                    marginBottom: presetMm,
+                    marginLeft: presetMm,
+                  };
+                  setDraft(next);
+                  onSaveSettings(next);
+                }}
               >
                 <option value="narrow">{formatMarginOptionLabel('narrow', effectiveUnit, locale)}</option>
                 <option value="normal">{formatMarginOptionLabel('normal', effectiveUnit, locale)}</option>
