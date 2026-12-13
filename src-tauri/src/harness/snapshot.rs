@@ -368,6 +368,44 @@ pub fn revert_turn_changes(
     Ok(reverted_paths)
 }
 
+pub fn revert_single_file(
+    snapshots_root: &Path,
+    snapshot_id: &str,
+    target_file_path: &str,
+) -> Result<String, String> {
+    let manifest = load_manifest(snapshots_root, snapshot_id)?;
+    let root_path = Path::new(&manifest.workspace_root);
+    let target_norm = normalize_compare_path(target_file_path);
+
+    let matched_rel = manifest
+        .tracked_post_files
+        .iter()
+        .find(|rel| {
+            let full = root_path.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+            let full_norm = normalize_compare_path(&full.to_string_lossy());
+            full_norm == target_norm || normalize_compare_path(rel) == target_norm
+        })
+        .cloned()
+        .ok_or_else(|| format!("File '{}' was not tracked in snapshot '{}'.", target_file_path, snapshot_id))?;
+
+    let target = root_path.join(matched_rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+    if let Some(pre) = manifest.pre_existing_files.get(&matched_rel) {
+        let bytes = load_blob(snapshots_root, &pre.sha256).ok_or_else(|| {
+            format!("Backup blob missing for '{}' (sha {})", matched_rel, pre.sha256)
+        })?;
+        if let Some(parent) = target.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        fs::write(&target, bytes)
+            .map_err(|e| format!("Failed to restore '{}': {}", matched_rel, e))?;
+    } else if target.exists() {
+        fs::remove_file(&target)
+            .map_err(|e| format!("Failed to remove added file '{}': {}", matched_rel, e))?;
+    }
+
+    Ok(target.to_string_lossy().to_string())
+}
+
 pub fn detect_git_branch(workspace_root: &str) -> Option<String> {
     let root = Path::new(workspace_root);
     let head_path = root.join(".git").join("HEAD");
@@ -638,6 +676,45 @@ mod tests {
         assert_eq!(reverted.len(), 2);
         assert_eq!(fs::read_to_string(ws.join("note.md")).unwrap(), "# Title\nHello\n");
         assert!(!ws.join("new.md").exists());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn revert_single_file_restores_only_target() {
+        let tmp = std::env::temp_dir().join(format!(
+            "onigiri_harness_single_rev_{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&tmp);
+        let ws = tmp.join("ws");
+        let snaps = tmp.join("snaps");
+        fs::create_dir_all(&ws).unwrap();
+
+        fs::write(ws.join("a.md"), "A1\n").unwrap();
+        fs::write(ws.join("b.md"), "B1\n").unwrap();
+        let mut manifest = capture_baseline_snapshot(
+            &snaps,
+            "snap-single",
+            &ws.to_string_lossy(),
+            2000,
+        )
+        .unwrap();
+
+        fs::write(ws.join("a.md"), "A2\n").unwrap();
+        fs::write(ws.join("b.md"), "B2\n").unwrap();
+        let (changes, _) = compute_turn_changes(&snaps, &mut manifest, &[]);
+        assert_eq!(changes.len(), 2);
+
+        let restored = revert_single_file(
+            &snaps,
+            "snap-single",
+            &ws.join("a.md").to_string_lossy(),
+        )
+        .unwrap();
+        assert!(restored.ends_with("a.md"));
+        assert_eq!(fs::read_to_string(ws.join("a.md")).unwrap(), "A1\n");
+        assert_eq!(fs::read_to_string(ws.join("b.md")).unwrap(), "B2\n");
 
         let _ = fs::remove_dir_all(&tmp);
     }

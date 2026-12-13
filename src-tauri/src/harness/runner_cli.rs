@@ -33,6 +33,9 @@ pub struct CliTurnOutcome {
     pub final_text: String,
     pub model_used: String,
     pub new_session_id: Option<String>,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub duration_ms: u64,
 }
 
 fn now_ms() -> u64 {
@@ -550,6 +553,9 @@ async fn run_harness_cli_process(
                         content: assistant_text.clone(),
                         model: Some(ctx.model.clone()),
                         streaming: true,
+                        input_tokens: 0,
+                        output_tokens: 0,
+                        duration_ms: 0,
                         timestamp: now_ms(),
                     },
                 );
@@ -688,6 +694,9 @@ async fn run_harness_cli_process(
                                                 content: assistant_text.clone(),
                                                 model: Some(ctx.model.clone()),
                                                 streaming: true,
+                                                input_tokens: 0,
+                                                output_tokens: 0,
+                                                duration_ms: 0,
                                                 timestamp: now_ms(),
                                             },
                                         );
@@ -822,6 +831,9 @@ async fn run_harness_cli_process(
                                                         content: assistant_text.clone(),
                                                         model: Some(ctx.model.clone()),
                                                         streaming: true,
+                                                        input_tokens: 0,
+                                                        output_tokens: 0,
+                                                        duration_ms: 0,
                                                         timestamp: now_ms(),
                                                     },
                                                 );
@@ -1023,6 +1035,7 @@ async fn run_harness_cli_process(
         return Err(err_msg);
     }
 
+    let dur_ms = started.elapsed().as_millis() as u64;
     if !assistant_text.trim().is_empty() {
         emit_entry(
             &ctx.app,
@@ -1034,6 +1047,9 @@ async fn run_harness_cli_process(
                 content: assistant_text.clone(),
                 model: Some(ctx.model.clone()),
                 streaming: false,
+                input_tokens: 0,
+                output_tokens: 0,
+                duration_ms: dur_ms,
                 timestamp: now_ms(),
             },
         );
@@ -1043,5 +1059,8 @@ async fn run_harness_cli_process(
         final_text: assistant_text,
         model_used: ctx.model.clone(),
         new_session_id: detected_session_id,
+        input_tokens: 0,
+        output_tokens: 0,
+        duration_ms: dur_ms,
     })
 }

@@ -4,14 +4,20 @@ import {
   CalendarClock,
   Check,
   CornerUpLeft,
+  Download,
   Edit3,
   ExternalLink,
   GitBranch,
   GitFork,
   GitPullRequest,
+  Minimize2,
+  MoreHorizontal,
   Pin,
   Play,
+  Plug,
   Plus,
+  ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
@@ -21,9 +27,13 @@ import type {
   AiProviderConfig,
   AiProviderId,
   EditorSettings,
+  HarnessCommandPolicy,
+  HarnessMcpServerConfig,
+  HarnessMcpToolInfo,
   HarnessPermissionMode,
   HarnessQueuedMessage,
   HarnessScheduledTask,
+  HarnessSkillItem,
   HarnessThread,
   HarnessTimelineEntry,
   HarnessWorktreeInfo,
@@ -34,6 +44,13 @@ import type {
   TurnChangedFile,
   WorkspaceEntry,
 } from '../../types';
+import {
+  DEFAULT_COMMAND_ALLOW_PREFIXES,
+  DEFAULT_COMMAND_DENY_PATTERNS,
+  estimateThreadTokens,
+  exportThreadToMarkdown,
+  formatTokenCount,
+} from '../../utils/harnessHelpers';
 import { browserClose, openInExternalBrowser } from '../../utils/platform';
 import { HarnessComposer, type AttachedImageItem } from './HarnessComposer';
 import { HarnessWorkbenchPane, type WorkbenchTabId } from './HarnessWorkbenchPane';
@@ -51,6 +68,7 @@ interface HarnessWorkspaceProps {
   workspaceEntries: WorkspaceEntry[];
   activeEditorFilePath?: string | null;
   activeEditorFileTitle?: string;
+  activeEditorSelection?: string;
   showSidebar: boolean;
   showWorkbench: boolean;
   onShowWorkbenchChange: (show: boolean) => void;
@@ -60,6 +78,13 @@ interface HarnessWorkspaceProps {
   activeQueue?: HarnessQueuedMessage[];
   queuedByThread?: Record<string, HarnessQueuedMessage[]>;
   schedules?: HarnessScheduledTask[];
+  commandPolicy?: HarnessCommandPolicy;
+  onUpdateCommandPolicy?: (next: HarnessCommandPolicy) => void;
+  onAddCommandAllowPrefix?: (prefix: string) => void;
+  mcpServers?: HarnessMcpServerConfig[];
+  onSaveMcpServers?: (next: HarnessMcpServerConfig[]) => void;
+  onTestMcpServer?: (server: HarnessMcpServerConfig) => Promise<HarnessMcpToolInfo[]>;
+  skills?: HarnessSkillItem[];
   capabilities: AiCapabilities | null;
   initialDraft?: string;
   onClearInitialDraft?: () => void;
@@ -154,7 +179,10 @@ interface HarnessWorkspaceProps {
   ) => Promise<void>;
   onAcceptTurn: (threadId: string, diffEntryId: string) => Promise<void>;
   onRevertTurn: (threadId: string, diffEntryId: string) => Promise<string[]>;
+  onRevertSingleFile?: (threadId: string, diffEntryId: string, filePath: string) => Promise<string>;
+  onCompactThread?: (threadId: string) => Promise<HarnessThread>;
   onOpenFileInEditor: (filePath: string) => void;
+  onInsertCodeToEditor?: (code: string) => void;
   onCopyText: (text: string) => void;
   onNotify: (msg: string) => void;
 }
@@ -170,6 +198,7 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
   workspaceEntries,
   activeEditorFilePath,
   activeEditorFileTitle,
+  activeEditorSelection,
   showSidebar,
   showWorkbench,
   onShowWorkbenchChange,
@@ -179,6 +208,13 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
   activeQueue = [],
   queuedByThread = {},
   schedules = [],
+  commandPolicy,
+  onUpdateCommandPolicy,
+  onAddCommandAllowPrefix,
+  mcpServers = [],
+  onSaveMcpServers,
+  onTestMcpServer,
+  skills = [],
   capabilities,
   initialDraft,
   onClearInitialDraft,
@@ -208,7 +244,10 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
   onRespondApproval,
   onAcceptTurn,
   onRevertTurn,
+  onRevertSingleFile,
+  onCompactThread,
   onOpenFileInEditor,
+  onInsertCodeToEditor,
   onCopyText,
   onNotify,
 }) => {
@@ -230,8 +269,52 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
   const [editingHeaderTitle, setEditingHeaderTitle] = useState(false);
   const [headerTitleDraft, setHeaderTitleDraft] = useState('');
   const [activePopover, setActivePopover] = useState<
-    'worktree' | 'links' | 'delegate' | 'schedules' | null
+    'menu' | 'worktree' | 'links' | 'delegate' | 'schedules' | 'policy' | 'mcp' | null
   >(null);
+  const [powerHeaderMode, setPowerHeaderMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('onigiri-markdown.harness.powerHeader.v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  // Command Policy & MCP drafts
+  const [newAllowPrefix, setNewAllowPrefix] = useState('');
+  const [newDenyPattern, setNewDenyPattern] = useState('');
+  const [mcpName, setMcpName] = useState('');
+  const [mcpCmd, setMcpCmd] = useState('');
+  const [mcpArgs, setMcpArgs] = useState('');
+  const [mcpTestResult, setMcpTestResult] = useState<Record<string, string>>({});
+
+  const tokenStats = useMemo(
+    () => estimateThreadTokens(activeThread, activeTimeline),
+    [activeThread, activeTimeline]
+  );
+
+  const handleCompact = useCallback(() => {
+    if (!activeThread || !onCompactThread) return;
+    void onCompactThread(activeThread.id)
+      .then(() => {
+        onNotify(
+          ja
+            ? '会話を要約してコンテキストを圧縮しました (/compact)'
+            : 'Compacted thread context (/compact)'
+        );
+      })
+      .catch((err) => onNotify(String(err)));
+  }, [activeThread, onCompactThread, onNotify, ja]);
+
+  const handleExportThreadMd = useCallback(() => {
+    if (!activeThread) return;
+    const md = exportThreadToMarkdown(activeThread, activeTimeline);
+    onCopyText(md);
+    onNotify(
+      ja
+        ? 'スレッド履歴を Markdown としてクリップボードにコピーしました'
+        : 'Copied thread transcript as Markdown'
+    );
+  }, [activeThread, activeTimeline, onCopyText, onNotify, ja]);
 
   // Worktree state
   const [worktrees, setWorktrees] = useState<HarnessWorktreeInfo[]>([]);
@@ -631,120 +714,112 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
               )}
             </div>
 
-            {/* T3 Code Action Pills in Thread Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-              {/* Worktree Status & Handoff */}
-              <button
-                type="button"
-                className={`mini-pill-btn ${
-                  activePopover === 'worktree' || activeThread.worktreePath ? 'is-active' : ''
-                }`}
-                onClick={() =>
-                  setActivePopover((p) => (p === 'worktree' ? null : 'worktree'))
-                }
-                title={
-                  activeThread.worktreePath
-                    ? `Git Worktree: ${activeThread.worktreePath}`
-                    : ja
-                      ? 'Git Worktree 状態・別ブランチへのハンドオフ'
-                      : 'Git Worktree status & handoff'
-                }
-              >
-                <GitBranch size={11} />
-                <span>
-                  {activeThread.worktreePath
-                    ? `WT: ${activeThread.branch || 'worktree'}`
-                    : activeThread.branch || 'Worktree'}
-                </span>
-              </button>
-
-              {/* PR & Issue Linking */}
-              <button
-                type="button"
-                className={`mini-pill-btn ${
-                  activePopover === 'links' ||
-                  (activeThread.prUrls?.length || 0) + (activeThread.issueUrls?.length || 0) > 0
-                    ? 'is-active'
-                    : ''
-                }`}
-                onClick={() => setActivePopover((p) => (p === 'links' ? null : 'links'))}
-                title={ja ? 'PR・Issue リンク管理' : 'Linked PRs & Issues'}
-              >
-                <GitPullRequest size={11} />
-                <span>
-                  PR/Issue
-                  {(activeThread.prUrls?.length || 0) + (activeThread.issueUrls?.length || 0) > 0
-                    ? ` (${(activeThread.prUrls?.length || 0) + (activeThread.issueUrls?.length || 0)})`
-                    : ''}
-                </span>
-              </button>
-
-              {/* Delegate Subagent Task */}
-              <button
-                type="button"
-                className={`mini-pill-btn ${activePopover === 'delegate' ? 'is-active' : ''}`}
-                onClick={() =>
-                  setActivePopover((p) => (p === 'delegate' ? null : 'delegate'))
-                }
-                title={ja ? 'サブエージェント（子スレッド）へタスクを委任' : 'Delegate task to a child agent'}
-              >
-                <Bot size={11} />
-                <span>{ja ? 'タスク委任' : 'Delegate'}</span>
-              </button>
-
-              {/* Scheduled Tasks */}
-              <button
-                type="button"
-                className={`mini-pill-btn ${
-                  activePopover === 'schedules' || schedules.some((s) => s.enabled)
-                    ? 'is-active'
-                    : ''
-                }`}
-                onClick={() =>
-                  setActivePopover((p) => (p === 'schedules' ? null : 'schedules'))
-                }
-                title={ja ? 'スケジュール定期実行タスク' : 'Scheduled agent tasks'}
-              >
-                <CalendarClock size={11} />
-                <span>
-                  {ja ? '定期実行' : 'Schedule'}
-                  {schedules.length > 0 ? ` (${schedules.length})` : ''}
-                </span>
-              </button>
-
-              {/* Fork Thread */}
-              {onTransferThread && (
+            {/* Decluttered Thread Header Controls (Simple vs Power mode + Overflow Menu) */}
+            <div className="harness-thread-header-right">
+              {/* Context Token Usage Gauge */}
+              {tokenStats.totalTokens > 0 && (
                 <button
                   type="button"
-                  className="mini-pill-btn"
-                  onClick={() => {
-                    void onTransferThread({ threadId: activeThread.id, action: 'fork' })
-                      .then(() =>
-                        onNotify(ja ? 'スレッドをフォークしました' : 'Thread forked')
-                      )
-                      .catch((err) => onNotify(String(err)));
-                  }}
-                  title={ja ? '現在のスレッド履歴を複製してフォーク' : 'Fork thread'}
+                  className="harness-context-gauge"
+                  onClick={handleCompact}
+                  title={
+                    ja
+                      ? `コンテキスト使用量: ${formatTokenCount(tokenStats.totalTokens)} / ${formatTokenCount(tokenStats.limit)} tokens (${tokenStats.percent}%) — クリックで /compact 圧縮`
+                      : `Context usage: ${formatTokenCount(tokenStats.totalTokens)} / ${formatTokenCount(tokenStats.limit)} tokens (${tokenStats.percent}%) — click to /compact`
+                  }
                 >
-                  <GitFork size={11} />
-                  <span>Fork</span>
+                  <span className="harness-context-bar">
+                    <span
+                      className={`harness-context-fill ${
+                        tokenStats.percent >= 80
+                          ? 'is-high'
+                          : tokenStats.percent >= 55
+                            ? 'is-warn'
+                            : ''
+                      }`}
+                      style={{ width: `${Math.max(4, tokenStats.percent)}%` }}
+                    />
+                  </span>
+                  <span>{tokenStats.percent}%</span>
                 </button>
               )}
 
-              {/* Pin & Settle toggles */}
-              <button
-                type="button"
-                className={`mini-pill-btn ${activeThread.pinned ? 'is-active' : ''}`}
-                onClick={() => {
-                  void onUpdateThreadSettings(activeThread.id, {
-                    pinned: !activeThread.pinned,
-                  });
-                }}
-                title={ja ? 'ピン留め切替' : 'Toggle Pin'}
-              >
-                <Pin size={11} />
-              </button>
+              {/* Branch / Worktree badge (always lightweight & visible) */}
+              {(activeThread.worktreePath || activeThread.branch || powerHeaderMode) && (
+                <button
+                  type="button"
+                  className={`mini-pill-btn ${
+                    activePopover === 'worktree' || activeThread.worktreePath ? 'is-active' : ''
+                  }`}
+                  onClick={() =>
+                    setActivePopover((p) => (p === 'worktree' ? null : 'worktree'))
+                  }
+                  title={
+                    activeThread.worktreePath
+                      ? `Git Worktree: ${activeThread.worktreePath}`
+                      : ja
+                        ? 'Git Worktree 状態・別ブランチへのハンドオフ'
+                        : 'Git Worktree status & handoff'
+                  }
+                >
+                  <GitBranch size={11} />
+                  <span>
+                    {activeThread.worktreePath
+                      ? `WT: ${activeThread.branch || 'worktree'}`
+                      : activeThread.branch || 'Worktree'}
+                  </span>
+                </button>
+              )}
 
+              {/* Optional Power-User Inline Pills */}
+              {powerHeaderMode && (
+                <>
+                  <button
+                    type="button"
+                    className={`mini-pill-btn ${
+                      activePopover === 'links' ||
+                      (activeThread.prUrls?.length || 0) + (activeThread.issueUrls?.length || 0) > 0
+                        ? 'is-active'
+                        : ''
+                    }`}
+                    onClick={() => setActivePopover((p) => (p === 'links' ? null : 'links'))}
+                    title={ja ? 'PR・Issue リンク管理' : 'Linked PRs & Issues'}
+                  >
+                    <GitPullRequest size={11} />
+                    <span>PR/Issue</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`mini-pill-btn ${activePopover === 'delegate' ? 'is-active' : ''}`}
+                    onClick={() =>
+                      setActivePopover((p) => (p === 'delegate' ? null : 'delegate'))
+                    }
+                    title={ja ? 'サブエージェントへタスク委任' : 'Delegate task to child agent'}
+                  >
+                    <Bot size={11} />
+                    <span>{ja ? '委任' : 'Delegate'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`mini-pill-btn ${
+                      activePopover === 'schedules' || schedules.some((s) => s.enabled)
+                        ? 'is-active'
+                        : ''
+                    }`}
+                    onClick={() =>
+                      setActivePopover((p) => (p === 'schedules' ? null : 'schedules'))
+                    }
+                    title={ja ? 'スケジュール定期実行タスク' : 'Scheduled agent tasks'}
+                  >
+                    <CalendarClock size={11} />
+                    <span>{ja ? '定期実行' : 'Schedule'}</span>
+                  </button>
+                </>
+              )}
+
+              {/* Primary Settle Toggle */}
               <button
                 type="button"
                 className={`mini-pill-btn ${activeThread.settled ? 'is-active' : ''}`}
@@ -766,7 +841,457 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
                 <Check size={11} />
                 <span>{activeThread.settled ? (ja ? '完了済' : 'Settled') : ja ? '完了' : 'Settle'}</span>
               </button>
+
+              {/* Overflow Actions Menu (⋯) */}
+              <button
+                type="button"
+                className={`icon-btn ${activePopover === 'menu' ? 'is-active' : ''}`}
+                style={{ width: 26, height: 26 }}
+                onClick={() => setActivePopover((p) => (p === 'menu' ? null : 'menu'))}
+                title={ja ? 'スレッド操作・設定メニュー' : 'Thread actions & agent settings'}
+                aria-label={ja ? 'スレッド操作メニュー' : 'Thread actions menu'}
+              >
+                <MoreHorizontal size={14} />
+              </button>
             </div>
+
+            {/* Overflow Actions Menu */}
+            {activePopover === 'menu' && (
+              <div className="harness-header-overflow-menu" role="menu">
+                <button
+                  type="button"
+                  className="harness-header-menu-item"
+                  onClick={() => setActivePopover('worktree')}
+                >
+                  <GitBranch size={13} />
+                  <span>{ja ? 'Git Worktree・ブランチ分離' : 'Git Worktree & Handoff'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="harness-header-menu-item"
+                  onClick={() => setActivePopover('delegate')}
+                >
+                  <Bot size={13} />
+                  <span>{ja ? 'サブエージェントへタスク委任' : 'Delegate Subagent Task'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="harness-header-menu-item"
+                  onClick={() => setActivePopover('schedules')}
+                >
+                  <CalendarClock size={13} />
+                  <span>
+                    {ja ? '定期実行スケジュール' : 'Scheduled Tasks'}
+                    {schedules.length > 0 ? ` (${schedules.length})` : ''}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="harness-header-menu-item"
+                  onClick={() => setActivePopover('links')}
+                >
+                  <GitPullRequest size={13} />
+                  <span>{ja ? 'PR・Issue リンク管理' : 'PR & Issue Links'}</span>
+                </button>
+                <div className="harness-header-menu-sep" />
+                <button
+                  type="button"
+                  className="harness-header-menu-item"
+                  onClick={() => setActivePopover('policy')}
+                >
+                  <ShieldCheck size={13} />
+                  <span>{ja ? 'コマンド自動許可 / 禁止ルール' : 'Command Allowlist / Denylist'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="harness-header-menu-item"
+                  onClick={() => setActivePopover('mcp')}
+                >
+                  <Plug size={13} />
+                  <span>
+                    {ja ? 'MCP サーバー管理' : 'MCP Servers'}
+                    {mcpServers.length > 0 ? ` (${mcpServers.filter((s) => s.enabled).length})` : ''}
+                  </span>
+                </button>
+                <div className="harness-header-menu-sep" />
+                {onCompactThread && (
+                  <button
+                    type="button"
+                    className="harness-header-menu-item"
+                    onClick={() => {
+                      setActivePopover(null);
+                      handleCompact();
+                    }}
+                  >
+                    <Minimize2 size={13} />
+                    <span>{ja ? '会話を要約・圧縮 (/compact)' : 'Compact Context (/compact)'}</span>
+                  </button>
+                )}
+                {onTransferThread && (
+                  <button
+                    type="button"
+                    className="harness-header-menu-item"
+                    onClick={() => {
+                      setActivePopover(null);
+                      void onTransferThread({ threadId: activeThread.id, action: 'fork' })
+                        .then(() => onNotify(ja ? 'スレッドをフォークしました' : 'Thread forked'))
+                        .catch((err) => onNotify(String(err)));
+                    }}
+                  >
+                    <GitFork size={13} />
+                    <span>{ja ? 'このスレッドをフォーク' : 'Fork Thread'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="harness-header-menu-item"
+                  onClick={() => {
+                    setActivePopover(null);
+                    handleExportThreadMd();
+                  }}
+                >
+                  <Download size={13} />
+                  <span>{ja ? 'Markdown としてコピー' : 'Copy Thread as Markdown'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`harness-header-menu-item ${activeThread.pinned ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setActivePopover(null);
+                    void onUpdateThreadSettings(activeThread.id, { pinned: !activeThread.pinned });
+                  }}
+                >
+                  <Pin size={13} />
+                  <span>
+                    {activeThread.pinned
+                      ? ja
+                        ? 'ピン留めを解除'
+                        : 'Unpin Thread'
+                      : ja
+                        ? 'スレッドをピン留め'
+                        : 'Pin Thread'}
+                  </span>
+                </button>
+                <div className="harness-header-menu-sep" />
+                <button
+                  type="button"
+                  className={`harness-header-menu-item ${powerHeaderMode ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setPowerHeaderMode((prev) => {
+                      const next = !prev;
+                      try {
+                        localStorage.setItem('onigiri-markdown.harness.powerHeader.v1', String(next));
+                      } catch {
+                        // ignore
+                      }
+                      return next;
+                    });
+                  }}
+                >
+                  <SlidersHorizontal size={13} />
+                  <span>
+                    {powerHeaderMode
+                      ? ja
+                        ? 'ヘッダー表示: パワー (シンプルに戻す)'
+                        : 'Header: Power (Switch to Simple)'
+                      : ja
+                        ? 'ヘッダー表示: シンプル (パワー表示へ)'
+                        : 'Header: Simple (Show Power Pills)'}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {/* Command Policy Popover */}
+            {activePopover === 'policy' && commandPolicy && onUpdateCommandPolicy && (
+              <div className="harness-header-popover">
+                <div className="harness-popover-head">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <ShieldCheck size={14} style={{ color: 'var(--accent)' }} />
+                    <span>{ja ? 'コマンド自動許可 / 禁止ルール' : 'Command Allowlist / Denylist'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    style={{ width: 20, height: 20 }}
+                    onClick={() => setActivePopover(null)}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+                <div className="harness-popover-desc">
+                  {ja
+                    ? '許可プレフィックスに一致する安全な単一コマンドは確認なしで自動実行されます。禁止パターンは常にブロックされます。'
+                    : 'Safe single commands matching Allowlist prefixes auto-run without prompts. Denylist patterns are always blocked.'}
+                </div>
+
+                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fg-secondary)' }}>
+                  {ja ? '自動許可プレフィックス (Allowlist)' : 'Auto-Allow Prefixes'}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxHeight: 84, overflowY: 'auto' }}>
+                  {commandPolicy.allowPrefixes.map((p) => (
+                    <span key={p} className="harness-file-chip">
+                      <span>{p}</span>
+                      <button
+                        type="button"
+                        style={{ border: 'none', background: 'transparent', color: 'inherit', padding: 0, cursor: 'pointer', display: 'inline-flex' }}
+                        onClick={() =>
+                          onUpdateCommandPolicy({
+                            ...commandPolicy,
+                            allowPrefixes: commandPolicy.allowPrefixes.filter((x) => x !== p),
+                          })
+                        }
+                      >
+                        <X size={10} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <input
+                    type="text"
+                    className="harness-popover-input"
+                    value={newAllowPrefix}
+                    onChange={(e) => setNewAllowPrefix(e.target.value)}
+                    placeholder={ja ? '例: pnpm test / pytest' : 'e.g. pnpm test / pytest'}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && newAllowPrefix.trim()) {
+                        onUpdateCommandPolicy({
+                          ...commandPolicy,
+                          allowPrefixes: [...new Set([...commandPolicy.allowPrefixes, newAllowPrefix.trim()])],
+                        });
+                        setNewAllowPrefix('');
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="secondary-btn compact-btn"
+                    onClick={() => {
+                      if (!newAllowPrefix.trim()) return;
+                      onUpdateCommandPolicy({
+                        ...commandPolicy,
+                        allowPrefixes: [...new Set([...commandPolicy.allowPrefixes, newAllowPrefix.trim()])],
+                      });
+                      setNewAllowPrefix('');
+                    }}
+                  >
+                    <Plus size={11} />
+                  </button>
+                </div>
+
+                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--fg-secondary)', marginTop: 4 }}>
+                  {ja ? '禁止パターン (Denylist)' : 'Blocked Patterns (Denylist)'}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxHeight: 72, overflowY: 'auto' }}>
+                  {commandPolicy.denyPatterns.map((d) => (
+                    <span key={d} className="harness-file-chip" style={{ borderColor: 'rgba(239,68,68,0.4)' }}>
+                      <span>{d}</span>
+                      <button
+                        type="button"
+                        style={{ border: 'none', background: 'transparent', color: 'inherit', padding: 0, cursor: 'pointer', display: 'inline-flex' }}
+                        onClick={() =>
+                          onUpdateCommandPolicy({
+                            ...commandPolicy,
+                            denyPatterns: commandPolicy.denyPatterns.filter((x) => x !== d),
+                          })
+                        }
+                      >
+                        <X size={10} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <input
+                    type="text"
+                    className="harness-popover-input"
+                    value={newDenyPattern}
+                    onChange={(e) => setNewDenyPattern(e.target.value)}
+                    placeholder={ja ? '例: rm -rf' : 'e.g. rm -rf'}
+                  />
+                  <button
+                    type="button"
+                    className="secondary-btn compact-btn"
+                    onClick={() => {
+                      if (!newDenyPattern.trim()) return;
+                      onUpdateCommandPolicy({
+                        ...commandPolicy,
+                        denyPatterns: [...new Set([...commandPolicy.denyPatterns, newDenyPattern.trim()])],
+                      });
+                      setNewDenyPattern('');
+                    }}
+                  >
+                    <Plus size={11} />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  className="mini-pill-btn"
+                  style={{ alignSelf: 'flex-end', marginTop: 2 }}
+                  onClick={() =>
+                    onUpdateCommandPolicy({
+                      allowPrefixes: [...DEFAULT_COMMAND_ALLOW_PREFIXES],
+                      denyPatterns: [...DEFAULT_COMMAND_DENY_PATTERNS],
+                    })
+                  }
+                >
+                  {ja ? '既定ルールに戻す' : 'Reset Defaults'}
+                </button>
+              </div>
+            )}
+
+            {/* MCP Servers Popover */}
+            {activePopover === 'mcp' && onSaveMcpServers && (
+              <div className="harness-header-popover">
+                <div className="harness-popover-head">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Plug size={14} style={{ color: 'var(--accent)' }} />
+                    <span>{ja ? 'MCP サーバー接続 (stdio)' : 'MCP Servers (stdio)'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    style={{ width: 20, height: 20 }}
+                    onClick={() => setActivePopover(null)}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+                <div className="harness-popover-desc">
+                  {ja
+                    ? '有効な MCP サーバーのツールが API エージェントに自動登録されます。'
+                    : 'Tools from enabled MCP servers are automatically exposed to API agents.'}
+                </div>
+
+                {mcpServers.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
+                    {mcpServers.map((srv) => (
+                      <div
+                        key={srv.id}
+                        style={{
+                          padding: '6px 8px',
+                          borderRadius: 6,
+                          border: '1px solid var(--border)',
+                          background: 'var(--bg-elevated)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <input
+                            type="checkbox"
+                            checked={srv.enabled}
+                            onChange={(e) =>
+                              onSaveMcpServers(
+                                mcpServers.map((x) =>
+                                  x.id === srv.id ? { ...x, enabled: e.target.checked } : x
+                                )
+                              )
+                            }
+                          />
+                          <strong style={{ fontSize: 12, flex: 1 }}>{srv.name}</strong>
+                          {onTestMcpServer && (
+                            <button
+                              type="button"
+                              className="mini-pill-btn"
+                              onClick={() => {
+                                setMcpTestResult((prev) => ({
+                                  ...prev,
+                                  [srv.id]: ja ? '接続テスト中…' : 'Testing…',
+                                }));
+                                void onTestMcpServer(srv)
+                                  .then((tools) =>
+                                    setMcpTestResult((prev) => ({
+                                      ...prev,
+                                      [srv.id]: ja
+                                        ? `OK (${tools.length} ツール検出)`
+                                        : `OK (${tools.length} tools)`,
+                                    }))
+                                  )
+                                  .catch((err) =>
+                                    setMcpTestResult((prev) => ({
+                                      ...prev,
+                                      [srv.id]: `Error: ${String(err).slice(0, 80)}`,
+                                    }))
+                                  );
+                              }}
+                            >
+                              {ja ? 'テスト' : 'Test'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ width: 20, height: 20 }}
+                            onClick={() =>
+                              onSaveMcpServers(mcpServers.filter((x) => x.id !== srv.id))
+                            }
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        </div>
+                        <div style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--fg-muted)' }}>
+                          {srv.command} {srv.args.join(' ')}
+                        </div>
+                        {mcpTestResult[srv.id] && (
+                          <div style={{ fontSize: 11, color: 'var(--accent)' }}>
+                            {mcpTestResult[srv.id]}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5, paddingTop: 4, borderTop: '1px solid var(--border)' }}>
+                  <input
+                    type="text"
+                    className="harness-popover-input"
+                    value={mcpName}
+                    onChange={(e) => setMcpName(e.target.value)}
+                    placeholder={ja ? 'サーバー名 (例: github / filesystem)' : 'Server name (e.g. github)'}
+                  />
+                  <input
+                    type="text"
+                    className="harness-popover-input"
+                    value={mcpCmd}
+                    onChange={(e) => setMcpCmd(e.target.value)}
+                    placeholder={ja ? 'コマンド (例: npx)' : 'Command (e.g. npx)'}
+                  />
+                  <input
+                    type="text"
+                    className="harness-popover-input"
+                    value={mcpArgs}
+                    onChange={(e) => setMcpArgs(e.target.value)}
+                    placeholder={ja ? '引数 (スペース区切り、例: -y @modelcontextprotocol/server-memory)' : 'Args (space-separated)'}
+                  />
+                  <button
+                    type="button"
+                    className="primary-btn compact-btn"
+                    disabled={!mcpName.trim() || !mcpCmd.trim()}
+                    onClick={() => {
+                      const nextSrv: HarnessMcpServerConfig = {
+                        id: `mcp-${Date.now()}`,
+                        name: mcpName.trim(),
+                        command: mcpCmd.trim(),
+                        args: mcpArgs.trim() ? mcpArgs.trim().split(/\s+/) : [],
+                        enabled: true,
+                      };
+                      onSaveMcpServers([...mcpServers, nextSrv]);
+                      setMcpName('');
+                      setMcpCmd('');
+                      setMcpArgs('');
+                    }}
+                  >
+                    <Plus size={12} />
+                    <span>{ja ? 'MCP サーバーを追加' : 'Add MCP Server'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Header Popovers */}
             {activePopover === 'worktree' && (
@@ -1402,13 +1927,24 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
           locale={locale}
           workspaceRoot={effectiveWorkspaceRoot}
           activeFilePath={activeEditorFilePath}
+          activeFileTitle={activeEditorFileTitle}
           thread={activeThread}
           entries={activeTimeline}
           onChooseFolder={onChooseFolder}
           onUseCurrentFileFolder={onUseCurrentFileFolder}
+          onStarterPrompt={(prompt) => handleSend(prompt, activeEditorFilePath ? [activeEditorFilePath] : [])}
           onExecutePlan={handleExecutePlan}
           onRespondApproval={(aid, dec) => {
             void onRespondApproval(aid, dec).catch((err) => onNotify(String(err)));
+          }}
+          onAllowCommandPrefix={(aid, prefix) => {
+            onAddCommandAllowPrefix?.(prefix);
+            void onRespondApproval(aid, 'allow').catch((err) => onNotify(String(err)));
+            onNotify(
+              ja
+                ? `「${prefix}」を自動許可リストに追加しました`
+                : `Added "${prefix}" to command Allowlist`
+            );
           }}
           onAcceptDiff={(diffId) => {
             if (!activeThread) return;
@@ -1420,6 +1956,28 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
               .then(() => onNotify(t.harness.revertedToast))
               .catch((err) => onNotify(String(err)));
           }}
+          onRevertSingleFile={
+            onRevertSingleFile
+              ? (diffId, fp) => {
+                  if (!activeThread) return;
+                  void onRevertSingleFile(activeThread.id, diffId, fp)
+                    .then(() =>
+                      onNotify(
+                        ja
+                          ? `ファイルを元に戻しました: ${fp.split(/[/\\]/).pop()}`
+                          : `Reverted file: ${fp.split(/[/\\]/).pop()}`
+                      )
+                    )
+                    .catch((err) => onNotify(String(err)));
+                }
+              : undefined
+          }
+          onContinueSteps={() =>
+            handleSend(
+              ja ? '残りのステップを続けて完了させてください。' : 'Continue and finish the remaining steps.',
+              []
+            )
+          }
           onInspectFile={(fp) => {
             setInspectedFilePath(fp);
             setWorkbenchTab('preview');
@@ -1432,6 +1990,7 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
             onShowWorkbenchChange(true);
           }}
           onCopyText={onCopyText}
+          onInsertCodeToEditor={onInsertCodeToEditor}
           onForkFromEntry={(entryId) => {
             if (!activeThread || !onTransferThread) return;
             void onTransferThread({
@@ -1464,6 +2023,8 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
           workspaceEntries={workspaceEntries}
           activeEditorFilePath={activeEditorFilePath}
           activeEditorFileTitle={activeEditorFileTitle}
+          activeEditorSelection={activeEditorSelection}
+          skills={skills}
           initialDraft={initialDraft}
           queuedMessages={activeQueue}
           onClearInitialDraft={onClearInitialDraft}
@@ -1502,6 +2063,14 @@ export const HarnessWorkspace: React.FC<HarnessWorkspaceProps> = ({
               setActivePopover('delegate');
             } else if (act === 'schedule') {
               setActivePopover('schedules');
+            } else if (act === 'compact') {
+              handleCompact();
+            } else if (act === 'export') {
+              handleExportThreadMd();
+            } else if (act === 'policy') {
+              setActivePopover('policy');
+            } else if (act === 'mcp') {
+              setActivePopover('mcp');
             }
           }}
         />

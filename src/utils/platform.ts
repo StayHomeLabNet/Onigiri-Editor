@@ -11,6 +11,8 @@ import type {
   GitPanelState,
   GitStatusResult,
   HarnessEventPayload,
+  HarnessMcpServerConfig,
+  HarnessMcpToolInfo,
   HarnessPermissionMode,
   HarnessScheduledTask,
   HarnessStorageSummary,
@@ -1721,6 +1723,9 @@ export async function harnessSendMessage(request: {
   images?: Array<{ path: string; name: string; mimeType: string; base64: string }>;
   executePlanEntryId?: string;
   freshContext?: boolean;
+  commandAllowPrefixes?: string[];
+  commandDenyPatterns?: string[];
+  mcpServers?: HarnessMcpServerConfig[];
 }): Promise<HarnessThread> {
   if (!isTauri()) {
     throw new Error('AI Agent requires the desktop application');
@@ -1819,6 +1824,62 @@ export async function harnessRevertTurn(
   if (!isTauri()) return [];
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<string[]>('harness_revert_turn', { threadId, diffEntryId });
+}
+
+export async function harnessRevertSingleFile(
+  threadId: string,
+  diffEntryId: string,
+  filePath: string
+): Promise<string> {
+  if (!isTauri()) return '';
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<string>('harness_revert_single_file', { threadId, diffEntryId, filePath });
+}
+
+export async function harnessCompactThread(
+  threadId: string,
+  customSummary?: string
+): Promise<HarnessThread> {
+  if (!isTauri()) {
+    throw new Error('AI Agent requires the desktop application');
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<HarnessThread>('harness_compact_thread', {
+    threadId,
+    customSummary: customSummary ?? null,
+  });
+}
+
+export async function harnessListSkills(
+  workspaceRoot: string
+): Promise<Array<{ path: string; content: string }>> {
+  if (!isTauri() || !workspaceRoot) return [];
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<Array<{ path: string; content: string }>>('harness_list_skills', {
+      workspaceRoot,
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function harnessMcpListTools(
+  server: HarnessMcpServerConfig
+): Promise<HarnessMcpToolInfo[]> {
+  if (!isTauri()) return [];
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<HarnessMcpToolInfo[]>('harness_mcp_list_tools', { server });
+}
+
+export async function harnessSendNotification(title: string, body: string): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('harness_send_notification', { title, body });
+  } catch {
+    // best-effort desktop notification
+  }
 }
 
 export async function harnessAcceptTurn(

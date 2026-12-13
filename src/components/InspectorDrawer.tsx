@@ -20,6 +20,7 @@ import {
   Info,
   CheckCircle2,
   Loader2,
+  Terminal,
 } from 'lucide-react';
 import { diffLines } from 'diff';
 import type {
@@ -67,6 +68,7 @@ import {
   setActiveWorkspaceDragEntry,
 } from '../utils/paths';
 import type { DiffPreviewRequest } from './AiDiffPreviewModal';
+import { HarnessDockPanel, type HarnessDockPanelProps } from './harness/HarnessDockPanel';
 
 interface InspectorDrawerProps {
   t: Translations;
@@ -114,6 +116,7 @@ interface InspectorDrawerProps {
   onOpenFullSettings: () => void;
   onSendToHarness?: (draftText: string) => void;
   onOpenNovelStudio?: (tab?: NovelStudioTab) => void;
+  harnessDockProps?: HarnessDockPanelProps;
 }
 
 export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
@@ -162,6 +165,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onOpenFullSettings,
   onSendToHarness,
   onOpenNovelStudio,
+  harnessDockProps,
 }) => {
   const [snapLabel, setSnapLabel] = useState('');
   const [compareId, setCompareId] = useState<string>('saved');
@@ -413,6 +417,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     icon: React.ReactNode;
   }> = [
     { key: 'chat', label: t.inspector.chat, icon: <Bot size={15} /> },
+    ...(harnessDockProps
+      ? [{ key: 'agent' as InspectorTab, label: t.harness.modeLabel, icon: <Terminal size={15} /> }]
+      : []),
     { key: 'ai', label: t.inspector.ai, icon: <Sparkles size={15} /> },
     { key: 'stats', label: t.inspector.stats, icon: <BarChart3 size={15} /> },
     { key: 'diff', label: t.inspector.diff, icon: <GitCompare size={15} /> },
@@ -479,7 +486,11 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         })}
       </div>
 
-      <div className={`inspector-body ${activeTab === 'chat' ? 'is-chat' : ''}`}>
+      <div className={`inspector-body ${activeTab === 'chat' || activeTab === 'agent' ? 'is-chat' : ''}`}>
+        {activeTab === 'agent' && harnessDockProps && (
+          <HarnessDockPanel {...harnessDockProps} />
+        )}
+
         {activeTab === 'chat' && (
           <AiChatPanel
             t={t}

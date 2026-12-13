@@ -1,11 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BookOpen,
+  Code2,
   ExternalLink,
   Eye,
   FileCode2,
   FolderTree,
   GitCompare,
   Globe,
+  Layers,
+  RotateCcw,
   X,
 } from 'lucide-react';
 import type { Translations } from '../../i18n/types';
@@ -19,6 +23,7 @@ import type {
   TurnChangedFile,
   WorkspaceEntry,
 } from '../../types';
+import { parseUnifiedDiffHunks, revertHunkFromText } from '../../utils/harnessHelpers';
 import { getDocumentPreviewKind } from '../../utils/markdown';
 import { readFileByPath, saveMarkdownFile } from '../../utils/platform';
 import { CodePreviewPane } from '../CodePreviewPane';
@@ -79,6 +84,54 @@ export const HarnessWorkbenchPane: React.FC<HarnessWorkbenchPaneProps> = ({
   const [fileEol, setFileEol] = useState<'\n' | '\r\n'>('\n');
   const [loadingFile, setLoadingFile] = useState(false);
   const [fileFilter, setFileFilter] = useState('');
+  const [diffViewMode, setDiffViewMode] = useState<'code' | 'hunks' | 'rich'>('code');
+  const [revertedHunkIndices, setRevertedHunkIndices] = useState<Record<string, number[]>>({});
+  const ja = locale === 'ja';
+
+  const isMarkdownDiff = Boolean(
+    inspectedDiff?.relativePath && /\.(md|markdown|mdx|txt)$/i.test(inspectedDiff.relativePath)
+  );
+  const parsedHunks = useMemo(
+    () => (inspectedDiff?.unifiedDiff ? parseUnifiedDiffHunks(inspectedDiff.unifiedDiff) : []),
+    [inspectedDiff?.unifiedDiff]
+  );
+
+  useEffect(() => {
+    if (!isMarkdownDiff && diffViewMode === 'rich') {
+      setDiffViewMode('code');
+    }
+  }, [isMarkdownDiff, diffViewMode]);
+
+  const handleRevertHunk = async (hunkIdx: number) => {
+    if (!inspectedDiff?.path) return;
+    const hunk = parsedHunks[hunkIdx];
+    if (!hunk) return;
+    try {
+      const opened = await readFileByPath(inspectedDiff.path);
+      const next = revertHunkFromText(opened.content, hunk);
+      if (next === null) {
+        onNotify(
+          ja
+            ? 'この変更ブロックは既に編集されているため自動復元できませんでした'
+            : 'This hunk no longer matches the current file and could not be reverted automatically.'
+        );
+        return;
+      }
+      const normalized =
+        opened.eol === '\r\n'
+          ? next.replace(/\r?\n/g, '\r\n')
+          : next.replace(/\r\n/g, '\n');
+      const targetName = inspectedDiff.path.split(/[/\\]/).pop() || 'file';
+      await saveMarkdownFile(normalized, inspectedDiff.path, targetName, opened.encoding);
+      setRevertedHunkIndices((prev) => ({
+        ...prev,
+        [inspectedDiff.path]: [...(prev[inspectedDiff.path] || []), hunkIdx],
+      }));
+      onNotify(ja ? `変更ブロック #${hunkIdx + 1} を元に戻しました` : `Reverted hunk #${hunkIdx + 1}`);
+    } catch (err) {
+      onNotify(String(err));
+    }
+  };
 
   useEffect(() => {
     if (!inspectedFilePath || activeTab !== 'preview') return;
@@ -222,7 +275,136 @@ export const HarnessWorkbenchPane: React.FC<HarnessWorkbenchPaneProps> = ({
       <div className="harness-workbench-body">
         {activeTab === 'diff' && (
           inspectedDiff?.unifiedDiff ? (
-            <DiffPreviewPane locale={locale} content={inspectedDiff.unifiedDiff} />
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+              <div className="harness-diff-mode-bar">
+                <div className="segmented-control">
+                  <button
+                    type="button"
+                    className={`seg-btn ${diffViewMode === 'code' ? 'is-active' : ''}`}
+                    onClick={() => setDiffViewMode('code')}
+                  >
+                    <Code2 size={12} />
+                    <span>{ja ? 'ソース差分' : 'Unified'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`seg-btn ${diffViewMode === 'hunks' ? 'is-active' : ''}`}
+                    onClick={() => setDiffViewMode('hunks')}
+                  >
+                    <Layers size={12} />
+                    <span>{ja ? `ブロック別 (${parsedHunks.length})` : `Hunks (${parsedHunks.length})`}</span>
+                  </button>
+                  {isMarkdownDiff && (
+                    <button
+                      type="button"
+                      className={`seg-btn ${diffViewMode === 'rich' ? 'is-active' : ''}`}
+                      onClick={() => setDiffViewMode('rich')}
+                    >
+                      <BookOpen size={12} />
+                      <span>{ja ? 'リッチ差分' : 'Rich MD'}</span>
+                    </button>
+                  )}
+                </div>
+                <span className="harness-diff-counts" style={{ fontSize: 11.5 }}>
+                  <span className="harness-add-count">+{inspectedDiff.additions}</span>
+                  <span className="harness-del-count">-{inspectedDiff.deletions}</span>
+                </span>
+              </div>
+
+              {diffViewMode === 'code' && (
+                <DiffPreviewPane locale={locale} content={inspectedDiff.unifiedDiff} />
+              )}
+
+              {diffViewMode === 'hunks' && (
+                <div className="harness-rich-diff">
+                  {parsedHunks.map((hunk) => {
+                    const isRev = (revertedHunkIndices[inspectedDiff.path] || []).includes(hunk.index);
+                    return (
+                      <div key={hunk.index} className="harness-hunk-card">
+                        <div className="harness-hunk-header">
+                          <span>{hunk.header}</span>
+                          {isRev ? (
+                            <span className="harness-branch-chip">{ja ? '復元済' : 'Reverted'}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="harness-file-revert-btn"
+                              onClick={() => void handleRevertHunk(hunk.index)}
+                            >
+                              <RotateCcw size={10} />
+                              <span>{ja ? 'このブロックを戻す' : 'Revert Hunk'}</span>
+                            </button>
+                          )}
+                        </div>
+                        <div style={{ padding: '6px 8px', fontFamily: 'var(--font-mono)', fontSize: 12 }}>
+                          {hunk.lines.map((ln, idx) => (
+                            <div
+                              key={idx}
+                              className={`harness-rich-diff-line ${
+                                ln.type === 'add'
+                                  ? 'is-added'
+                                  : ln.type === 'del'
+                                    ? 'is-removed'
+                                    : 'is-context'
+                              }`}
+                              style={{ whiteSpace: 'pre-wrap' }}
+                            >
+                              {ln.type === 'add' ? '+ ' : ln.type === 'del' ? '- ' : '  '}
+                              {ln.text || ' '}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {diffViewMode === 'rich' && (
+                <div className="harness-rich-diff">
+                  {parsedHunks.map((hunk) => {
+                    const isRev = (revertedHunkIndices[inspectedDiff.path] || []).includes(hunk.index);
+                    return (
+                      <div key={hunk.index} className="harness-hunk-card">
+                        <div className="harness-hunk-header">
+                          <span>
+                            {ja ? `変更箇所 #${hunk.index + 1}` : `Section #${hunk.index + 1}`} (L{hunk.newStart})
+                          </span>
+                          {isRev ? (
+                            <span className="harness-branch-chip">{ja ? '復元済' : 'Reverted'}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="harness-file-revert-btn"
+                              onClick={() => void handleRevertHunk(hunk.index)}
+                            >
+                              <RotateCcw size={10} />
+                              <span>{ja ? 'この箇所を戻す' : 'Revert Section'}</span>
+                            </button>
+                          )}
+                        </div>
+                        <div style={{ padding: '10px 12px' }}>
+                          {hunk.lines.map((ln, idx) => (
+                            <div
+                              key={idx}
+                              className={`harness-rich-diff-line ${
+                                ln.type === 'add'
+                                  ? 'is-added'
+                                  : ln.type === 'del'
+                                    ? 'is-removed'
+                                    : 'is-context'
+                              }`}
+                            >
+                              {ln.text.trim() ? ln.text : '\u00A0'}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ) : (
             <div style={{ padding: 24, fontSize: 12.5, color: 'var(--fg-secondary)', textAlign: 'center' }}>
               {t.harness.diffCardTitle}

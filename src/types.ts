@@ -14,7 +14,7 @@ export type ThemeId = 'light' | 'dark' | 'sepia' | 'midnight';
 export type PreviewTheme = 'editorial' | 'github' | 'notion' | 'academic';
 export type Locale = 'en' | 'ja' | 'zh-CN' | 'zh-TW' | 'ko' | 'es' | 'fr' | 'de';
 export type SidebarTab = 'files' | 'outline' | 'snippets' | 'knowledge' | 'git';
-export type InspectorTab = 'chat' | 'ai' | 'stats' | 'diff' | 'frontmatter' | 'review' | 'settings';
+export type InspectorTab = 'chat' | 'agent' | 'ai' | 'stats' | 'diff' | 'frontmatter' | 'review' | 'settings';
 export type InspectorTabStyle = 'icons' | 'active-label' | 'labels';
 
 export type SyntaxPresetId =
@@ -852,6 +852,42 @@ export interface HarnessThread {
   createdAt: number;
   updatedAt: number;
   turnCount: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  lastDurationMs?: number;
+  currentStep?: number;
+  maxSteps?: number;
+}
+
+export interface HarnessCommandPolicy {
+  allowPrefixes: string[];
+  denyPatterns: string[];
+}
+
+export interface HarnessSkillItem {
+  id: string;
+  command: string;
+  name: string;
+  description: string;
+  prompt: string;
+  sourcePath: string;
+}
+
+export interface HarnessMcpServerConfig {
+  id: string;
+  name: string;
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+  enabled: boolean;
+}
+
+export interface HarnessMcpToolInfo {
+  serverId: string;
+  serverName: string;
+  name: string;
+  description: string;
+  inputSchema?: Record<string, unknown>;
 }
 
 export interface HarnessWorktreeInfo {
@@ -912,6 +948,9 @@ export type HarnessTimelineEntry =
       content: string;
       model?: string | null;
       streaming: boolean;
+      inputTokens?: number;
+      outputTokens?: number;
+      durationMs?: number;
       timestamp: number;
     }
   | {
@@ -998,6 +1037,7 @@ export type HarnessTimelineEntry =
       turnId: string;
       level: 'info' | 'warning' | 'error' | string;
       message: string;
+      stepLimitReached?: boolean;
       timestamp: number;
     };
 

@@ -11,13 +11,13 @@
     <a href="#主な機能">主な機能</a> ・
     <a href="#動作環境">動作環境</a> ・
     <a href="#ビルド">ビルド</a> ・
-    <a href="#v204-の更新内容">v2.0.4 の更新内容</a> ・
+    <a href="#v210-の更新内容">v2.1.0 の更新内容</a> ・
     <a href="#基本的な使い方">基本的な使い方</a> ・
     <a href="#ダウンロード">ダウンロード</a> ・
     <a href="#ライセンス">ライセンス</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-2.0.4-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-2.1.0-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 初回起動時は OS の言語設定を自動判定し、**8言語**（**English** / **日本語** / **简体中文** / **繁體中文** / **한국어** / **Español** / **Français** / **Deutsch**）の中から最適な UI とネイティブメニューバーで起動します。
 
-現在のバージョン: `v2.0.4`
+現在のバージョン: `v2.1.0`
 
 ## 主な機能
 
@@ -100,6 +100,22 @@ npx tsc --noEmit && npm run build
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
 
+## v2.1.0 の更新内容
+
+- **AI エージェント（Harness）機能の総合アップデート**:
+  - **UI・タイムラインの洗練**: スレッドヘッダーを整理し、`⋯` メニュー＆シンプル／パワー表示切替、連続する読み取り系ツール呼び出しの自動折りたたみグループ、4種類のスタータープロンプトカード、実行中の経過秒数・ステップ表示、コードブロックの「コピー / エディタへ挿入」ボタン、ステップ上限到達時の「続けて実行 (+16 ステップ)」ボタンを追加しました。
+  - **コンポーザーのキーボード完結化**: `/`（組み込みコマンド＋スキル）と `@`（ファイル・フォルダ・`@selection`・`@git-diff`）のインラインキーボード補完（`↑`/`↓`/`Tab`/`Enter`/`Esc`）、入力欄の自動高さ調整、D&D ハイライト、`Enter↵` / `⌘↵` 送信切替に対応しました。
+  - **API ストリーミング ＆ OS 通知**: OpenAI / 互換 API・Ollama・Anthropic・Gemini の SSE / NDJSON ストリーミング受信に対応し、バックグラウンドスレッド完了・承認待ち時の OS デスクトップ通知を追加しました。
+  - **コンテキスト残量メーター・`/compact`・新ツール**: トークン使用量／占有率ゲージと `/compact`（会話要約圧縮）を追加し、`find_files`・`git_status`・`git_diff`・`web_fetch`（SSRF ガード付き）を搭載しました。
+  - **リッチ Markdown 差分・部分復元・コマンド許可ルール**: 作業台差分タブに「ソース差分 / ブロック別（Hunk 単位復元）/ リッチ差分」切替とファイル単位の巻き戻しを追加し、安全な単一コマンドの Allowlist / Denylist ルール管理に対応しました。
+  - **エディタ横ドック統合・`.onigiri/skills`・MCP クライアント**: エディタ右インスペクタに「AI エージェント」タブを追加し、`.onigiri/skills/*.md` からのカスタム `/` スキル読み込みと stdio MCP サーバー接続管理（`/mcp`）に対応しました。
+- **PDF / 印刷の余白反映 ＆ 英語オンラインマニュアル対応**:
+  - macOS（`NSPrintInfo`）および Windows / Linux（トップレベル `@page` 出力）でページ設定の余白・用紙サイズ・向きが正しく反映されるよう修正しました。
+  - UI が日本語以外のときは英語版のオンラインマニュアル（`https://stayhomelab.net/en/help/onigiri-editor/`）を開くようにしました。
+
+<details>
+<summary>以前のリリース: v2.0.4</summary>
+
 ## v2.0.4 の更新内容
 
 - **プレビュー画面での直接編集体験を大幅強化（6項目）**:
@@ -111,6 +127,8 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
   - **スラッシュコマンド（`/`）＆ TSV/CSV 表データ自動テーブル変換**: 段落先頭で `/` を入力するとコマンドメニューが開き、Excel 等の TSV / CSV データをペーストすると自動で Markdown テーブルへ変換します。
 - **タブ右クリックメニューに `assets` フォルダ表示を追加**:
   - タブを右クリックした際、そのドキュメントと同じ階層に `assets`（または設定済みの画像保存先）フォルダが存在する場合は **「`assets` をファイルマネージャーで表示」** を選べるようになりました。
+
+</details>
 
 <details>
 <summary>以前のリリース: v2.0.3</summary>

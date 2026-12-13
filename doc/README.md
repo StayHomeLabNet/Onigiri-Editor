@@ -1,7 +1,7 @@
 <div align="center">
   <img src="../public/icon.png" alt="Onigiri Editor" width="84" height="84" />
   <h1>Onigiri Editor User Manual 🍙</h1>
-  <p><strong>AI-era cross-platform Markdown, code &amp; dev-preview desktop editor (v2.0.4)</strong></p>
+  <p><strong>AI-era cross-platform Markdown, code &amp; dev-preview desktop editor (v2.1.0)</strong></p>
   <p>
     <strong>English</strong> | <a href="README.ja.md">日本語</a> ・
     <a href="../README.md">Repository Home (README)</a>
@@ -34,7 +34,7 @@
 
 - On first launch, Onigiri Editor detects your OS language automatically across **8 supported languages** (**English**, **日本語**, **简体中文**, **繁體中文**, **한국어**, **Español**, **Français**, **Deutsch**) and switches both the UI and the native menu bar accordingly (falling back to English for other OS languages).
 - You can switch languages anytime from the top-right **Language dropdown** (`EN`, `日本語`, `简中`, `繁中`, `한국어`, `ES`, `FR`, `DE`), **Settings (`⌘,` / `Ctrl+,`) → General & View**, or the **Command Palette (`⌘K` / `Ctrl+K`)**.
-- Selecting **Help → Online Manual** (or **Online Manual** in the Command Palette) opens the online manual (`https://stayhomelab.net/help/onigiri-editor/`) in your external browser.
+- Selecting **Help → Online Manual** (or **Online Manual** in the Command Palette) opens the Japanese online manual (`https://stayhomelab.net/help/onigiri-editor/`) when the UI language is Japanese, and the English online manual (`https://stayhomelab.net/en/help/onigiri-editor/`) for all other UI languages.
 
 ---
 
@@ -263,11 +263,17 @@ When you open a project folder (`⌘⇧O` / `Ctrl+Shift+O`) or project file, Oni
 
 ## 9. AI Harness Mode, AI Chat, Inline Edit & Document Review
 
-### AI Harness Mode (`v2.0.0`)
+### AI Harness Mode (`v2.0.0` – `v2.1.0`)
 
-- Switch between **Editor** and **AI Harness** from the TopBar switcher to work in a thread-centric, agentic workspace per project folder.
-- **Permission Modes**: Choose **Plan (Read-only)**, **Approve Edits**, **Auto-Edit**, or **Full Access**; review proposed plans (`Execute This Plan`) and tool approval prompts (`Allow` / `Allow for Turn` / `Deny`).
-- **Snapshots & Rollback**: Inspect changed files per turn in the **Workbench** (**Preview** / **Diff** / **Files** / **Browser** tabs) and click **`Keep Changes`** or **`Revert This Turn`** anytime.
+- Switch between **Editor** and **AI Harness** from the TopBar switcher to work in a thread-centric, agentic workspace per project folder, or use the **AI Agent** tab directly inside the Editor's right Inspector (**Side-by-Side Dock**).
+- **Refined Header, Timeline & Keyboard Composer (`v2.1.0`)**:
+  - Decluttered header with `⋯` overflow menu (**Simple / Power** header toggle), live **Context Usage Gauge** with `/compact` summarization, collapsible consecutive read-only tool groups, 4 starter prompt cards on empty threads, code-block **Copy / Insert**, and **"Continue (+16 steps)"** recovery.
+  - Inline `@` (`@file`, `@folder`, `@selection`, `@git-diff`) and `/` (commands + `.onigiri/skills/*.md` custom skills) keyboard autocomplete (`↑`/`↓`/`Tab`/`Enter`/`Esc`), auto-growing input, and `Enter` / `⌘+Enter` send toggle.
+- **Streaming, Tools, Command Policy & MCP (`v2.1.0`)**:
+  - Real-time SSE / NDJSON streaming for OpenAI / Compatible APIs, Ollama, Anthropic, and Gemini, plus desktop OS notifications when background threads complete or need approval.
+  - Expanded read-only tools (`find_files`, `git_status`, `git_diff`, SSRF-guarded `web_fetch`), **Command Allowlist / Denylist** safety rules (`/policy`), and stdio **MCP (Model Context Protocol)** server integration (`/mcp`).
+- **Permission Modes**: Choose **Plan (Read-only)**, **Approve Edits**, **Auto-Edit**, or **Full Access**; review proposed plans (`Execute This Plan`) and tool approval prompts (`Allow` / `Allow for Turn` / `Always allow prefix` / `Deny`).
+- **Snapshots, Rich Markdown Diff & Granular Rollback**: Inspect changed files per turn in the **Workbench** (**Unified** / **Hunks** per-block revert / **Rich MD** visual diff, plus **Preview** / **Files** / **Browser** tabs) and click **`Keep Changes`**, **`Revert This Turn`**, or per-file **`Revert`** anytime.
 
 Click the top-right **Options / AI Chat** icon (robot icon) to open the right drawer.
 

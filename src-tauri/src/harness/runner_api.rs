@@ -1,12 +1,15 @@
+use super::mcp::{call_mcp_tool, list_mcp_tools, make_mcp_qualified_name};
 use super::snapshot::compute_unified_diff;
 use super::store::HarnessStore;
-use super::types::{HarnessEvent, HarnessThread, TimelineEntry};
+use super::types::{
+    HarnessEvent, HarnessMcpServerConfig, HarnessMcpToolInfo, HarnessThread, TimelineEntry,
+};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::Emitter;
 use tokio::io::AsyncReadExt;
 use tokio::sync::{oneshot, watch};
@@ -32,6 +35,9 @@ pub struct ApiTurnContext {
     pub system_prompt_extra: Option<String>,
     pub dirty_paths: Vec<String>,
     pub images: Vec<crate::ai::AiImageAttachment>,
+    pub command_allow_prefixes: Vec<String>,
+    pub command_deny_patterns: Vec<String>,
+    pub mcp_servers: Vec<HarnessMcpServerConfig>,
     pub cancel_rx: watch::Receiver<bool>,
 }
 
@@ -39,6 +45,9 @@ pub struct ApiTurnContext {
 pub struct ApiTurnOutcome {
     pub final_text: String,
     pub model_used: String,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub duration_ms: u64,
 }
 
 struct ParsedToolCall {
@@ -95,6 +104,125 @@ fn set_thread_status(ctx: &ApiTurnContext, status: &str) {
     if let (Some(h), Some(thread)) = (&ctx.app, updated_thread) {
         let _ = h.emit("harness-event", HarnessEvent::ThreadUpdated { thread });
     }
+}
+
+fn update_thread_step(ctx: &ApiTurnContext, current_step: usize, max_steps: usize) {
+    let mut updated_thread: Option<HarnessThread> = None;
+    if let Ok(mut guard) = ctx.threads_lock.lock() {
+        if let Some(t) = guard.iter_mut().find(|t| t.id == ctx.thread_id) {
+            t.current_step = current_step;
+            t.max_steps = max_steps;
+            updated_thread = Some(t.clone());
+        }
+    }
+    if let (Some(h), Some(thread)) = (&ctx.app, updated_thread) {
+        let _ = h.emit("harness-event", HarnessEvent::ThreadUpdated { thread });
+    }
+}
+
+async fn next_chunk_cancellable(
+    resp: &mut reqwest::Response,
+    cancel_rx: &mut watch::Receiver<bool>,
+) -> Result<Option<Vec<u8>>, String> {
+    tokio::select! {
+        _ = async {
+            while !*cancel_rx.borrow() {
+                if cancel_rx.changed().await.is_err() {
+                    std::future::pending::<()>().await;
+                }
+            }
+        } => Err("CLI_CANCELLED".to_string()),
+        chunk = resp.chunk() => chunk.map(|opt| opt.map(|b| b.to_vec())).map_err(|e| e.to_string()),
+    }
+}
+
+fn is_public_fetch_url(raw: &str) -> Result<url::Url, String> {
+    let parsed = url::Url::parse(raw.trim()).map_err(|e| format!("Invalid URL: {}", e))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("Only http:// and https:// URLs are allowed.".to_string());
+    }
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "URL must have a valid host.".to_string())?
+        .to_lowercase();
+    if host == "localhost"
+        || host.ends_with(".local")
+        || host == "127.0.0.1"
+        || host == "::1"
+        || host == "0.0.0.0"
+        || host.starts_with("10.")
+        || host.starts_with("192.168.")
+        || host.starts_with("169.254.")
+    {
+        return Err("Fetching localhost or private network addresses is blocked for security.".to_string());
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        match ip {
+            std::net::IpAddr::V4(v4) if v4.is_private() || v4.is_loopback() || v4.is_link_local() => {
+                return Err("Fetching private or loopback IP addresses is blocked.".to_string());
+            }
+            std::net::IpAddr::V6(v6) if v6.is_loopback() => {
+                return Err("Fetching loopback IPv6 addresses is blocked.".to_string());
+            }
+            _ => {}
+        }
+    }
+    Ok(parsed)
+}
+
+fn strip_html_to_text(html: &str) -> String {
+    let script_re = regex::Regex::new(r"(?is)<(script|style|noscript)[^>]*>.*?</(script|style|noscript)>").ok();
+    let cleaned = match script_re {
+        Some(re) => re.replace_all(html, " ").into_owned(),
+        None => html.to_string(),
+    };
+    let tag_re = regex::Regex::new(r"(?s)<[^>]+>").ok();
+    let no_tags = match tag_re {
+        Some(re) => re.replace_all(&cleaned, " ").into_owned(),
+        None => cleaned,
+    };
+    let ws_re = regex::Regex::new(r"[ \t\r\f]+").ok();
+    let normalized = match ws_re {
+        Some(re) => re.replace_all(&no_tags, " ").into_owned(),
+        None => no_tags,
+    };
+    normalized
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn eval_command_policy(command: &str, allow_prefixes: &[String], deny_patterns: &[String]) -> &'static str {
+    let trimmed = command.trim();
+    let lower = trimmed.to_lowercase();
+    for deny in deny_patterns {
+        let d = deny.trim().to_lowercase();
+        if !d.is_empty() && lower.contains(&d) {
+            return "deny";
+        }
+    }
+    if trimmed.contains(';')
+        || trimmed.contains('&')
+        || trimmed.contains('|')
+        || trimmed.contains('`')
+        || trimmed.contains('>')
+        || trimmed.contains('<')
+        || trimmed.contains("$(")
+    {
+        return "ask";
+    }
+    for prefix in allow_prefixes {
+        let p = prefix.trim().to_lowercase();
+        if p.is_empty() {
+            continue;
+        }
+        if lower == p || lower.starts_with(&format!("{} ", p)) {
+            return "allow";
+        }
+    }
+    "ask"
 }
 
 pub fn resolve_safe_workspace_path(workspace_root: &str, raw_rel: &str) -> Result<(PathBuf, String), String> {
@@ -205,7 +333,7 @@ fn normalize_compare_path(p: &str) -> String {
     }
 }
 
-fn build_tool_schemas_json(is_plan: bool) -> Vec<Value> {
+fn build_tool_schemas_json(is_plan: bool, mcp_tools: &[HarnessMcpToolInfo]) -> Vec<Value> {
     let mut tools = vec![
         json!({
             "name": "list_dir",
@@ -218,6 +346,20 @@ fn build_tool_schemas_json(is_plan: bool) -> Vec<Value> {
                         "description": "Relative directory path from workspace root (use '.' for root)."
                     }
                 }
+            }
+        }),
+        json!({
+            "name": "find_files",
+            "description": "Find files in the workspace matching a filename or path pattern substring.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "pattern": {
+                        "type": "string",
+                        "description": "Case-insensitive filename or path substring (e.g. '.md', 'harness', 'test')."
+                    }
+                },
+                "required": ["pattern"]
             }
         }),
         json!({
@@ -254,6 +396,45 @@ fn build_tool_schemas_json(is_plan: bool) -> Vec<Value> {
                     }
                 },
                 "required": ["query"]
+            }
+        }),
+        json!({
+            "name": "git_status",
+            "description": "Inspect the current Git branch and working tree status (read-only).",
+            "parameters": {
+                "type": "object",
+                "properties": {}
+            }
+        }),
+        json!({
+            "name": "git_diff",
+            "description": "Inspect uncommitted Git diff (read-only).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "relative_path": {
+                        "type": "string",
+                        "description": "Optional file path to scope the diff."
+                    },
+                    "staged": {
+                        "type": "boolean",
+                        "description": "If true, inspect staged changes (--cached)."
+                    }
+                }
+            }
+        }),
+        json!({
+            "name": "web_fetch",
+            "description": "Fetch a public HTTP/HTTPS webpage and return its readable plain text.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "description": "Public http:// or https:// URL to fetch."
+                    }
+                },
+                "required": ["url"]
             }
         }),
         json!({
@@ -335,6 +516,20 @@ fn build_tool_schemas_json(is_plan: bool) -> Vec<Value> {
                 },
                 "required": ["command"]
             }
+        }));
+    }
+
+    for mt in mcp_tools {
+        let qualified = make_mcp_qualified_name(&mt.server_id, &mt.name);
+        let schema = if mt.input_schema.is_object() {
+            mt.input_schema.clone()
+        } else {
+            json!({ "type": "object", "properties": {} })
+        };
+        tools.push(json!({
+            "name": qualified,
+            "description": format!("[MCP: {}] {}", mt.server_name, mt.description),
+            "parameters": schema
         }));
     }
 
@@ -549,6 +744,7 @@ async fn execute_single_tool(
     call: &ParsedToolCall,
     dirty_norm: &HashSet<String>,
     session_auto_approved: &mut bool,
+    mcp_tool_map: &HashMap<String, (HarnessMcpServerConfig, String)>,
 ) -> Result<String, String> {
     let tool_entry_id = format!("tool-{}-{}", ctx.turn_id, call.call_id);
     let rel_arg = call
@@ -559,10 +755,27 @@ async fn execute_single_tool(
 
     let summary = match call.name.as_str() {
         "list_dir" => format!("List directory: {}", rel_arg),
+        "find_files" => {
+            let p = call.args.get("pattern").and_then(|v| v.as_str()).unwrap_or("");
+            format!("Find files: {}", truncate_chars(p, 80))
+        }
         "read_file" => format!("Read file: {}", rel_arg),
         "grep_search" => {
             let q = call.args.get("query").and_then(|v| v.as_str()).unwrap_or("");
             format!("Search workspace: {}", truncate_chars(q, 80))
+        }
+        "git_status" => "Git status".to_string(),
+        "git_diff" => {
+            let p = call.args.get("relative_path").and_then(|v| v.as_str()).unwrap_or("");
+            if p.is_empty() {
+                "Git diff".to_string()
+            } else {
+                format!("Git diff: {}", p)
+            }
+        }
+        "web_fetch" => {
+            let u = call.args.get("url").and_then(|v| v.as_str()).unwrap_or("");
+            format!("Fetch URL: {}", truncate_chars(u, 90))
         }
         "write_file" => format!("Write file: {}", rel_arg),
         "edit_file" => format!("Edit file: {}", rel_arg),
@@ -933,7 +1146,32 @@ async fn execute_single_tool(
             } else if ctx.permission_mode == "plan" {
                 Ok(("Error: run_command is disabled in Plan mode.".to_string(), None, true))
             } else {
-                let mut allowed = ctx.permission_mode == "full-access";
+                let policy_verdict = eval_command_policy(
+                    &command_str,
+                    &ctx.command_allow_prefixes,
+                    &ctx.command_deny_patterns,
+                );
+                if policy_verdict == "deny" {
+                    emit_entry(
+                        &ctx.app,
+                        &ctx.store,
+                        &ctx.thread_id,
+                        TimelineEntry::ToolCall {
+                            id: tool_entry_id,
+                            turn_id: ctx.turn_id.clone(),
+                            tool_name: call.name.clone(),
+                            summary,
+                            args_preview: command_str.clone(),
+                            status: "rejected".to_string(),
+                            output_preview: Some("Blocked by command Denylist policy.".to_string()),
+                            target_path: None,
+                            timestamp: now_ms(),
+                        },
+                    );
+                    return Ok("Command was blocked by the configured Denylist safety policy.".to_string());
+                }
+
+                let mut allowed = ctx.permission_mode == "full-access" || policy_verdict == "allow";
                 if !allowed {
                     let dec = wait_for_user_approval(
                         ctx,
@@ -1047,7 +1285,152 @@ async fn execute_single_tool(
             }
         }
 
-        other => Ok((format!("Unknown tool '{}'.", other), None, true)),
+        "find_files" => {
+            let pat = call
+                .args
+                .get("pattern")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_lowercase();
+            let root = Path::new(&ctx.workspace_root);
+            let mut matches = Vec::new();
+            for entry in WalkDir::new(root)
+                .max_depth(8)
+                .into_iter()
+                .filter_entry(|e| {
+                    let name = e.file_name().to_string_lossy();
+                    !(e.file_type().is_dir()
+                        && matches!(
+                            name.as_ref(),
+                            ".git" | "node_modules" | "target" | "dist" | "build" | ".next" | "__pycache__"
+                        ))
+                })
+                .flatten()
+            {
+                if !entry.file_type().is_file() {
+                    continue;
+                }
+                let Ok(rel) = entry.path().strip_prefix(root) else {
+                    continue;
+                };
+                let rel_str = rel.to_string_lossy().replace('\\', "/");
+                if pat.is_empty() || rel_str.to_lowercase().contains(&pat) {
+                    matches.push(rel_str);
+                    if matches.len() >= 120 {
+                        break;
+                    }
+                }
+            }
+            matches.sort();
+            if matches.is_empty() {
+                Ok((format!("No files matched '{}'.", pat), None, false))
+            } else {
+                Ok((matches.join("\n"), None, false))
+            }
+        }
+
+        "git_status" => {
+            let out = std::process::Command::new("git")
+                .args(["-C", &ctx.workspace_root, "status", "--short", "--branch"])
+                .output();
+            match out {
+                Ok(o) => {
+                    let text = format!(
+                        "{}{}",
+                        String::from_utf8_lossy(&o.stdout),
+                        String::from_utf8_lossy(&o.stderr)
+                    );
+                    Ok((truncate_chars(text.trim(), 8000), None, !o.status.success()))
+                }
+                Err(e) => Ok((format!("Failed to run git status: {}", e), None, true)),
+            }
+        }
+
+        "git_diff" => {
+            let staged = call.args.get("staged").and_then(|v| v.as_bool()).unwrap_or(false);
+            let rel = call
+                .args
+                .get("relative_path")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let mut cmd = std::process::Command::new("git");
+            cmd.args(["-C", &ctx.workspace_root, "diff"]);
+            if staged {
+                cmd.arg("--cached");
+            }
+            if let Some(p) = rel {
+                if let Ok((_, clean_rel)) = resolve_safe_workspace_path(&ctx.workspace_root, p) {
+                    cmd.args(["--", &clean_rel]);
+                }
+            }
+            match cmd.output() {
+                Ok(o) => {
+                    let stdout = String::from_utf8_lossy(&o.stdout);
+                    let stderr = String::from_utf8_lossy(&o.stderr);
+                    let combined = if stdout.trim().is_empty() && stderr.trim().is_empty() {
+                        "(no diff)".to_string()
+                    } else {
+                        format!("{}{}", stdout, stderr)
+                    };
+                    Ok((truncate_chars(combined.trim(), 12_000), None, !o.status.success()))
+                }
+                Err(e) => Ok((format!("Failed to run git diff: {}", e), None, true)),
+            }
+        }
+
+        "web_fetch" => {
+            let raw_url = call.args.get("url").and_then(|v| v.as_str()).unwrap_or("").trim();
+            match is_public_fetch_url(raw_url) {
+                Err(msg) => Ok((format!("Error: {}", msg), None, true)),
+                Ok(parsed) => {
+                    let fetch_client = reqwest::Client::builder()
+                        .timeout(Duration::from_secs(20))
+                        .user_agent("OnigiriEditor/2.0")
+                        .build();
+                    match fetch_client {
+                        Ok(fc) => {
+                            let req = fc.get(parsed.as_str());
+                            match send_http_cancellable(req, ctx.cancel_rx.clone()).await {
+                                Ok(resp) => {
+                                    let status = resp.status();
+                                    let body = resp.text().await.unwrap_or_default();
+                                    let plain = strip_html_to_text(&body);
+                                    if status.is_success() {
+                                        Ok((truncate_chars(&plain, 10_000), None, false))
+                                    } else {
+                                        Ok((
+                                            format!("HTTP {}:\n{}", status, truncate_chars(&plain, 2000)),
+                                            None,
+                                            true,
+                                        ))
+                                    }
+                                }
+                                Err(e) => {
+                                    if e == "CLI_CANCELLED" {
+                                        return Err(e);
+                                    }
+                                    Ok((format!("Fetch failed: {}", e), None, true))
+                                }
+                            }
+                        }
+                        Err(e) => Ok((format!("HTTP client error: {}", e), None, true)),
+                    }
+                }
+            }
+        }
+
+        other => {
+            if let Some((server_cfg, orig_tool_name)) = mcp_tool_map.get(other) {
+                match call_mcp_tool(server_cfg, orig_tool_name, call.args.clone()).await {
+                    Ok(res) => Ok((truncate_chars(&res, 10_000), None, false)),
+                    Err(e) => Ok((format!("MCP tool error: {}", e), None, true)),
+                }
+            } else {
+                Ok((format!("Unknown tool '{}'.", other), None, true))
+            }
+        }
     };
 
     let (output, target_path, is_err) = result?;
@@ -1072,9 +1455,27 @@ async fn execute_single_tool(
 }
 
 pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome, String> {
+    let started_at = Instant::now();
     let is_plan = ctx.permission_mode == "plan";
     let sys_prompt = build_system_prompt(&ctx);
-    let schemas = build_tool_schemas_json(is_plan);
+
+    // Discover enabled MCP server tools (best-effort, skips unreachable servers cleanly)
+    let mut mcp_tools: Vec<HarnessMcpToolInfo> = Vec::new();
+    let mut mcp_tool_map: HashMap<String, (HarnessMcpServerConfig, String)> = HashMap::new();
+    for srv in &ctx.mcp_servers {
+        if !srv.enabled {
+            continue;
+        }
+        if let Ok(found) = list_mcp_tools(srv).await {
+            for t in found {
+                let qname = make_mcp_qualified_name(&t.server_id, &t.name);
+                mcp_tool_map.insert(qname, (srv.clone(), t.name.clone()));
+                mcp_tools.push(t);
+            }
+        }
+    }
+
+    let schemas = build_tool_schemas_json(is_plan, &mcp_tools);
     let dirty_norm: HashSet<String> = ctx
         .dirty_paths
         .iter()
@@ -1083,12 +1484,33 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
     let mut session_auto_approved = false;
 
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(150))
+        .timeout(Duration::from_secs(180))
         .build()
         .map_err(|e| e.to_string())?;
 
     let assistant_entry_id = format!("asst-{}", ctx.turn_id);
     let thinking_entry_id = format!("think-{}", ctx.turn_id);
+    let mut total_in_tokens: u64 = 0;
+    let mut total_out_tokens: u64 = 0;
+
+    let emit_step_limit_notice = |ctx: &ApiTurnContext| {
+        emit_entry(
+            &ctx.app,
+            &ctx.store,
+            &ctx.thread_id,
+            TimelineEntry::Notice {
+                id: format!("notice-steplimit-{}", ctx.turn_id),
+                turn_id: ctx.turn_id.clone(),
+                level: "warning".to_string(),
+                message: format!(
+                    "Reached maximum tool steps ({}). Click Continue to keep running.",
+                    MAX_TOOL_STEPS
+                ),
+                step_limit_reached: true,
+                timestamp: now_ms(),
+            },
+        );
+    };
 
     match ctx.provider.as_str() {
         "apple-foundation-models" => {
@@ -1118,6 +1540,7 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                 &msgs,
             )
             .await?;
+            let dur = started_at.elapsed().as_millis() as u64;
             emit_entry(
                 &ctx.app,
                 &ctx.store,
@@ -1128,12 +1551,18 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                     content: res.content.clone(),
                     model: Some(res.model_used.clone()),
                     streaming: false,
+                    input_tokens: 0,
+                    output_tokens: 0,
+                    duration_ms: dur,
                     timestamp: now_ms(),
                 },
             );
             Ok(ApiTurnOutcome {
                 final_text: res.content,
                 model_used: res.model_used,
+                input_tokens: 0,
+                output_tokens: 0,
+                duration_ms: dur,
             })
         }
 
@@ -1202,13 +1631,20 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
             }
 
             let mut tools_supported = true;
+            let mut stream_options_supported = true;
             let mut final_text = String::new();
+            let mut hit_step_limit = false;
 
             for step in 0..MAX_TOOL_STEPS {
+                update_thread_step(&ctx, step + 1, MAX_TOOL_STEPS);
                 let mut body_json = json!({
                     "model": model,
                     "messages": messages,
+                    "stream": true,
                 });
+                if stream_options_supported {
+                    body_json["stream_options"] = json!({ "include_usage": true });
+                }
                 if tools_supported {
                     body_json["tools"] = json!(openai_tools);
                 }
@@ -1218,42 +1654,131 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                     req = req.bearer_auth(k.trim());
                 }
 
-                let resp = send_http_cancellable(req, ctx.cancel_rx.clone()).await?;
+                let mut resp = send_http_cancellable(req, ctx.cancel_rx.clone()).await?;
                 let status = resp.status();
-                let resp_body: Value = resp.json().await.map_err(|e| e.to_string())?;
-
                 if !status.is_success() {
+                    let err_txt = resp.text().await.unwrap_or_default();
+                    if step == 0 && stream_options_supported && status.as_u16() == 400 && err_txt.contains("stream_options") {
+                        stream_options_supported = false;
+                        continue;
+                    }
                     if step == 0 && tools_supported && status.as_u16() == 400 {
                         tools_supported = false;
                         continue;
                     }
-                    return Err(format!("API error ({}): {}", status, resp_body));
+                    return Err(format!("API error ({}): {}", status, err_txt));
                 }
 
-                let msg = &resp_body["choices"][0]["message"];
-                if let Some(reasoning) = msg["reasoning_content"]
-                    .as_str()
-                    .or_else(|| msg["reasoning"].as_str())
-                {
-                    if !reasoning.trim().is_empty() {
-                        emit_entry(
-                            &ctx.app,
-                            &ctx.store,
-                            &ctx.thread_id,
-                            TimelineEntry::Thinking {
-                                id: thinking_entry_id.clone(),
-                                turn_id: ctx.turn_id.clone(),
-                                content: reasoning.trim().to_string(),
-                                streaming: false,
-                                timestamp: now_ms(),
-                            },
-                        );
+                let mut step_text = String::new();
+                let mut step_reasoning = String::new();
+                let mut tc_acc: std::collections::BTreeMap<usize, (String, String, String)> =
+                    std::collections::BTreeMap::new();
+                let mut sse_buf = String::new();
+                let mut last_emit = Instant::now() - Duration::from_millis(200);
+                let mut cancel_rx = ctx.cancel_rx.clone();
+
+                while let Some(chunk) = next_chunk_cancellable(&mut resp, &mut cancel_rx).await? {
+                    sse_buf.push_str(&String::from_utf8_lossy(&chunk));
+                    while let Some(nl_pos) = sse_buf.find('\n') {
+                        let line = sse_buf[..nl_pos].trim().to_string();
+                        sse_buf.drain(..=nl_pos);
+                        if !line.starts_with("data:") {
+                            continue;
+                        }
+                        let data = line.trim_start_matches("data:").trim();
+                        if data.is_empty() || data == "[DONE]" {
+                            continue;
+                        }
+                        let Ok(ev) = serde_json::from_str::<Value>(data) else {
+                            continue;
+                        };
+                        if let Some(u) = ev.get("usage").filter(|v| v.is_object()) {
+                            total_in_tokens += u["prompt_tokens"].as_u64().unwrap_or(0);
+                            total_out_tokens += u["completion_tokens"].as_u64().unwrap_or(0);
+                        }
+                        let delta = &ev["choices"][0]["delta"];
+                        if let Some(r) = delta["reasoning_content"]
+                            .as_str()
+                            .or_else(|| delta["reasoning"].as_str())
+                        {
+                            step_reasoning.push_str(r);
+                        }
+                        if let Some(c) = delta["content"].as_str() {
+                            step_text.push_str(c);
+                        }
+                        if let Some(tcs) = delta["tool_calls"].as_array() {
+                            for tc in tcs {
+                                let idx = tc["index"].as_u64().unwrap_or(0) as usize;
+                                let entry = tc_acc
+                                    .entry(idx)
+                                    .or_insert_with(|| (String::new(), String::new(), String::new()));
+                                if let Some(id) = tc["id"].as_str() {
+                                    entry.0.push_str(id);
+                                }
+                                if let Some(name) = tc["function"]["name"].as_str() {
+                                    entry.1.push_str(name);
+                                }
+                                if let Some(args) = tc["function"]["arguments"].as_str() {
+                                    entry.2.push_str(args);
+                                }
+                            }
+                        }
+                        if last_emit.elapsed() >= Duration::from_millis(65) {
+                            if !step_reasoning.trim().is_empty() {
+                                emit_entry(
+                                    &ctx.app,
+                                    &ctx.store,
+                                    &ctx.thread_id,
+                                    TimelineEntry::Thinking {
+                                        id: thinking_entry_id.clone(),
+                                        turn_id: ctx.turn_id.clone(),
+                                        content: step_reasoning.trim().to_string(),
+                                        streaming: true,
+                                        timestamp: now_ms(),
+                                    },
+                                );
+                            }
+                            if !step_text.trim().is_empty() {
+                                final_text = step_text.clone();
+                                emit_entry(
+                                    &ctx.app,
+                                    &ctx.store,
+                                    &ctx.thread_id,
+                                    TimelineEntry::AssistantMessage {
+                                        id: assistant_entry_id.clone(),
+                                        turn_id: ctx.turn_id.clone(),
+                                        content: final_text.clone(),
+                                        model: Some(model.clone()),
+                                        streaming: true,
+                                        input_tokens: total_in_tokens,
+                                        output_tokens: total_out_tokens,
+                                        duration_ms: started_at.elapsed().as_millis() as u64,
+                                        timestamp: now_ms(),
+                                    },
+                                );
+                            }
+                            last_emit = Instant::now();
+                        }
                     }
                 }
 
-                let text_part = msg["content"].as_str().unwrap_or("").to_string();
-                if !text_part.trim().is_empty() {
-                    final_text = text_part.clone();
+                if !step_reasoning.trim().is_empty() {
+                    emit_entry(
+                        &ctx.app,
+                        &ctx.store,
+                        &ctx.thread_id,
+                        TimelineEntry::Thinking {
+                            id: thinking_entry_id.clone(),
+                            turn_id: ctx.turn_id.clone(),
+                            content: step_reasoning.trim().to_string(),
+                            streaming: false,
+                            timestamp: now_ms(),
+                        },
+                    );
+                }
+
+                if !step_text.trim().is_empty() {
+                    final_text = step_text.clone();
                     emit_entry(
                         &ctx.app,
                         &ctx.store,
@@ -1264,22 +1789,45 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                             content: final_text.clone(),
                             model: Some(model.clone()),
                             streaming: true,
+                            input_tokens: total_in_tokens,
+                            output_tokens: total_out_tokens,
+                            duration_ms: started_at.elapsed().as_millis() as u64,
                             timestamp: now_ms(),
                         },
                     );
                 }
 
-                let tool_calls_opt = msg["tool_calls"].as_array().filter(|a| !a.is_empty());
-                let Some(tool_calls) = tool_calls_opt else {
+                if tc_acc.is_empty() {
                     break;
-                };
+                }
+                if step + 1 >= MAX_TOOL_STEPS {
+                    hit_step_limit = true;
+                }
 
-                messages.push(msg.clone());
-                for (idx, tc) in tool_calls.iter().enumerate() {
-                    let call_id = tc["id"]
-                        .as_str()
-                        .map(|s| s.to_string())
-                        .unwrap_or_else(|| format!("call_{}_{}", step, idx));
+                let rebuilt_tool_calls: Vec<Value> = tc_acc
+                    .iter()
+                    .map(|(idx, (id, name, args))| {
+                        let cid = if id.is_empty() {
+                            format!("call_{}_{}", step, idx)
+                        } else {
+                            id.clone()
+                        };
+                        json!({
+                            "id": cid,
+                            "type": "function",
+                            "function": { "name": name, "arguments": args }
+                        })
+                    })
+                    .collect();
+
+                messages.push(json!({
+                    "role": "assistant",
+                    "content": if step_text.is_empty() { Value::Null } else { json!(step_text) },
+                    "tool_calls": rebuilt_tool_calls
+                }));
+
+                for tc in &rebuilt_tool_calls {
+                    let call_id = tc["id"].as_str().unwrap_or("call_0").to_string();
                     let fn_name = tc["function"]["name"].as_str().unwrap_or("").to_string();
                     let raw_args = tc["function"]["arguments"].as_str().unwrap_or("{}");
                     let parsed_args = serde_json::from_str::<Value>(raw_args).unwrap_or_else(|_| json!({}));
@@ -1288,9 +1836,14 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                         name: fn_name,
                         args: parsed_args,
                     };
-                    let tool_out =
-                        execute_single_tool(&mut ctx, &call, &dirty_norm, &mut session_auto_approved)
-                            .await?;
+                    let tool_out = execute_single_tool(
+                        &mut ctx,
+                        &call,
+                        &dirty_norm,
+                        &mut session_auto_approved,
+                        &mcp_tool_map,
+                    )
+                    .await?;
                     messages.push(json!({
                         "role": "tool",
                         "tool_call_id": call_id,
@@ -1299,6 +1852,11 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                 }
             }
 
+            if hit_step_limit {
+                emit_step_limit_notice(&ctx);
+            }
+
+            let dur = started_at.elapsed().as_millis() as u64;
             emit_entry(
                 &ctx.app,
                 &ctx.store,
@@ -1309,6 +1867,9 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                     content: final_text.clone(),
                     model: Some(model.clone()),
                     streaming: false,
+                    input_tokens: total_in_tokens,
+                    output_tokens: total_out_tokens,
+                    duration_ms: dur,
                     timestamp: now_ms(),
                 },
             );
@@ -1316,6 +1877,9 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
             Ok(ApiTurnOutcome {
                 final_text,
                 model_used: model,
+                input_tokens: total_in_tokens,
+                output_tokens: total_out_tokens,
+                duration_ms: dur,
             })
         }
 
@@ -1356,51 +1920,124 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
 
             let mut tools_supported = true;
             let mut final_text = String::new();
+            let mut hit_step_limit = false;
 
             for step in 0..MAX_TOOL_STEPS {
+                update_thread_step(&ctx, step + 1, MAX_TOOL_STEPS);
                 let mut payload = json!({
                     "model": model,
                     "messages": messages,
-                    "stream": false
+                    "stream": true
                 });
                 if tools_supported {
                     payload["tools"] = json!(ollama_tools);
                 }
 
                 let req = client.post(&endpoint).json(&payload);
-                let resp = send_http_cancellable(req, ctx.cancel_rx.clone()).await?;
+                let mut resp = send_http_cancellable(req, ctx.cancel_rx.clone()).await?;
                 let status = resp.status();
-                let resp_body: Value = resp.json().await.map_err(|e| e.to_string())?;
 
                 if !status.is_success() {
+                    let err_txt = resp.text().await.unwrap_or_default();
                     if step == 0 && tools_supported {
                         tools_supported = false;
                         continue;
                     }
-                    return Err(format!("Ollama error ({}): {}", status, resp_body));
+                    return Err(format!("Ollama error ({}): {}", status, err_txt));
                 }
 
-                let msg = &resp_body["message"];
-                if let Some(thinking) = msg["thinking"].as_str() {
-                    if !thinking.trim().is_empty() {
-                        emit_entry(
-                            &ctx.app,
-                            &ctx.store,
-                            &ctx.thread_id,
-                            TimelineEntry::Thinking {
-                                id: thinking_entry_id.clone(),
-                                turn_id: ctx.turn_id.clone(),
-                                content: thinking.trim().to_string(),
-                                streaming: false,
-                                timestamp: now_ms(),
-                            },
-                        );
+                let mut step_text = String::new();
+                let mut step_thinking = String::new();
+                let mut tool_calls_vec: Vec<Value> = Vec::new();
+                let mut nd_buf = String::new();
+                let mut last_emit = Instant::now() - Duration::from_millis(200);
+                let mut cancel_rx = ctx.cancel_rx.clone();
+
+                while let Some(chunk) = next_chunk_cancellable(&mut resp, &mut cancel_rx).await? {
+                    nd_buf.push_str(&String::from_utf8_lossy(&chunk));
+                    while let Some(nl_pos) = nd_buf.find('\n') {
+                        let line = nd_buf[..nl_pos].trim().to_string();
+                        nd_buf.drain(..=nl_pos);
+                        if line.is_empty() {
+                            continue;
+                        }
+                        let Ok(ev) = serde_json::from_str::<Value>(&line) else {
+                            continue;
+                        };
+                        if let Some(in_tok) = ev["prompt_eval_count"].as_u64() {
+                            total_in_tokens += in_tok;
+                        }
+                        if let Some(out_tok) = ev["eval_count"].as_u64() {
+                            total_out_tokens += out_tok;
+                        }
+                        let msg = &ev["message"];
+                        if let Some(th) = msg["thinking"].as_str() {
+                            step_thinking.push_str(th);
+                        }
+                        if let Some(c) = msg["content"].as_str() {
+                            step_text.push_str(c);
+                        }
+                        if let Some(tcs) = msg["tool_calls"].as_array() {
+                            for tc in tcs {
+                                tool_calls_vec.push(tc.clone());
+                            }
+                        }
+                        if last_emit.elapsed() >= Duration::from_millis(65) {
+                            if !step_thinking.trim().is_empty() {
+                                emit_entry(
+                                    &ctx.app,
+                                    &ctx.store,
+                                    &ctx.thread_id,
+                                    TimelineEntry::Thinking {
+                                        id: thinking_entry_id.clone(),
+                                        turn_id: ctx.turn_id.clone(),
+                                        content: step_thinking.trim().to_string(),
+                                        streaming: true,
+                                        timestamp: now_ms(),
+                                    },
+                                );
+                            }
+                            if !step_text.trim().is_empty() {
+                                final_text = step_text.clone();
+                                emit_entry(
+                                    &ctx.app,
+                                    &ctx.store,
+                                    &ctx.thread_id,
+                                    TimelineEntry::AssistantMessage {
+                                        id: assistant_entry_id.clone(),
+                                        turn_id: ctx.turn_id.clone(),
+                                        content: final_text.clone(),
+                                        model: Some(model.clone()),
+                                        streaming: true,
+                                        input_tokens: total_in_tokens,
+                                        output_tokens: total_out_tokens,
+                                        duration_ms: started_at.elapsed().as_millis() as u64,
+                                        timestamp: now_ms(),
+                                    },
+                                );
+                            }
+                            last_emit = Instant::now();
+                        }
                     }
                 }
 
-                let content_str = msg["content"].as_str().unwrap_or("").to_string();
-                if !content_str.trim().is_empty() {
-                    final_text = content_str.clone();
+                if !step_thinking.trim().is_empty() {
+                    emit_entry(
+                        &ctx.app,
+                        &ctx.store,
+                        &ctx.thread_id,
+                        TimelineEntry::Thinking {
+                            id: thinking_entry_id.clone(),
+                            turn_id: ctx.turn_id.clone(),
+                            content: step_thinking.trim().to_string(),
+                            streaming: false,
+                            timestamp: now_ms(),
+                        },
+                    );
+                }
+
+                if !step_text.trim().is_empty() {
+                    final_text = step_text.clone();
                     emit_entry(
                         &ctx.app,
                         &ctx.store,
@@ -1411,17 +2048,27 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                             content: final_text.clone(),
                             model: Some(model.clone()),
                             streaming: true,
+                            input_tokens: total_in_tokens,
+                            output_tokens: total_out_tokens,
+                            duration_ms: started_at.elapsed().as_millis() as u64,
                             timestamp: now_ms(),
                         },
                     );
                 }
 
-                let Some(tool_calls) = msg["tool_calls"].as_array().filter(|a| !a.is_empty()) else {
+                if tool_calls_vec.is_empty() {
                     break;
-                };
+                }
+                if step + 1 >= MAX_TOOL_STEPS {
+                    hit_step_limit = true;
+                }
 
-                messages.push(msg.clone());
-                for (idx, tc) in tool_calls.iter().enumerate() {
+                messages.push(json!({
+                    "role": "assistant",
+                    "content": step_text,
+                    "tool_calls": tool_calls_vec
+                }));
+                for (idx, tc) in tool_calls_vec.iter().enumerate() {
                     let fn_name = tc["function"]["name"].as_str().unwrap_or("").to_string();
                     let args_val = if tc["function"]["arguments"].is_string() {
                         serde_json::from_str(tc["function"]["arguments"].as_str().unwrap_or("{}"))
@@ -1434,9 +2081,14 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                         name: fn_name.clone(),
                         args: args_val,
                     };
-                    let tool_out =
-                        execute_single_tool(&mut ctx, &call, &dirty_norm, &mut session_auto_approved)
-                            .await?;
+                    let tool_out = execute_single_tool(
+                        &mut ctx,
+                        &call,
+                        &dirty_norm,
+                        &mut session_auto_approved,
+                        &mcp_tool_map,
+                    )
+                    .await?;
                     messages.push(json!({
                         "role": "tool",
                         "name": fn_name,
@@ -1445,6 +2097,11 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                 }
             }
 
+            if hit_step_limit {
+                emit_step_limit_notice(&ctx);
+            }
+
+            let dur = started_at.elapsed().as_millis() as u64;
             emit_entry(
                 &ctx.app,
                 &ctx.store,
@@ -1455,6 +2112,9 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                     content: final_text.clone(),
                     model: Some(model.clone()),
                     streaming: false,
+                    input_tokens: total_in_tokens,
+                    output_tokens: total_out_tokens,
+                    duration_ms: dur,
                     timestamp: now_ms(),
                 },
             );
@@ -1462,6 +2122,9 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
             Ok(ApiTurnOutcome {
                 final_text,
                 model_used: model,
+                input_tokens: total_in_tokens,
+                output_tokens: total_out_tokens,
+                duration_ms: dur,
             })
         }
 
@@ -1531,11 +2194,14 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
             }
 
             let mut final_text = String::new();
+            let mut hit_step_limit = false;
 
-            for _step in 0..MAX_TOOL_STEPS {
+            for step in 0..MAX_TOOL_STEPS {
+                update_thread_step(&ctx, step + 1, MAX_TOOL_STEPS);
                 let payload = json!({
                     "model": model,
                     "max_tokens": 8192,
+                    "stream": true,
                     "system": sys_prompt,
                     "tools": anthropic_tools,
                     "messages": messages
@@ -1545,21 +2211,98 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                     .header("x-api-key", &api_key)
                     .header("anthropic-version", "2023-06-01")
                     .json(&payload);
-                let resp = send_http_cancellable(req, ctx.cancel_rx.clone()).await?;
+                let mut resp = send_http_cancellable(req, ctx.cancel_rx.clone()).await?;
                 let status = resp.status();
-                let resp_body: Value = resp.json().await.map_err(|e| e.to_string())?;
                 if !status.is_success() {
-                    return Err(format!("Anthropic API error ({}): {}", status, resp_body));
+                    let err_txt = resp.text().await.unwrap_or_default();
+                    return Err(format!("Anthropic API error ({}): {}", status, err_txt));
                 }
 
-                let blocks = resp_body["content"].as_array().cloned().unwrap_or_default();
-                let mut text_chunks = Vec::new();
-                let mut tool_calls = Vec::new();
+                // Accumulate streamed content blocks by index
+                // Each block: (block_type, id, name, text_or_json_acc)
+                let mut block_acc: std::collections::BTreeMap<usize, (String, String, String, String)> =
+                    std::collections::BTreeMap::new();
+                let mut step_text = String::new();
+                let mut step_thinking = String::new();
+                let mut sse_buf = String::new();
+                let mut last_emit = Instant::now() - Duration::from_millis(200);
+                let mut cancel_rx = ctx.cancel_rx.clone();
 
-                for block in &blocks {
-                    match block["type"].as_str() {
-                        Some("thinking") => {
-                            if let Some(t) = block["thinking"].as_str() {
+                while let Some(chunk) = next_chunk_cancellable(&mut resp, &mut cancel_rx).await? {
+                    sse_buf.push_str(&String::from_utf8_lossy(&chunk));
+                    while let Some(nl_pos) = sse_buf.find('\n') {
+                        let line = sse_buf[..nl_pos].trim().to_string();
+                        sse_buf.drain(..=nl_pos);
+                        if !line.starts_with("data:") {
+                            continue;
+                        }
+                        let data = line.trim_start_matches("data:").trim();
+                        if data.is_empty() {
+                            continue;
+                        }
+                        let Ok(ev) = serde_json::from_str::<Value>(data) else {
+                            continue;
+                        };
+                        match ev["type"].as_str() {
+                            Some("message_start") => {
+                                total_in_tokens +=
+                                    ev["message"]["usage"]["input_tokens"].as_u64().unwrap_or(0);
+                            }
+                            Some("message_delta") => {
+                                total_out_tokens += ev["usage"]["output_tokens"].as_u64().unwrap_or(0);
+                            }
+                            Some("content_block_start") => {
+                                let idx = ev["index"].as_u64().unwrap_or(0) as usize;
+                                let cb = &ev["content_block"];
+                                let btype = cb["type"].as_str().unwrap_or("").to_string();
+                                let bid = cb["id"].as_str().unwrap_or("").to_string();
+                                let bname = cb["name"].as_str().unwrap_or("").to_string();
+                                let init_txt = cb["text"]
+                                    .as_str()
+                                    .or_else(|| cb["thinking"].as_str())
+                                    .unwrap_or("")
+                                    .to_string();
+                                if btype == "text" {
+                                    step_text.push_str(&init_txt);
+                                } else if btype == "thinking" {
+                                    step_thinking.push_str(&init_txt);
+                                }
+                                block_acc.insert(idx, (btype, bid, bname, init_txt));
+                            }
+                            Some("content_block_delta") => {
+                                let idx = ev["index"].as_u64().unwrap_or(0) as usize;
+                                let delta = &ev["delta"];
+                                match delta["type"].as_str() {
+                                    Some("text_delta") => {
+                                        if let Some(t) = delta["text"].as_str() {
+                                            step_text.push_str(t);
+                                            if let Some(b) = block_acc.get_mut(&idx) {
+                                                b.3.push_str(t);
+                                            }
+                                        }
+                                    }
+                                    Some("thinking_delta") => {
+                                        if let Some(t) = delta["thinking"].as_str() {
+                                            step_thinking.push_str(t);
+                                            if let Some(b) = block_acc.get_mut(&idx) {
+                                                b.3.push_str(t);
+                                            }
+                                        }
+                                    }
+                                    Some("input_json_delta") => {
+                                        if let Some(pj) = delta["partial_json"].as_str() {
+                                            if let Some(b) = block_acc.get_mut(&idx) {
+                                                b.3.push_str(pj);
+                                            }
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            _ => {}
+                        }
+                        if last_emit.elapsed() >= Duration::from_millis(65) {
+                            if !step_thinking.trim().is_empty() {
                                 emit_entry(
                                     &ctx.app,
                                     &ctx.store,
@@ -1567,33 +2310,53 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                                     TimelineEntry::Thinking {
                                         id: thinking_entry_id.clone(),
                                         turn_id: ctx.turn_id.clone(),
-                                        content: t.trim().to_string(),
-                                        streaming: false,
+                                        content: step_thinking.trim().to_string(),
+                                        streaming: true,
                                         timestamp: now_ms(),
                                     },
                                 );
                             }
-                        }
-                        Some("text") => {
-                            if let Some(t) = block["text"].as_str() {
-                                if !t.trim().is_empty() {
-                                    text_chunks.push(t.to_string());
-                                }
+                            if !step_text.trim().is_empty() {
+                                final_text = step_text.clone();
+                                emit_entry(
+                                    &ctx.app,
+                                    &ctx.store,
+                                    &ctx.thread_id,
+                                    TimelineEntry::AssistantMessage {
+                                        id: assistant_entry_id.clone(),
+                                        turn_id: ctx.turn_id.clone(),
+                                        content: final_text.clone(),
+                                        model: Some(model.clone()),
+                                        streaming: true,
+                                        input_tokens: total_in_tokens,
+                                        output_tokens: total_out_tokens,
+                                        duration_ms: started_at.elapsed().as_millis() as u64,
+                                        timestamp: now_ms(),
+                                    },
+                                );
                             }
+                            last_emit = Instant::now();
                         }
-                        Some("tool_use") => {
-                            tool_calls.push(ParsedToolCall {
-                                call_id: block["id"].as_str().unwrap_or("tool_1").to_string(),
-                                name: block["name"].as_str().unwrap_or("").to_string(),
-                                args: block["input"].clone(),
-                            });
-                        }
-                        _ => {}
                     }
                 }
 
-                if !text_chunks.is_empty() {
-                    final_text = text_chunks.join("\n\n");
+                if !step_thinking.trim().is_empty() {
+                    emit_entry(
+                        &ctx.app,
+                        &ctx.store,
+                        &ctx.thread_id,
+                        TimelineEntry::Thinking {
+                            id: thinking_entry_id.clone(),
+                            turn_id: ctx.turn_id.clone(),
+                            content: step_thinking.trim().to_string(),
+                            streaming: false,
+                            timestamp: now_ms(),
+                        },
+                    );
+                }
+
+                if !step_text.trim().is_empty() {
+                    final_text = step_text.clone();
                     emit_entry(
                         &ctx.app,
                         &ctx.store,
@@ -1604,21 +2367,58 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                             content: final_text.clone(),
                             model: Some(model.clone()),
                             streaming: true,
+                            input_tokens: total_in_tokens,
+                            output_tokens: total_out_tokens,
+                            duration_ms: started_at.elapsed().as_millis() as u64,
                             timestamp: now_ms(),
                         },
                     );
                 }
 
+                let mut blocks: Vec<Value> = Vec::new();
+                let mut tool_calls: Vec<ParsedToolCall> = Vec::new();
+                for (_idx, (btype, bid, bname, bbody)) in block_acc {
+                    match btype.as_str() {
+                        "text" => {
+                            blocks.push(json!({ "type": "text", "text": bbody }));
+                        }
+                        "tool_use" => {
+                            let parsed_input =
+                                serde_json::from_str::<Value>(&bbody).unwrap_or_else(|_| json!({}));
+                            blocks.push(json!({
+                                "type": "tool_use",
+                                "id": bid,
+                                "name": bname,
+                                "input": parsed_input
+                            }));
+                            tool_calls.push(ParsedToolCall {
+                                call_id: bid,
+                                name: bname,
+                                args: parsed_input,
+                            });
+                        }
+                        _ => {}
+                    }
+                }
+
                 if tool_calls.is_empty() {
                     break;
+                }
+                if step + 1 >= MAX_TOOL_STEPS {
+                    hit_step_limit = true;
                 }
 
                 messages.push(json!({ "role": "assistant", "content": blocks }));
                 let mut result_blocks = Vec::new();
                 for call in &tool_calls {
-                    let out =
-                        execute_single_tool(&mut ctx, call, &dirty_norm, &mut session_auto_approved)
-                            .await?;
+                    let out = execute_single_tool(
+                        &mut ctx,
+                        call,
+                        &dirty_norm,
+                        &mut session_auto_approved,
+                        &mcp_tool_map,
+                    )
+                    .await?;
                     result_blocks.push(json!({
                         "type": "tool_result",
                         "tool_use_id": call.call_id,
@@ -1628,6 +2428,11 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                 messages.push(json!({ "role": "user", "content": result_blocks }));
             }
 
+            if hit_step_limit {
+                emit_step_limit_notice(&ctx);
+            }
+
+            let dur = started_at.elapsed().as_millis() as u64;
             emit_entry(
                 &ctx.app,
                 &ctx.store,
@@ -1638,6 +2443,9 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                     content: final_text.clone(),
                     model: Some(model.clone()),
                     streaming: false,
+                    input_tokens: total_in_tokens,
+                    output_tokens: total_out_tokens,
+                    duration_ms: dur,
                     timestamp: now_ms(),
                 },
             );
@@ -1645,6 +2453,9 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
             Ok(ApiTurnOutcome {
                 final_text,
                 model_used: model,
+                input_tokens: total_in_tokens,
+                output_tokens: total_out_tokens,
+                duration_ms: dur,
             })
         }
 
@@ -1662,7 +2473,7 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                 ctx.model.trim().to_string()
             };
             let endpoint = format!(
-                "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
+                "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?alt=sse&key={}",
                 model, api_key
             );
 
@@ -1689,8 +2500,10 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
             contents.push(json!({ "role": "user", "parts": user_parts }));
 
             let mut final_text = String::new();
+            let mut hit_step_limit = false;
 
             for step in 0..MAX_TOOL_STEPS {
+                update_thread_step(&ctx, step + 1, MAX_TOOL_STEPS);
                 let payload = json!({
                     "systemInstruction": { "parts": [{ "text": sys_prompt }] },
                     "tools": [{ "functionDeclarations": schemas }],
@@ -1698,50 +2511,124 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                 });
 
                 let req = client.post(&endpoint).json(&payload);
-                let resp = send_http_cancellable(req, ctx.cancel_rx.clone()).await?;
+                let mut resp = send_http_cancellable(req, ctx.cancel_rx.clone()).await?;
                 let status = resp.status();
-                let resp_body: Value = resp.json().await.map_err(|e| e.to_string())?;
                 if !status.is_success() {
-                    return Err(format!("Gemini API error ({}): {}", status, resp_body));
+                    let err_txt = resp.text().await.unwrap_or_default();
+                    return Err(format!("Gemini API error ({}): {}", status, err_txt));
                 }
 
-                let model_content = resp_body["candidates"][0]["content"].clone();
-                let parts = model_content["parts"].as_array().cloned().unwrap_or_default();
+                let mut step_text = String::new();
+                let mut step_thinking = String::new();
+                let mut collected_parts: Vec<Value> = Vec::new();
+                let mut calls: Vec<ParsedToolCall> = Vec::new();
+                let mut sse_buf = String::new();
+                let mut last_emit = Instant::now() - Duration::from_millis(200);
+                let mut cancel_rx = ctx.cancel_rx.clone();
+                let mut step_in_tok: u64 = 0;
+                let mut step_out_tok: u64 = 0;
 
-                let mut text_chunks = Vec::new();
-                let mut calls = Vec::new();
-                for (idx, part) in parts.iter().enumerate() {
-                    if part.get("thought").and_then(|v| v.as_bool()).unwrap_or(false) {
-                        if let Some(t) = part["text"].as_str() {
-                            emit_entry(
-                                &ctx.app,
-                                &ctx.store,
-                                &ctx.thread_id,
-                                TimelineEntry::Thinking {
-                                    id: thinking_entry_id.clone(),
-                                    turn_id: ctx.turn_id.clone(),
-                                    content: t.trim().to_string(),
-                                    streaming: false,
-                                    timestamp: now_ms(),
-                                },
-                            );
+                while let Some(chunk) = next_chunk_cancellable(&mut resp, &mut cancel_rx).await? {
+                    sse_buf.push_str(&String::from_utf8_lossy(&chunk));
+                    while let Some(nl_pos) = sse_buf.find('\n') {
+                        let line = sse_buf[..nl_pos].trim().to_string();
+                        sse_buf.drain(..=nl_pos);
+                        if !line.starts_with("data:") {
+                            continue;
                         }
-                    } else if let Some(t) = part["text"].as_str() {
-                        if !t.trim().is_empty() {
-                            text_chunks.push(t.to_string());
+                        let data = line.trim_start_matches("data:").trim();
+                        if data.is_empty() {
+                            continue;
                         }
-                    }
-                    if let Some(fc) = part.get("functionCall") {
-                        calls.push(ParsedToolCall {
-                            call_id: format!("gemini_{}_{}", step, idx),
-                            name: fc["name"].as_str().unwrap_or("").to_string(),
-                            args: fc["args"].clone(),
-                        });
+                        let Ok(ev) = serde_json::from_str::<Value>(data) else {
+                            continue;
+                        };
+                        if let Some(um) = ev.get("usageMetadata") {
+                            step_in_tok = um["promptTokenCount"].as_u64().unwrap_or(step_in_tok);
+                            step_out_tok =
+                                um["candidatesTokenCount"].as_u64().unwrap_or(step_out_tok);
+                        }
+                        let parts = ev["candidates"][0]["content"]["parts"]
+                            .as_array()
+                            .cloned()
+                            .unwrap_or_default();
+                        for part in parts {
+                            if part.get("thought").and_then(|v| v.as_bool()).unwrap_or(false) {
+                                if let Some(t) = part["text"].as_str() {
+                                    step_thinking.push_str(t);
+                                }
+                            } else if let Some(t) = part["text"].as_str() {
+                                step_text.push_str(t);
+                            }
+                            if let Some(fc) = part.get("functionCall") {
+                                let idx = calls.len();
+                                calls.push(ParsedToolCall {
+                                    call_id: format!("gemini_{}_{}", step, idx),
+                                    name: fc["name"].as_str().unwrap_or("").to_string(),
+                                    args: fc["args"].clone(),
+                                });
+                            }
+                            collected_parts.push(part);
+                        }
+
+                        if last_emit.elapsed() >= Duration::from_millis(65) {
+                            if !step_thinking.trim().is_empty() {
+                                emit_entry(
+                                    &ctx.app,
+                                    &ctx.store,
+                                    &ctx.thread_id,
+                                    TimelineEntry::Thinking {
+                                        id: thinking_entry_id.clone(),
+                                        turn_id: ctx.turn_id.clone(),
+                                        content: step_thinking.trim().to_string(),
+                                        streaming: true,
+                                        timestamp: now_ms(),
+                                    },
+                                );
+                            }
+                            if !step_text.trim().is_empty() {
+                                final_text = step_text.clone();
+                                emit_entry(
+                                    &ctx.app,
+                                    &ctx.store,
+                                    &ctx.thread_id,
+                                    TimelineEntry::AssistantMessage {
+                                        id: assistant_entry_id.clone(),
+                                        turn_id: ctx.turn_id.clone(),
+                                        content: final_text.clone(),
+                                        model: Some(model.clone()),
+                                        streaming: true,
+                                        input_tokens: total_in_tokens + step_in_tok,
+                                        output_tokens: total_out_tokens + step_out_tok,
+                                        duration_ms: started_at.elapsed().as_millis() as u64,
+                                        timestamp: now_ms(),
+                                    },
+                                );
+                            }
+                            last_emit = Instant::now();
+                        }
                     }
                 }
+                total_in_tokens += step_in_tok;
+                total_out_tokens += step_out_tok;
 
-                if !text_chunks.is_empty() {
-                    final_text = text_chunks.join("\n\n");
+                if !step_thinking.trim().is_empty() {
+                    emit_entry(
+                        &ctx.app,
+                        &ctx.store,
+                        &ctx.thread_id,
+                        TimelineEntry::Thinking {
+                            id: thinking_entry_id.clone(),
+                            turn_id: ctx.turn_id.clone(),
+                            content: step_thinking.trim().to_string(),
+                            streaming: false,
+                            timestamp: now_ms(),
+                        },
+                    );
+                }
+
+                if !step_text.trim().is_empty() {
+                    final_text = step_text.clone();
                     emit_entry(
                         &ctx.app,
                         &ctx.store,
@@ -1752,6 +2639,9 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                             content: final_text.clone(),
                             model: Some(model.clone()),
                             streaming: true,
+                            input_tokens: total_in_tokens,
+                            output_tokens: total_out_tokens,
+                            duration_ms: started_at.elapsed().as_millis() as u64,
                             timestamp: now_ms(),
                         },
                     );
@@ -1760,14 +2650,21 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                 if calls.is_empty() {
                     break;
                 }
+                if step + 1 >= MAX_TOOL_STEPS {
+                    hit_step_limit = true;
+                }
 
-                // Preserve exact model_content (including thoughtSignature if any)
-                contents.push(model_content);
+                contents.push(json!({ "role": "model", "parts": collected_parts }));
                 let mut resp_parts = Vec::new();
                 for call in &calls {
-                    let out =
-                        execute_single_tool(&mut ctx, call, &dirty_norm, &mut session_auto_approved)
-                            .await?;
+                    let out = execute_single_tool(
+                        &mut ctx,
+                        call,
+                        &dirty_norm,
+                        &mut session_auto_approved,
+                        &mcp_tool_map,
+                    )
+                    .await?;
                     resp_parts.push(json!({
                         "functionResponse": {
                             "name": call.name,
@@ -1778,6 +2675,11 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                 contents.push(json!({ "role": "user", "parts": resp_parts }));
             }
 
+            if hit_step_limit {
+                emit_step_limit_notice(&ctx);
+            }
+
+            let dur = started_at.elapsed().as_millis() as u64;
             emit_entry(
                 &ctx.app,
                 &ctx.store,
@@ -1788,6 +2690,9 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
                     content: final_text.clone(),
                     model: Some(model.clone()),
                     streaming: false,
+                    input_tokens: total_in_tokens,
+                    output_tokens: total_out_tokens,
+                    duration_ms: dur,
                     timestamp: now_ms(),
                 },
             );
@@ -1795,6 +2700,9 @@ pub async fn execute_api_turn(mut ctx: ApiTurnContext) -> Result<ApiTurnOutcome,
             Ok(ApiTurnOutcome {
                 final_text,
                 model_used: model,
+                input_tokens: total_in_tokens,
+                output_tokens: total_out_tokens,
+                duration_ms: dur,
             })
         }
 
@@ -1832,5 +2740,24 @@ mod tests {
         assert!(resolve_safe_workspace_path(&tmp.to_string_lossy(), "../outside.md").is_err());
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn command_policy_and_web_fetch_guards_work() {
+        let allows = vec!["npm test".to_string(), "git status".to_string()];
+        let denies = vec!["rm -rf /".to_string(), "git push --force".to_string()];
+        assert_eq!(eval_command_policy("npm test", &allows, &denies), "allow");
+        assert_eq!(eval_command_policy("npm test && echo bad", &allows, &denies), "ask");
+        assert_eq!(eval_command_policy("git push --force origin main", &allows, &denies), "deny");
+
+        assert!(is_public_fetch_url("https://example.com/docs").is_ok());
+        assert!(is_public_fetch_url("http://127.0.0.1:8080/secret").is_err());
+        assert!(is_public_fetch_url("http://localhost:3000").is_err());
+        assert!(is_public_fetch_url("file:///etc/passwd").is_err());
+
+        let text = strip_html_to_text("<html><head><style>body{}</style><script>alert(1)</script></head><body><h1>Hello</h1><p>World</p></body></html>");
+        assert!(text.contains("Hello"));
+        assert!(text.contains("World"));
+        assert!(!text.contains("alert(1)"));
     }
 }

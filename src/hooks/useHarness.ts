@@ -4,10 +4,14 @@ import type {
   AiProviderConfig,
   AiProviderId,
   EditorSettings,
+  HarnessCommandPolicy,
   HarnessEventPayload,
+  HarnessMcpServerConfig,
+  HarnessMcpToolInfo,
   HarnessPermissionMode,
   HarnessQueuedMessage,
   HarnessScheduledTask,
+  HarnessSkillItem,
   HarnessThread,
   HarnessTimelineEntry,
   HarnessWorktreeInfo,
@@ -17,20 +21,30 @@ import { buildAiMemoryPromptBlock } from '../utils/aiMemory';
 import { detectAndRedactSecrets } from '../utils/aiPrivacy';
 import { loadWorkspaceAiRules } from '../utils/aiProjectRules';
 import {
+  loadCommandPolicy,
+  parseSkillMarkdown,
+  saveCommandPolicy,
+} from '../utils/harnessHelpers';
+import {
   detectAiCapabilities,
   harnessAcceptTurn,
   harnessCancelTurn,
+  harnessCompactThread,
   harnessCreateThread,
   harnessDeleteSchedule,
   harnessDeleteThread,
   harnessGetTimeline,
   harnessListSchedules,
+  harnessListSkills,
   harnessListThreads,
   harnessListWorktrees,
+  harnessMcpListTools,
   harnessRespondApproval,
+  harnessRevertSingleFile,
   harnessRevertTurn,
   harnessSaveSchedule,
   harnessSendMessage,
+  harnessSendNotification,
   harnessTransferThread,
   harnessUpdateThread,
   harnessWorktreeHandoff,
@@ -39,6 +53,18 @@ import {
 } from '../utils/platform';
 
 const ACTIVE_HARNESS_THREAD_KEY = 'onigiri-markdown.harness.activeThreadId.v1';
+const HARNESS_MCP_SERVERS_KEY = 'onigiri-markdown.harness.mcpServers.v1';
+
+function loadMcpServers(): HarnessMcpServerConfig[] {
+  try {
+    const raw = localStorage.getItem(HARNESS_MCP_SERVERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 interface UseHarnessParams {
   aiConfig: AiProviderConfig;
@@ -68,6 +94,19 @@ export function useHarness({
   const [schedules, setSchedules] = useState<HarnessScheduledTask[]>([]);
   const [capabilities, setCapabilities] = useState<AiCapabilities | null>(null);
   const [loadingCapabilities, setLoadingCapabilities] = useState(false);
+  const [commandPolicy, setCommandPolicyState] = useState<HarnessCommandPolicy>(() =>
+    loadCommandPolicy()
+  );
+  const [mcpServers, setMcpServersState] = useState<HarnessMcpServerConfig[]>(() =>
+    loadMcpServers()
+  );
+  const [skills, setSkills] = useState<HarnessSkillItem[]>([]);
+
+  const prevStatusByThreadRef = useRef<Record<string, string>>({});
+  const commandPolicyRef = useRef(commandPolicy);
+  commandPolicyRef.current = commandPolicy;
+  const mcpServersRef = useRef(mcpServers);
+  mcpServersRef.current = mcpServers;
 
   const activeThreadIdRef = useRef<string | null>(activeThreadId);
   activeThreadIdRef.current = activeThreadId;
@@ -168,6 +207,25 @@ export function useHarness({
         case 'thread_updated': {
           const updated = payload.thread;
           const isCurrent = activeThreadIdRef.current === updated.id;
+          const prevStatus = prevStatusByThreadRef.current[updated.id];
+          prevStatusByThreadRef.current[updated.id] = updated.status;
+
+          // Desktop OS notification when a background turn finishes or needs approval
+          const becameAttention =
+            prevStatus === 'running' &&
+            (updated.status === 'completed' ||
+              updated.status === 'error' ||
+              updated.status === 'waiting_approval');
+          if (becameAttention && (document.hidden || !isCurrent)) {
+            const notifTitle =
+              updated.status === 'waiting_approval'
+                ? 'Onigiri Agent — Approval Needed'
+                : updated.status === 'error'
+                  ? 'Onigiri Agent — Error'
+                  : 'Onigiri Agent — Completed';
+            void harnessSendNotification(notifTitle, updated.title);
+          }
+
           const normalized = isCurrent && updated.unread ? { ...updated, unread: false } : updated;
           if (isCurrent && updated.unread) {
             void harnessUpdateThread({ threadId: updated.id, unread: false }).catch(() => {});
@@ -398,6 +456,9 @@ export function useHarness({
         images: params.images ?? [],
         executePlanEntryId: params.executePlanEntryId,
         freshContext: params.freshContext ?? false,
+        commandAllowPrefixes: commandPolicyRef.current.allowPrefixes,
+        commandDenyPatterns: commandPolicyRef.current.denyPatterns,
+        mcpServers: mcpServersRef.current.filter((s) => s.enabled),
       });
 
       appendAiAuditEntry(
@@ -433,6 +494,65 @@ export function useHarness({
   const revertTurn = useCallback(async (threadId: string, diffEntryId: string) => {
     return harnessRevertTurn(threadId, diffEntryId);
   }, []);
+
+  const revertSingleFile = useCallback(
+    async (threadId: string, diffEntryId: string, filePath: string) => {
+      return harnessRevertSingleFile(threadId, diffEntryId, filePath);
+    },
+    []
+  );
+
+  const compactThread = useCallback(async (threadId: string, customSummary?: string) => {
+    const updated = await harnessCompactThread(threadId, customSummary);
+    setThreads((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    return updated;
+  }, []);
+
+  const updateCommandPolicy = useCallback((next: HarnessCommandPolicy) => {
+    setCommandPolicyState(next);
+    saveCommandPolicy(next);
+  }, []);
+
+  const addCommandAllowPrefix = useCallback((prefix: string) => {
+    const trimmed = prefix.trim();
+    if (!trimmed) return;
+    setCommandPolicyState((prev) => {
+      if (prev.allowPrefixes.includes(trimmed)) return prev;
+      const next = { ...prev, allowPrefixes: [...prev.allowPrefixes, trimmed] };
+      saveCommandPolicy(next);
+      return next;
+    });
+  }, []);
+
+  const saveMcpServers = useCallback((next: HarnessMcpServerConfig[]) => {
+    setMcpServersState(next);
+    try {
+      localStorage.setItem(HARNESS_MCP_SERVERS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const testMcpServer = useCallback(
+    async (server: HarnessMcpServerConfig): Promise<HarnessMcpToolInfo[]> => {
+      return harnessMcpListTools(server);
+    },
+    []
+  );
+
+  const refreshSkills = useCallback(async (workspaceRoot: string | null) => {
+    if (!workspaceRoot || !isTauri()) {
+      setSkills([]);
+      return;
+    }
+    const rawFiles = await harnessListSkills(workspaceRoot);
+    setSkills(rawFiles.map((f) => parseSkillMarkdown(f.path, f.content)));
+  }, []);
+
+  const activeWsRoot = activeThread?.worktreePath || activeThread?.workspaceRoot || null;
+  useEffect(() => {
+    void refreshSkills(activeWsRoot);
+  }, [activeWsRoot, refreshSkills]);
 
   const acceptTurn = useCallback(async (threadId: string, diffEntryId: string) => {
     await harnessAcceptTurn(threadId, diffEntryId);
@@ -682,6 +802,16 @@ export function useHarness({
     cancelTurn,
     respondApproval,
     revertTurn,
+    revertSingleFile,
+    compactThread,
     acceptTurn,
+    commandPolicy,
+    updateCommandPolicy,
+    addCommandAllowPrefix,
+    mcpServers,
+    saveMcpServers,
+    testMcpServer,
+    skills,
+    refreshSkills,
   };
 }

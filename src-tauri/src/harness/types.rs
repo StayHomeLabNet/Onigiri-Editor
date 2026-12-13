@@ -36,6 +36,52 @@ pub struct HarnessThread {
     pub updated_at: u64,
     #[serde(default)]
     pub turn_count: usize,
+    #[serde(default)]
+    pub input_tokens: u64,
+    #[serde(default)]
+    pub output_tokens: u64,
+    #[serde(default)]
+    pub last_duration_ms: u64,
+    #[serde(default)]
+    pub current_step: usize,
+    #[serde(default)]
+    pub max_steps: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessMcpServerConfig {
+    pub id: String,
+    pub name: String,
+    pub command: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default)]
+    pub env: std::collections::HashMap<String, String>,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessMcpToolInfo {
+    pub server_id: String,
+    pub server_name: String,
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub input_schema: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessSkillFile {
+    pub path: String,
+    pub content: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -72,6 +118,12 @@ pub enum TimelineEntry {
         model: Option<String>,
         #[serde(default)]
         streaming: bool,
+        #[serde(default)]
+        input_tokens: u64,
+        #[serde(default)]
+        output_tokens: u64,
+        #[serde(default)]
+        duration_ms: u64,
         timestamp: u64,
     },
     #[serde(rename_all = "camelCase")]
@@ -179,6 +231,8 @@ pub enum TimelineEntry {
         turn_id: String,
         level: String, // "info" | "warning" | "error"
         message: String,
+        #[serde(default)]
+        step_limit_reached: bool,
         timestamp: u64,
     },
 }
@@ -276,6 +330,12 @@ pub struct HarnessSendMessageRequest {
     pub execute_plan_entry_id: Option<String>,
     #[serde(default)]
     pub fresh_context: bool,
+    #[serde(default)]
+    pub command_allow_prefixes: Vec<String>,
+    #[serde(default)]
+    pub command_deny_patterns: Vec<String>,
+    #[serde(default)]
+    pub mcp_servers: Vec<HarnessMcpServerConfig>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

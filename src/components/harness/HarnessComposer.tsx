@@ -33,6 +33,7 @@ import type {
   AiProviderId,
   HarnessPermissionMode,
   HarnessQueuedMessage,
+  HarnessSkillItem,
   Locale,
   WorkspaceEntry,
 } from '../../types';
@@ -58,6 +59,8 @@ interface HarnessComposerProps {
   workspaceEntries?: WorkspaceEntry[];
   activeEditorFilePath?: string | null;
   activeEditorFileTitle?: string;
+  activeEditorSelection?: string;
+  skills?: HarnessSkillItem[];
   initialDraft?: string;
   queuedMessages?: HarnessQueuedMessage[];
   onClearInitialDraft?: () => void;
@@ -77,7 +80,9 @@ interface HarnessComposerProps {
   onCancelQueued?: (itemId: string) => void;
   onReorderQueued?: (itemId: string, direction: 'up' | 'down') => void;
   onPromoteQueuedToSteer?: (itemId: string) => void;
-  onSlashAction?: (action: 'fork' | 'worktree' | 'delegate' | 'schedule') => void;
+  onSlashAction?: (
+    action: 'fork' | 'worktree' | 'delegate' | 'schedule' | 'compact' | 'export' | 'policy' | 'mcp'
+  ) => void;
 }
 
 interface ProviderMeta {
@@ -268,6 +273,8 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
   workspaceEntries = [],
   activeEditorFilePath,
   activeEditorFileTitle,
+  activeEditorSelection,
+  skills = [],
   initialDraft,
   queuedMessages = [],
   onClearInitialDraft,
@@ -296,12 +303,30 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [editingQueueId, setEditingQueueId] = useState<string | null>(null);
   const [editingQueueText, setEditingQueueText] = useState('');
+  const [acIndex, setAcIndex] = useState(0);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [enterToSend, setEnterToSend] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('onigiri-markdown.harness.enterToSend.v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   const modelPickerRef = useRef<HTMLDivElement | null>(null);
   const permPickerRef = useRef<HTMLDivElement | null>(null);
   const filePickerRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(220, Math.max(54, el.scrollHeight));
+    el.style.height = `${nextHeight}px`;
+  }, [text]);
 
   useEffect(() => {
     if (initialDraft && initialDraft.trim().length > 0) {
@@ -415,55 +440,168 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
       return [];
     }
     const q = trimmed.slice(1).toLowerCase();
-    const all = [
+    const builtIns: Array<{ cmd: string; desc: string; badge?: string; run: () => void }> = [
       {
         cmd: '/plan',
         desc: ja ? '計画（読み取り専用）モードに切替' : 'Switch to Plan (read-only) mode',
+        badge: 'Mode',
         run: () => onChangePermissionMode('plan'),
       },
       {
         cmd: '/approve',
         desc: ja ? '編集ごとに承認モードに切替' : 'Switch to Approve Edits mode',
+        badge: 'Mode',
         run: () => onChangePermissionMode('approve-edits'),
       },
       {
         cmd: '/auto',
         desc: ja ? '自動編集モードに切替' : 'Switch to Auto-Edit mode',
+        badge: 'Mode',
         run: () => onChangePermissionMode('auto-edits'),
       },
       {
         cmd: '/full',
         desc: ja ? 'フルアクセスモードに切替' : 'Switch to Full Access mode',
+        badge: 'Mode',
         run: () => onChangePermissionMode('full-access'),
+      },
+      {
+        cmd: '/compact',
+        desc: ja ? '会話を要約してコンテキストを圧縮' : 'Summarize & compact conversation context',
+        badge: 'Context',
+        run: () => onSlashAction?.('compact'),
       },
       {
         cmd: '/clear',
         desc: ja ? '新規コンテキストで次のターンを開始' : 'Start next turn with Fresh Context',
+        badge: 'Context',
         run: () => setFreshContext(true),
       },
       {
         cmd: '/fork',
         desc: ja ? 'このスレッドを新しいスレッドへフォーク' : 'Fork current thread',
+        badge: 'Thread',
         run: () => onSlashAction?.('fork'),
       },
       {
         cmd: '/worktree',
         desc: ja ? 'Git Worktree へスレッドをハンドオフ' : 'Hand off thread to a Git Worktree',
+        badge: 'Git',
         run: () => onSlashAction?.('worktree'),
       },
       {
         cmd: '/delegate',
         desc: ja ? '子エージェントにサブタスクを委任' : 'Delegate subtask to a child agent',
+        badge: 'Agent',
         run: () => onSlashAction?.('delegate'),
       },
       {
         cmd: '/schedule',
         desc: ja ? 'スケジュール定期実行を設定' : 'Configure scheduled agent tasks',
+        badge: 'Auto',
         run: () => onSlashAction?.('schedule'),
       },
+      {
+        cmd: '/policy',
+        desc: ja ? 'コマンド自動許可/禁止ルールを設定' : 'Configure command Allowlist/Denylist',
+        badge: 'Safety',
+        run: () => onSlashAction?.('policy'),
+      },
+      {
+        cmd: '/mcp',
+        desc: ja ? 'MCP サーバー接続を管理' : 'Manage MCP server connections',
+        badge: 'MCP',
+        run: () => onSlashAction?.('mcp'),
+      },
+      {
+        cmd: '/export',
+        desc: ja ? 'このスレッドを Markdown として保存/コピー' : 'Export thread as Markdown',
+        badge: 'Export',
+        run: () => onSlashAction?.('export'),
+      },
     ];
-    return all.filter((c) => c.cmd.slice(1).startsWith(q));
-  }, [text, ja, onChangePermissionMode, onSlashAction]);
+    const skillCmds = skills.map((sk) => ({
+      cmd: sk.command,
+      desc: sk.description,
+      badge: 'Skill',
+      run: () => setText(`${sk.prompt}\n\n`),
+    }));
+    return [...skillCmds, ...builtIns].filter((c) => c.cmd.slice(1).toLowerCase().includes(q));
+  }, [text, ja, skills, onChangePermissionMode, onSlashAction]);
+
+  // Inline @mention detection at the end of current text
+  const atMentionMatch = useMemo(() => {
+    const match = text.match(/(?:^|\s)@([^\s@]*)$/);
+    if (!match) return null;
+    return { query: match[1] || '', fullToken: `@${match[1] || ''}` };
+  }, [text]);
+
+  const atMentionItems = useMemo(() => {
+    if (!atMentionMatch) return [];
+    const q = atMentionMatch.query.toLowerCase();
+    const specials: Array<{
+      id: string;
+      label: string;
+      desc: string;
+      badge: string;
+      apply: () => void;
+    }> = [];
+
+    if (activeEditorSelection && activeEditorSelection.trim()) {
+      specials.push({
+        id: 'special-selection',
+        label: '@selection',
+        desc: ja ? 'エディタで選択中のテキストを引用' : 'Quote current editor selection',
+        badge: 'Editor',
+        apply: () => {
+          const quoted = `\n\`\`\`\n${activeEditorSelection.trim()}\n\`\`\`\n`;
+          setText((prev) => prev.slice(0, prev.length - atMentionMatch.fullToken.length) + quoted);
+        },
+      });
+    }
+    specials.push({
+      id: 'special-git-diff',
+      label: '@git-diff',
+      desc: ja ? '現在の未コミット Git 差分を確認するよう指示' : 'Instruct agent to inspect current git diff',
+      badge: 'Git',
+      apply: () => {
+        const snippet = ja ? '現在の git status と git diff を確認して、' : 'Check current git status and git diff, ';
+        setText((prev) => prev.slice(0, prev.length - atMentionMatch.fullToken.length) + snippet);
+      },
+    });
+
+    const matchedSpecials = specials.filter(
+      (s) => !q || s.label.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q)
+    );
+
+    const fileMatches = workspaceEntries
+      .filter((e) => !q || e.relativePath.toLowerCase().includes(q) || e.name.toLowerCase().includes(q))
+      .slice(0, 14)
+      .map((e) => ({
+        id: e.path,
+        label: `@${e.relativePath}`,
+        desc: e.isDir ? (ja ? 'フォルダ参照' : 'Folder reference') : e.name,
+        badge: e.isDir ? 'Dir' : 'File',
+        apply: () => {
+          if (!e.isDir) {
+            setExtraFiles((prev) => (prev.includes(e.path) ? prev : [...prev, e.path]));
+          }
+          const replacement = e.isDir ? `\`${e.relativePath}/\` ` : `\`${e.relativePath}\` `;
+          setText((prev) => prev.slice(0, prev.length - atMentionMatch.fullToken.length) + replacement);
+        },
+      }));
+
+    return [...matchedSpecials, ...fileMatches];
+  }, [atMentionMatch, activeEditorSelection, workspaceEntries, ja]);
+
+  const activeAcKind: 'slash' | 'at' | null =
+    slashCommands.length > 0 ? 'slash' : atMentionItems.length > 0 ? 'at' : null;
+  const activeAcCount =
+    activeAcKind === 'slash' ? slashCommands.length : activeAcKind === 'at' ? atMentionItems.length : 0;
+
+  useEffect(() => {
+    setAcIndex(0);
+  }, [activeAcKind, text]);
 
   const permOptions: Array<{ id: HarnessPermissionMode; label: string }> = [
     { id: 'plan', label: t.harness.permPlan },
@@ -696,11 +834,15 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
       )}
 
       <div
-        className="harness-composer-box"
+        className={`harness-composer-box ${isDragOver ? 'is-drag-over' : ''}`}
+        style={{ position: 'relative' }}
         onDragOver={(e) => {
           e.preventDefault();
+          if (!isDragOver) setIsDragOver(true);
         }}
+        onDragLeave={() => setIsDragOver(false)}
         onDrop={(e) => {
+          setIsDragOver(false);
           if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
             let handledImage = false;
             for (let i = 0; i < e.dataTransfer.files.length; i++) {
@@ -720,32 +862,45 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
           }
         }}
       >
-        {/* Slash Commands Suggestion Bar */}
-        {slashCommands.length > 0 && (
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 6,
-              padding: '4px 6px',
-              marginBottom: 6,
-              borderRadius: 6,
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            {slashCommands.map((sc) => (
+        {/* Keyboard-Navigable Inline Autocomplete (/ commands, Skills & @ mentions) */}
+        {activeAcKind === 'slash' && slashCommands.length > 0 && (
+          <div className="harness-autocomplete-menu" role="listbox">
+            {slashCommands.map((sc, idx) => (
               <button
                 key={sc.cmd}
                 type="button"
-                className="mini-pill-btn"
+                className={`harness-autocomplete-item ${idx === acIndex ? 'is-selected' : ''}`}
+                onMouseEnter={() => setAcIndex(idx)}
                 onClick={() => {
                   sc.run();
-                  setText('');
+                  if (sc.badge !== 'Skill') setText('');
+                  textareaRef.current?.focus();
                 }}
               >
-                <strong style={{ color: 'var(--accent)' }}>{sc.cmd}</strong>
-                <span style={{ color: 'var(--fg-muted)', marginLeft: 4 }}>{sc.desc}</span>
+                <span className="harness-autocomplete-label">{sc.cmd}</span>
+                <span className="harness-autocomplete-desc">{sc.desc}</span>
+                {sc.badge && <span className="harness-autocomplete-badge">{sc.badge}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {activeAcKind === 'at' && atMentionItems.length > 0 && (
+          <div className="harness-autocomplete-menu" role="listbox">
+            {atMentionItems.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`harness-autocomplete-item ${idx === acIndex ? 'is-selected' : ''}`}
+                onMouseEnter={() => setAcIndex(idx)}
+                onClick={() => {
+                  item.apply();
+                  textareaRef.current?.focus();
+                }}
+              >
+                <span className="harness-autocomplete-label">{item.label}</span>
+                <span className="harness-autocomplete-desc">{item.desc}</span>
+                <span className="harness-autocomplete-badge">{item.badge}</span>
               </button>
             ))}
           </div>
@@ -852,23 +1007,21 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
         )}
 
         <textarea
+          ref={textareaRef}
           className="harness-composer-textarea"
           value={text}
           disabled={disabled}
           placeholder={formatShortcut(
             isRunning
               ? ja
-                ? '実行中に追加入力してキュー追加 (⌘+Enter) または割込送信… (/ でコマンド)'
-                : 'Type to queue next turn (⌘+Enter) or steer running turn… (/ for commands)'
-              : t.harness.composerPlaceholder
+                ? `実行中に追加入力してキュー追加 (${enterToSend ? 'Enter' : '⌘+Enter'}) または割込送信… (@ ファイル / コマンド)`
+                : `Type to queue next turn (${enterToSend ? 'Enter' : '⌘+Enter'}) or steer… (@ files / commands)`
+              : ja
+                ? `AI エージェントへ指示を入力… (@ でファイル/選択引用、/ でコマンド・スキル、${enterToSend ? 'Enter' : '⌘+Enter'} で送信)`
+                : `Instruct AI agent… (@ for files/selection, / for commands & skills, ${enterToSend ? 'Enter' : '⌘+Enter'} to send)`
           )}
           onChange={(e) => {
-            const val = e.target.value;
-            setText(val);
-            if (val.endsWith('@')) {
-              setFilePickerOpen(true);
-              setFileSearchQuery('');
-            }
+            setText(e.target.value);
           }}
           onPaste={(e) => {
             if (e.clipboardData && e.clipboardData.files && e.clipboardData.files.length > 0) {
@@ -882,7 +1035,49 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
           }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
+
+            if (activeAcKind && activeAcCount > 0) {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setAcIndex((i) => (i + 1) % activeAcCount);
+                return;
+              }
+              if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setAcIndex((i) => (i - 1 + activeAcCount) % activeAcCount);
+                return;
+              }
+              if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey)) {
+                e.preventDefault();
+                if (activeAcKind === 'slash') {
+                  const chosen = slashCommands[acIndex] ?? slashCommands[0];
+                  if (chosen) {
+                    chosen.run();
+                    if (chosen.badge !== 'Skill') setText('');
+                  }
+                } else if (activeAcKind === 'at') {
+                  const chosen = atMentionItems[acIndex] ?? atMentionItems[0];
+                  if (chosen) chosen.apply();
+                }
+                return;
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                if (activeAcKind === 'at' && atMentionMatch) {
+                  setText((prev) => prev.slice(0, prev.length - atMentionMatch.fullToken.length));
+                } else {
+                  setText('');
+                }
+                return;
+              }
+            }
+
             if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+              e.preventDefault();
+              handleSubmit(isRunning ? 'queue' : 'auto');
+              return;
+            }
+            if (enterToSend && e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
               e.preventDefault();
               handleSubmit(isRunning ? 'queue' : 'auto');
             }
@@ -1182,6 +1377,34 @@ export const HarnessComposer: React.FC<HarnessComposerProps> = ({
             >
               <RotateCcw size={11} />
               <span>/clear</span>
+            </button>
+
+            <button
+              type="button"
+              className={`mini-pill-btn ${enterToSend ? 'is-active' : ''}`}
+              disabled={disabled}
+              onClick={() => {
+                setEnterToSend((prev) => {
+                  const next = !prev;
+                  try {
+                    localStorage.setItem('onigiri-markdown.harness.enterToSend.v1', String(next));
+                  } catch {
+                    // ignore
+                  }
+                  return next;
+                });
+              }}
+              title={
+                enterToSend
+                  ? ja
+                    ? 'Enter で送信中（Shift+Enter で改行）— クリックで ⌘+Enter 送信へ切替'
+                    : 'Enter to send (Shift+Enter for newline) — click to switch to ⌘+Enter'
+                  : ja
+                    ? '⌘+Enter で送信中 — クリックで Enter 送信へ切替'
+                    : '⌘+Enter to send — click to switch to Enter to send'
+              }
+            >
+              <span>{enterToSend ? 'Enter↵' : formatShortcut('⌘↵')}</span>
             </button>
           </div>
 

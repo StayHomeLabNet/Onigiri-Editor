@@ -11,13 +11,13 @@
     <a href="#key-features">Key Features</a> ・
     <a href="#requirements">Requirements</a> ・
     <a href="#build">Build</a> ・
-    <a href="#whats-new-in-v204">What's New in v2.0.4</a> ・
+    <a href="#whats-new-in-v210">What's New in v2.1.0</a> ・
     <a href="#quick-start">Quick Start</a> ・
     <a href="#downloads">Downloads</a> ・
     <a href="#license">License</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-2.0.4-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-2.1.0-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 On first launch, it automatically detects the OS language across **8 supported languages** (**English**, **日本語**, **简体中文**, **繁體中文**, **한국어**, **Español**, **Français**, **Deutsch**) and switches both the UI and the native application menu bar accordingly.
 
-Current version: `v2.0.4`
+Current version: `v2.1.0`
 
 ## Key Features
 
@@ -100,6 +100,22 @@ npx tsc --noEmit && npm run build
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
 
+## What's New in v2.1.0
+
+- **AI Agent (Harness) Comprehensive Upgrade**:
+  - **Refined UI & Timeline**: Decluttered thread header with `⋯` overflow menu & Simple/Power toggle, collapsible consecutive read-only tool groups, 4 one-click starter prompt cards on empty threads, live step/elapsed timer (`Step N/16`), code-block **Copy / Insert** actions, and **"Continue (+16 steps)"** recovery on step limit.
+  - **Keyboard-First Composer**: Inline `@` (`@file`, `@folder`, `@selection`, `@git-diff`) and `/` (commands + workspace skills) autocomplete (`↑`/`↓`/`Tab`/`Enter`/`Esc`), auto-growing textarea, drag-and-drop highlight, and `Enter` / `⌘+Enter` send-key toggle.
+  - **True API Streaming & OS Notifications**: Real-time SSE / NDJSON token streaming for OpenAI / Compatible APIs, Ollama, Anthropic, and Gemini, plus native desktop notifications when background threads finish or require approval.
+  - **Context Meter, `/compact` & Expanded Agent Tools**: Live token & context-window usage gauge with `/compact` conversation summarization, plus `find_files`, `git_status`, `git_diff`, and SSRF-guarded `web_fetch`.
+  - **Rich Markdown Diff, Per-File / Per-Hunk Revert & Command Policy**: Switch between **Unified**, **Hunks** (per-block revert), and **Rich MD** diff views in the Workbench; revert individual files in a turn; and configure **Command Allowlist / Denylist** rules (with 1-click *"Always allow prefix"* from approval cards).
+  - **Editor-Side Dock, Project Skills & MCP Support**: Use the AI Agent directly inside the Editor's right Inspector (`AI Agent` tab), load custom `/` workflows from `.onigiri/skills/*.md`, and connect external **MCP (Model Context Protocol)** stdio servers.
+- **PDF / Print Margins & Localized Online Manual**:
+  - Applied configured paper size, orientation, and page margins reliably across macOS (`NSPrintInfo`), Windows, and Linux (`@page` top-level rule).
+  - **Help → Online Manual** now opens the English manual (`https://stayhomelab.net/en/help/onigiri-editor/`) for all non-Japanese UI languages.
+
+<details>
+<summary>Previous release: v2.0.4</summary>
+
 ## What's New in v2.0.4
 
 - **Live Preview Editing Upgrade (6 Improvements)**:
@@ -111,6 +127,8 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
   - **Slash Commands (`/`) & TSV/CSV Table Paste**: Typing `/` at paragraph start opens the Slash Command menu, and pasting TSV/CSV tabular data in Live Preview automatically converts it into a Markdown table.
 - **Tab Context Menu `assets` Folder Reveal**:
   - Right-clicking a file tab now offers **Show `assets` in File Manager** (or your configured asset folder name) whenever that folder exists next to the document.
+
+</details>
 
 <details>
 <summary>Previous release: v2.0.3</summary>

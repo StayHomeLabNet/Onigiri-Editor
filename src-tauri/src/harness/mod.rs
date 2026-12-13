@@ -1,3 +1,4 @@
+pub mod mcp;
 pub mod runner_api;
 pub mod runner_cli;
 pub mod snapshot;
@@ -7,7 +8,8 @@ pub mod types;
 use runner_api::{execute_api_turn, ApiTurnContext};
 use runner_cli::{execute_cli_turn, extract_plan_steps, CliTurnContext};
 use snapshot::{
-    capture_baseline_snapshot, compute_turn_changes, detect_git_branch, revert_turn_changes,
+    capture_baseline_snapshot, compute_turn_changes, detect_git_branch, revert_single_file,
+    revert_turn_changes,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -17,9 +19,10 @@ use store::HarnessStore;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::{oneshot, watch};
 use types::{
-    HarnessCreateThreadRequest, HarnessEvent, HarnessScheduledTask, HarnessSendMessageRequest,
-    HarnessStorageSummary, HarnessThread, HarnessTransferRequest, HarnessUpdateThreadRequest,
-    HarnessWorktreeInfo, TimelineEntry,
+    HarnessCreateThreadRequest, HarnessEvent, HarnessMcpServerConfig, HarnessMcpToolInfo,
+    HarnessScheduledTask, HarnessSendMessageRequest, HarnessSkillFile, HarnessStorageSummary,
+    HarnessThread, HarnessTransferRequest, HarnessUpdateThreadRequest, HarnessWorktreeInfo,
+    TimelineEntry,
 };
 
 pub struct HarnessState {
@@ -293,6 +296,11 @@ pub fn harness_create_thread(
         created_at: now,
         updated_at: now,
         turn_count: 0,
+        input_tokens: 0,
+        output_tokens: 0,
+        last_duration_ms: 0,
+        current_step: 0,
+        max_steps: 16,
     };
 
     let all_threads = {
@@ -746,6 +754,7 @@ pub async fn harness_send_message(
             turn_id: turn_id.clone(),
             level: "info".to_string(),
             message: "Started a fresh context session (/clear). Prior turns in this thread are excluded from provider context.".to_string(),
+            step_limit_reached: false,
             timestamp: now,
         };
         let _ = store.upsert_entry(&request.thread_id, fresh_notice.clone());
@@ -789,6 +798,7 @@ pub async fn harness_send_message(
             turn_id: turn_id.clone(),
             level: "info".to_string(),
             message: "Another thread is currently writing in this folder. Running this turn in Plan (read-only) mode to prevent file conflicts.".to_string(),
+            step_limit_reached: false,
             timestamp: now_ms(),
         };
         let _ = store.upsert_entry(&request.thread_id, notice.clone());
@@ -857,7 +867,7 @@ pub async fn harness_send_message(
         )
         .ok();
 
-        let run_result: Result<(String, Option<String>), String> =
+        let run_result: Result<(String, Option<String>, u64, u64, u64), String> =
             if is_cli_provider(&thread_for_task.provider) {
                 execute_cli_turn(CliTurnContext {
                     app: Some(app_clone.clone()),
@@ -877,7 +887,15 @@ pub async fn harness_send_message(
                     cancel_rx,
                 })
                 .await
-                .map(|o| (o.final_text, o.new_session_id))
+                .map(|o| {
+                    (
+                        o.final_text,
+                        o.new_session_id,
+                        o.input_tokens,
+                        o.output_tokens,
+                        o.duration_ms,
+                    )
+                })
             } else {
                 execute_api_turn(ApiTurnContext {
                     app: Some(app_clone.clone()),
@@ -897,10 +915,13 @@ pub async fn harness_send_message(
                     system_prompt_extra: request.system_prompt_extra,
                     dirty_paths: request.dirty_paths.clone(),
                     images: request.images,
+                    command_allow_prefixes: request.command_allow_prefixes,
+                    command_deny_patterns: request.command_deny_patterns,
+                    mcp_servers: request.mcp_servers,
                     cancel_rx,
                 })
                 .await
-                .map(|o| (o.final_text, None))
+                .map(|o| (o.final_text, None, o.input_tokens, o.output_tokens, o.duration_ms))
             };
 
         // Release write lock if owned by this thread
@@ -951,8 +972,8 @@ pub async fn harness_send_message(
             }
         }
 
-        let (final_status, new_sid) = match run_result {
-            Ok((final_text, sid)) => {
+        let (final_status, new_sid, turn_in_tok, turn_out_tok, turn_dur_ms) = match run_result {
+            Ok((final_text, sid, in_tok, out_tok, dur_ms)) => {
                 if is_plan && !final_text.trim().is_empty() {
                     let (summary, steps) = extract_plan_steps(&final_text);
                     let plan_entry = TimelineEntry::PlanCard {
@@ -973,7 +994,7 @@ pub async fn harness_send_message(
                         },
                     );
                 }
-                ("completed", sid)
+                ("completed", sid, in_tok, out_tok, dur_ms)
             }
             Err(err) if err == "CLI_CANCELLED" => {
                 let notice = TimelineEntry::Notice {
@@ -981,6 +1002,7 @@ pub async fn harness_send_message(
                     turn_id: turn_id.clone(),
                     level: "warning".to_string(),
                     message: "Turn cancelled.".to_string(),
+                    step_limit_reached: false,
                     timestamp: now_ms(),
                 };
                 let _ = store_clone.upsert_entry(&thread_id, notice.clone());
@@ -991,7 +1013,7 @@ pub async fn harness_send_message(
                         entry: notice,
                     },
                 );
-                ("cancelled", None)
+                ("cancelled", None, 0, 0, 0)
             }
             Err(err) => {
                 let notice = TimelineEntry::Notice {
@@ -999,6 +1021,7 @@ pub async fn harness_send_message(
                     turn_id: turn_id.clone(),
                     level: "error".to_string(),
                     message: err,
+                    step_limit_reached: false,
                     timestamp: now_ms(),
                 };
                 let _ = store_clone.upsert_entry(&thread_id, notice.clone());
@@ -1009,7 +1032,7 @@ pub async fn harness_send_message(
                         entry: notice,
                     },
                 );
-                ("error", None)
+                ("error", None, 0, 0, 0)
             }
         };
 
@@ -1019,6 +1042,17 @@ pub async fn harness_send_message(
                 t.status = final_status.to_string();
                 t.unread = true;
                 t.updated_at = now_ms();
+                t.current_step = 0;
+                if turn_dur_ms > 0 {
+                    t.last_duration_ms = turn_dur_ms;
+                }
+                if request.fresh_context {
+                    t.input_tokens = turn_in_tok;
+                    t.output_tokens = turn_out_tok;
+                } else {
+                    t.input_tokens = t.input_tokens.saturating_add(turn_in_tok);
+                    t.output_tokens = t.output_tokens.saturating_add(turn_out_tok);
+                }
                 let eff_ws = t
                     .worktree_path
                     .as_deref()
@@ -1141,6 +1175,7 @@ pub fn harness_worktree_handoff(
             "Handed off thread to isolated Git worktree on branch '{}' ({})",
             actual_branch, wt_path
         ),
+        step_limit_reached: false,
         timestamp: now_ms(),
     };
     let _ = store.upsert_entry(&thread_id, notice.clone());
@@ -1205,6 +1240,7 @@ pub fn harness_transfer_thread(
             turn_id: format!("fork-{}", now),
             level: "info".to_string(),
             message: format!("Forked context from thread '{}'.", source.title),
+            step_limit_reached: false,
             timestamp: now,
         });
         store.save_timeline(&new_id, &forked_timeline)?;
@@ -1239,6 +1275,11 @@ pub fn harness_transfer_thread(
             created_at: now,
             updated_at: now,
             turn_count: source.turn_count,
+            input_tokens: 0,
+            output_tokens: 0,
+            last_duration_ms: 0,
+            current_step: 0,
+            max_steps: 16,
         };
 
         let all_threads = {
@@ -1305,6 +1346,9 @@ pub fn harness_transfer_thread(
             content: summary_md,
             model: Some(format!("Merged ({})", source.title)),
             streaming: false,
+            input_tokens: 0,
+            output_tokens: 0,
+            duration_ms: 0,
             timestamp: now,
         };
         store.upsert_entry(&target_id, merged_entry.clone())?;
@@ -1370,6 +1414,273 @@ pub fn harness_save_schedule(
     }
     store.save_schedules(&schedules)?;
     Ok(schedules)
+}
+
+#[tauri::command]
+pub fn harness_revert_single_file(
+    app: AppHandle,
+    state: State<'_, HarnessState>,
+    thread_id: String,
+    diff_entry_id: String,
+    file_path: String,
+) -> Result<String, String> {
+    let store = state.ensure_store(&app);
+    let entries = store.load_timeline(&thread_id);
+    let target_entry = entries
+        .iter()
+        .find(|e| e.id() == diff_entry_id)
+        .cloned()
+        .ok_or_else(|| "Diff entry not found.".to_string())?;
+
+    let TimelineEntry::TurnDiff {
+        id,
+        turn_id,
+        snapshot_id,
+        files,
+        reverted,
+        accepted,
+        dirty_conflicts,
+        timestamp,
+    } = target_entry
+    else {
+        return Err("Target entry is not a TurnDiff.".to_string());
+    };
+
+    if reverted {
+        return Err("This turn has already been reverted.".to_string());
+    }
+
+    let restored = revert_single_file(&store.snapshots_dir(), &snapshot_id, &file_path)?;
+    let restored_norm = normalize_ws_key(&restored);
+    let remaining_files: Vec<_> = files
+        .into_iter()
+        .filter(|f| normalize_ws_key(&f.path) != restored_norm)
+        .collect();
+    let all_reverted = remaining_files.is_empty();
+
+    let updated_entry = TimelineEntry::TurnDiff {
+        id,
+        turn_id,
+        snapshot_id,
+        files: remaining_files,
+        reverted: all_reverted,
+        accepted: if all_reverted { false } else { accepted },
+        dirty_conflicts,
+        timestamp,
+    };
+    store.upsert_entry(&thread_id, updated_entry.clone())?;
+
+    let _ = app.emit(
+        "harness-event",
+        HarnessEvent::EntryUpserted {
+            thread_id: thread_id.clone(),
+            entry: updated_entry,
+        },
+    );
+
+    if let Some(ws) = state
+        .threads
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|t| t.id == thread_id)
+        .map(|t| t.workspace_root.clone())
+    {
+        let _ = app.emit(
+            "harness-event",
+            HarnessEvent::WorkspaceFilesChanged {
+                thread_id,
+                workspace_root: ws,
+                paths: vec![restored.clone()],
+            },
+        );
+    }
+
+    Ok(restored)
+}
+
+#[tauri::command]
+pub fn harness_compact_thread(
+    app: AppHandle,
+    state: State<'_, HarnessState>,
+    thread_id: String,
+    custom_summary: Option<String>,
+) -> Result<HarnessThread, String> {
+    let store = state.ensure_store(&app);
+    let entries = store.load_timeline(&thread_id);
+    let now = now_ms();
+    let turn_id = format!("compact-{}", now);
+
+    let summary_text = if let Some(s) = custom_summary.filter(|v| !v.trim().is_empty()) {
+        s
+    } else {
+        let prior = collect_prior_conversation(&entries);
+        let changed_files: Vec<String> = entries
+            .iter()
+            .filter_map(|e| match e {
+                TimelineEntry::TurnDiff { files, reverted, .. } if !*reverted => {
+                    Some(files.iter().map(|f| f.relative_path.clone()).collect::<Vec<_>>())
+                }
+                _ => None,
+            })
+            .flatten()
+            .collect();
+
+        let mut lines = vec![
+            "**[Compacted Conversation Summary]**".to_string(),
+            format!("- Prior turns summarized: {}", prior.len()),
+        ];
+        if !changed_files.is_empty() {
+            let mut uniq = changed_files;
+            uniq.sort();
+            uniq.dedup();
+            lines.push(format!("- Files modified so far: `{}`", uniq.join("`, `")));
+        }
+        lines.push(String::new());
+        let tail_start = prior.len().saturating_sub(6);
+        for (role, txt) in &prior[tail_start..] {
+            let first = txt.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+            let snippet: String = first.chars().take(180).collect();
+            lines.push(format!("- **{}**: {}", role, snippet));
+        }
+        lines.join("\n")
+    };
+
+    // Marker clears old turns from future provider prompts while keeping UI history visible
+    let fresh_marker = TimelineEntry::Notice {
+        id: format!("notice-fresh-compact-{}", now),
+        turn_id: turn_id.clone(),
+        level: "info".to_string(),
+        message: "Compacted conversation context (/compact). Prior turns were summarized to free context window.".to_string(),
+        step_limit_reached: false,
+        timestamp: now,
+    };
+    let summary_entry = TimelineEntry::AssistantMessage {
+        id: format!("compact-summary-{}", now),
+        turn_id,
+        content: summary_text,
+        model: Some("Context Compaction".to_string()),
+        streaming: false,
+        input_tokens: 0,
+        output_tokens: 0,
+        duration_ms: 0,
+        timestamp: now + 1,
+    };
+
+    store.upsert_entry(&thread_id, fresh_marker.clone())?;
+    store.upsert_entry(&thread_id, summary_entry.clone())?;
+    let _ = app.emit(
+        "harness-event",
+        HarnessEvent::EntryUpserted {
+            thread_id: thread_id.clone(),
+            entry: fresh_marker,
+        },
+    );
+    let _ = app.emit(
+        "harness-event",
+        HarnessEvent::EntryUpserted {
+            thread_id: thread_id.clone(),
+            entry: summary_entry,
+        },
+    );
+
+    let updated = {
+        let mut guard = state.threads.lock().unwrap();
+        let t = guard
+            .iter_mut()
+            .find(|t| t.id == thread_id)
+            .ok_or_else(|| "Thread not found.".to_string())?;
+        t.provider_session_id = None;
+        t.input_tokens = 0;
+        t.output_tokens = 0;
+        t.updated_at = now;
+        let cloned = t.clone();
+        store.save_threads(&guard)?;
+        cloned
+    };
+    let _ = app.emit(
+        "harness-event",
+        HarnessEvent::ThreadUpdated {
+            thread: updated.clone(),
+        },
+    );
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn harness_list_skills(workspace_root: String) -> Vec<HarnessSkillFile> {
+    let ws = workspace_root.trim();
+    if ws.is_empty() {
+        return Vec::new();
+    }
+    let skills_dir = PathBuf::from(ws).join(".onigiri").join("skills");
+    if !skills_dir.is_dir() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(&skills_dir) {
+        for entry in rd.flatten().take(60) {
+            let p = entry.path();
+            if !p.is_file() {
+                continue;
+            }
+            let ext = p
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("")
+                .to_lowercase();
+            if !matches!(ext.as_str(), "md" | "markdown" | "txt") {
+                continue;
+            }
+            if let Ok(content) = std::fs::read_to_string(&p) {
+                out.push(HarnessSkillFile {
+                    path: p.to_string_lossy().to_string(),
+                    content,
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    out
+}
+
+#[tauri::command]
+pub async fn harness_mcp_list_tools(
+    server: HarnessMcpServerConfig,
+) -> Result<Vec<HarnessMcpToolInfo>, String> {
+    mcp::list_mcp_tools(&server).await
+}
+
+#[tauri::command]
+pub fn harness_send_notification(title: String, body: String) -> Result<(), String> {
+    let safe_title = title.replace(['"', '\\', '\n', '\r'], " ");
+    let safe_body = body.replace(['"', '\\', '\n', '\r'], " ");
+
+    #[cfg(target_os = "macos")]
+    {
+        let script = format!(
+            "display notification \"{}\" with title \"{}\"",
+            safe_body, safe_title
+        );
+        let _ = std::process::Command::new("osascript")
+            .args(["-e", &script])
+            .spawn();
+        return Ok(());
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let _ = std::process::Command::new("notify-send")
+            .args([&safe_title, &safe_body])
+            .spawn();
+        return Ok(());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let _ = (safe_title, safe_body);
+        return Ok(());
+    }
 }
 
 #[tauri::command]

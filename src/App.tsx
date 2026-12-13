@@ -6804,6 +6804,7 @@ export function App() {
             workspaceEntries={workspaceEntries}
             activeEditorFilePath={activeTab.filePath}
             activeEditorFileTitle={activeTab.title}
+            activeEditorSelection={editorRef.current?.getSelectedText?.() || ''}
             showSidebar={showHarnessSidebar}
             showWorkbench={showHarnessWorkbench}
             onShowWorkbenchChange={setShowHarnessWorkbench}
@@ -6813,6 +6814,13 @@ export function App() {
             activeQueue={harness.activeQueue}
             queuedByThread={harness.queuedByThread}
             schedules={harness.schedules}
+            commandPolicy={harness.commandPolicy}
+            onUpdateCommandPolicy={harness.updateCommandPolicy}
+            onAddCommandAllowPrefix={harness.addCommandAllowPrefix}
+            mcpServers={harness.mcpServers}
+            onSaveMcpServers={harness.saveMcpServers}
+            onTestMcpServer={harness.testMcpServer}
+            skills={harness.skills}
             capabilities={harness.capabilities}
             initialDraft={harnessInitialDraft}
             onClearInitialDraft={() => setHarnessInitialDraft('')}
@@ -6880,9 +6888,16 @@ export function App() {
             onRespondApproval={harness.respondApproval}
             onAcceptTurn={harness.acceptTurn}
             onRevertTurn={harness.revertTurn}
+            onRevertSingleFile={harness.revertSingleFile}
+            onCompactThread={harness.compactThread}
             onOpenFileInEditor={(fp) => {
               void openPathInTab(fp);
               handleSurfaceChange('editor');
+            }}
+            onInsertCodeToEditor={(code) => {
+              getActiveEditorTarget()?.insertText(code);
+              handleSurfaceChange('editor');
+              notify(t.toasts.aiCleaned);
             }}
             onCopyText={(txt) => {
               void writeClipboardText(txt);
@@ -8257,6 +8272,59 @@ export function App() {
               if (draft) setHarnessInitialDraft(draft);
               handleSurfaceChange('harness');
             }}
+            harnessDockProps={
+              isTauri()
+                ? {
+                    t,
+                    locale,
+                    workspaceRoot,
+                    workspaceEntries,
+                    activeEditorFilePath: activeTab.filePath,
+                    activeEditorFileTitle: activeTab.title,
+                    activeEditorSelection: editorRef.current?.getSelectedText?.() || '',
+                    aiConfig,
+                    onAiConfigChange: setAiConfig,
+                    capabilities: harness.capabilities,
+                    threads: harness.threads,
+                    activeThread: harness.activeThread,
+                    activeTimeline: harness.activeTimeline,
+                    activeQueue: harness.activeQueue,
+                    skills: harness.skills,
+                    onChooseFolder: handleOpenFolder,
+                    onSelectThread: harness.selectThread,
+                    onCreateThread: () => {
+                      const root = harness.activeThread?.workspaceRoot || workspaceRoot;
+                      if (root) {
+                        void harness
+                          .createNewThread(root, { title: t.harness.newThread })
+                          .catch((err) => notify(formatErrorMessage(err)));
+                      }
+                    },
+                    onExpandToFullHarness: () => handleSurfaceChange('harness'),
+                    onUpdateThreadSettings: harness.updateThreadSettings,
+                    onSendPrompt: harness.sendPrompt,
+                    onSteerPrompt: harness.steerPrompt,
+                    onEnqueuePrompt: harness.enqueuePrompt,
+                    onCancelTurn: harness.cancelTurn,
+                    onRespondApproval: harness.respondApproval,
+                    onAddCommandAllowPrefix: harness.addCommandAllowPrefix,
+                    onAcceptTurn: harness.acceptTurn,
+                    onRevertTurn: harness.revertTurn,
+                    onRevertSingleFile: harness.revertSingleFile,
+                    onCompactThread: harness.compactThread,
+                    onOpenFileInEditor: (fp) => void openPathInTab(fp),
+                    onInsertCodeToEditor: (code) => {
+                      getActiveEditorTarget()?.insertText(code);
+                      notify(t.toasts.aiCleaned);
+                    },
+                    onCopyText: (txt) => {
+                      void writeClipboardText(txt);
+                      notify(t.toasts.copiedMarkdown);
+                    },
+                    onNotify: notify,
+                  }
+                : undefined
+            }
             onOpenNovelStudio={
               novelToolsEnabled
                 ? (tab = 'plot') => {

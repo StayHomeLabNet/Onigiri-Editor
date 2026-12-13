@@ -1150,3 +1150,553 @@
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* ============================================================================
+   Harness v2.1 Refinements: Decluttered Header, Tool Groups, Starters,
+   Inline Autocomplete, Context Meter, Rich MD Diff, Command Policy & Dock
+   ============================================================================ */
+
+.harness-thread-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+  position: relative;
+  flex-shrink: 0;
+  min-height: 40px;
+}
+
+.harness-thread-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.harness-thread-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.harness-thread-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-primary);
+  transition: background 0.12s ease;
+}
+
+.harness-thread-title-btn:hover {
+  background: var(--bg-hover);
+}
+
+.harness-thread-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.harness-header-overflow-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 12px;
+  z-index: 160;
+  width: 240px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.24));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.harness-header-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-primary);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.harness-header-menu-item:hover {
+  background: var(--bg-hover);
+}
+
+.harness-header-menu-item.is-active {
+  background: var(--bg-active);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.harness-header-menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 2px;
+}
+
+.harness-header-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 12px;
+  z-index: 155;
+  width: 356px;
+  max-width: calc(100% - 24px);
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.24));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.harness-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-primary);
+}
+
+.harness-popover-desc {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--fg-secondary);
+}
+
+.harness-popover-input {
+  width: 100%;
+  font-size: 12px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--fg-primary);
+  outline: none;
+  box-sizing: border-box;
+}
+
+.harness-popover-input:focus {
+  border-color: var(--accent);
+}
+
+/* Context Usage Gauge */
+.harness-context-gauge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-size: 11px;
+  color: var(--fg-secondary);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.harness-context-gauge:hover {
+  border-color: var(--accent);
+  color: var(--fg-primary);
+}
+
+.harness-context-bar {
+  width: 42px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.harness-context-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.harness-context-fill.is-warn {
+  background: #f59e0b;
+}
+
+.harness-context-fill.is-high {
+  background: #ef4444;
+}
+
+/* Live Run Meta Bar */
+.harness-run-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  font-size: 11.5px;
+  color: var(--fg-secondary);
+}
+
+.harness-run-meta-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: harness-pulse 1.2s infinite ease-in-out;
+}
+
+/* Collapsible Consecutive Tool Group */
+.harness-tool-group {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.harness-tool-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.harness-tool-group-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}
+
+.harness-tool-group-pill {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--fg-muted);
+  margin-left: auto;
+}
+
+.harness-tool-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* Starter Prompt Cards */
+.harness-starter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 620px;
+  margin-top: 18px;
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .harness-starter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.harness-starter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--fg-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.harness-starter-card:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+  transform: translateY(-1px);
+}
+
+.harness-starter-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg-primary);
+}
+
+.harness-starter-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--fg-secondary);
+}
+
+/* MarkdownBubble Code Block Actions */
+.harness-assistant-md pre {
+  position: relative;
+}
+
+.harness-code-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  z-index: 2;
+}
+
+.harness-assistant-md pre:hover .harness-code-actions,
+.harness-code-actions:focus-within {
+  opacity: 1;
+}
+
+.harness-code-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  color: var(--fg-secondary);
+  font-size: 10.5px;
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+
+.harness-code-action-btn:hover {
+  border-color: var(--accent);
+  color: var(--fg-primary);
+  background: var(--bg-elevated);
+}
+
+/* Inline Autocomplete Popover (@ and /) */
+.harness-autocomplete-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 150;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.24));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.harness-autocomplete-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-primary);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.harness-autocomplete-item:hover,
+.harness-autocomplete-item.is-selected {
+  background: var(--bg-active);
+  color: var(--fg-primary);
+}
+
+.harness-autocomplete-label {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.harness-autocomplete-desc {
+  font-size: 11px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.harness-autocomplete-badge {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--fg-muted);
+  flex-shrink: 0;
+}
+
+.harness-composer-box.is-drag-over {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+/* Rich Markdown Diff & Hunk Controls */
+.harness-diff-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  flex-shrink: 0;
+}
+
+.harness-rich-diff {
+  padding: 14px 16px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--fg-primary);
+  overflow-y: auto;
+  flex: 1;
+}
+
+.harness-rich-diff-line {
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-bottom: 2px;
+  word-break: break-word;
+}
+
+.harness-rich-diff-line.is-added {
+  background: rgba(16, 185, 129, 0.14);
+  border-left: 3px solid #10b981;
+}
+
+.harness-rich-diff-line.is-removed {
+  background: rgba(239, 68, 68, 0.12);
+  border-left: 3px solid #ef4444;
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
+.harness-rich-diff-line.is-context {
+  color: var(--fg-secondary);
+}
+
+.harness-hunk-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  background: var(--bg-panel);
+}
+
+.harness-hunk-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-secondary);
+}
+
+/* Editor-side Docked Harness Drawer */
+.harness-dock-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-panel);
+}
+
+.harness-dock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elevated);
+  flex-shrink: 0;
+}
+
+.harness-dock-select {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  color: var(--fg-primary);
+  font-size: 11.5px;
+}
+
+.harness-diff-file-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.harness-file-revert-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--fg-secondary);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.harness-file-revert-btn:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
