@@ -5,6 +5,7 @@ mod images;
 mod live_preview;
 mod menu;
 mod project;
+mod settings_sync;
 mod terminal;
 mod updates;
 mod window_state;
@@ -3402,7 +3403,10 @@ pub fn run() {
             reset_window_state,
             create_new_window,
             print_window,
-            import_external_files_to_workspace_dir
+            import_external_files_to_workspace_dir,
+            settings_sync::settings_sync_detect_cloud_folders,
+            settings_sync::settings_sync_read,
+            settings_sync::settings_sync_write
         ])
         .build(tauri::generate_context!())
         .expect("error while building Onigiri Editor");

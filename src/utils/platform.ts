@@ -1639,3 +1639,73 @@ export async function listenTerminalPtyExit(
   }
 }
 
+export interface CloudFolderCandidate {
+  label: string;
+  path: string;
+}
+
+export interface SettingsSyncReadResult {
+  exists: boolean;
+  filePath: string;
+  modifiedMs: number;
+  size: number;
+  content: string | null;
+}
+
+export interface SettingsSyncWriteResult {
+  filePath: string;
+  modifiedMs: number;
+  size: number;
+}
+
+export async function settingsSyncDetectCloudFolders(): Promise<CloudFolderCandidate[]> {
+  if (!isTauri()) return [];
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<CloudFolderCandidate[]>('settings_sync_detect_cloud_folders');
+  } catch {
+    return [];
+  }
+}
+
+export async function settingsSyncRead(
+  folderPath: string,
+  fileName?: string
+): Promise<SettingsSyncReadResult> {
+  if (!isTauri()) {
+    throw new Error('Cloud folder sync requires the desktop app.');
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<SettingsSyncReadResult>('settings_sync_read', {
+    folderPath,
+    fileName: fileName || null,
+  });
+}
+
+export async function settingsSyncWrite(
+  folderPath: string,
+  content: string,
+  fileName?: string
+): Promise<SettingsSyncWriteResult> {
+  if (!isTauri()) {
+    throw new Error('Cloud folder sync requires the desktop app.');
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<SettingsSyncWriteResult>('settings_sync_write', {
+    folderPath,
+    fileName: fileName || null,
+    content,
+  });
+}
+
+export async function pickDirectoryDialog(title?: string): Promise<string | null> {
+  if (!isTauri()) return null;
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const selected = await open({
+    directory: true,
+    multiple: false,
+    title,
+  });
+  return typeof selected === 'string' ? selected : null;
+}
+

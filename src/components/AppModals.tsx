@@ -175,6 +175,7 @@ export interface AppModalsProps {
   onReadBackupJsonFile: SettingsModalProps['onReadBackupJsonFile'];
   onApplyBackupImport: SettingsModalProps['onApplyBackupImport'];
   backupCounts: SettingsModalProps['backupCounts'];
+  settingsSync?: SettingsModalProps['settingsSync'];
   projectConfigInfo: SettingsModalProps['projectConfigInfo'];
   onCreateOnigiriJson: () => void;
 
@@ -379,6 +380,7 @@ export const AppModals: React.FC<AppModalsProps> = (props) => {
           }}
           onAutoUpdateNow={props.onAutoUpdateNow}
           isUpdatingApp={props.isDownloadingUpdate || props.isApplyingUpdate}
+          settingsSync={props.settingsSync}
         />
 
         <ImageModal

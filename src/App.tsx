@@ -119,6 +119,7 @@ import {
 } from './utils/projectConfig';
 import { useAiCustomRunner } from './hooks/useAiCustomRunner';
 import { useBackupAndReset } from './hooks/useBackupAndReset';
+import { useSettingsSync } from './hooks/useSettingsSync';
 import { useExportActions } from './hooks/useExportActions';
 import { useExternalPreview } from './hooks/useExternalPreview';
 import { useGitPanelActions } from './hooks/useGitPanelActions';
@@ -4292,6 +4293,23 @@ export function App() {
     formatErrorMessage,
   });
 
+  const settingsSync = useSettingsSync({
+    mode,
+    theme,
+    locale,
+    settings,
+    aiConfig,
+    cleanOptions,
+    customSnippets,
+    customKeybindings,
+    onApplyBackupImport: handleApplyBackupImport,
+    runWithHiddenNativeBrowser,
+    notify,
+    pulledToast: t.settingsModal.dataManagement.cloudSync.pulledToast,
+    pushedToast: t.settingsModal.dataManagement.cloudSync.pushedToast,
+    errorPrefix: t.toasts.errorPrefix,
+  });
+
   const lastGhostErrorAtRef = useRef<number>(0);
 
   const handleRequestGhostText = useCallback(
@@ -8216,6 +8234,7 @@ export function App() {
         onReadBackupJsonFile={handleReadBackupJsonFile}
         onApplyBackupImport={handleApplyBackupImport}
         backupCounts={backupCounts}
+        settingsSync={settingsSync}
         projectConfigInfo={projectConfigInfo}
         onCreateOnigiriJson={handleCreateOnigiriJson}
         showImageModal={showImageModal}

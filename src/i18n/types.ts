@@ -544,6 +544,35 @@ export interface Translations {
       countUnitSessions: string;
       countUnitSteps: string;
       desktopOnlyNote: string;
+      cloudSync: {
+        title: string;
+        desc: string;
+        enableLabel: string;
+        folderLabel: string;
+        folderPlaceholder: string;
+        chooseFolderBtn: string;
+        openFolderBtn: string;
+        detectedFoldersLabel: string;
+        fileNameLabel: string;
+        intervalLabel: string;
+        intervalSecUnit: string;
+        scopeTitle: string;
+        syncNowBtn: string;
+        pushNowBtn: string;
+        pullNowBtn: string;
+        statusIdle: string;
+        statusSyncing: string;
+        statusSynced: string;
+        statusError: string;
+        lastSyncedPrefix: string;
+        remoteDetectedNote: string;
+        remoteNotFoundNote: string;
+        pulledToast: string;
+        pushedToast: string;
+        noChangesToast: string;
+        apiKeysExcludedHint: string;
+        crossOsNote: string;
+      };
     };
   };
   browser: {
