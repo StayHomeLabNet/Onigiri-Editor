@@ -120,6 +120,8 @@ import {
 } from './utils/projectConfig';
 import { useAiCustomRunner } from './hooks/useAiCustomRunner';
 import { useBackupAndReset } from './hooks/useBackupAndReset';
+import { useMcpServerBridge } from './hooks/useMcpServerBridge';
+import { useSettingsSync } from './hooks/useSettingsSync';
 import { useExportActions } from './hooks/useExportActions';
 import { useExternalPreview } from './hooks/useExternalPreview';
 import { useGitPanelActions } from './hooks/useGitPanelActions';
@@ -4297,6 +4299,23 @@ export function App() {
     formatErrorMessage,
   });
 
+  const settingsSync = useSettingsSync({
+    mode,
+    theme,
+    locale,
+    settings,
+    aiConfig,
+    cleanOptions,
+    customSnippets,
+    customKeybindings,
+    onApplyBackupImport: handleApplyBackupImport,
+    runWithHiddenNativeBrowser,
+    notify,
+    pulledToast: t.settingsModal.dataManagement.cloudSync.pulledToast,
+    pushedToast: t.settingsModal.dataManagement.cloudSync.pushedToast,
+    errorPrefix: t.toasts.errorPrefix,
+  });
+
   const lastGhostErrorAtRef = useRef<number>(0);
 
   const handleRequestGhostText = useCallback(
@@ -5077,6 +5096,24 @@ export function App() {
   const [showHarnessSidebar, setShowHarnessSidebar] = useState(true);
   const [showHarnessWorkbench, setShowHarnessWorkbench] = useState(true);
   const [harnessInitialDraft, setHarnessInitialDraft] = useState('');
+
+  const mcpServer = useMcpServerBridge({
+    tabs,
+    activeTab,
+    activeTabId,
+    workspaceRoot,
+    mode,
+    workspaceSurface,
+    theme,
+    locale,
+    editorSelectionRange,
+    setTabs,
+    setActiveTabId,
+    openPathInTab,
+    handleGoToLine,
+    notify,
+    mcpEditedToast: t.settingsModal.mcpServer.editedToast,
+  });
 
   const handleSurfaceChange = useCallback((next: WorkspaceSurface) => {
     void browserClose().catch(() => {});
@@ -8521,6 +8558,8 @@ export function App() {
         onReadBackupJsonFile={handleReadBackupJsonFile}
         onApplyBackupImport={handleApplyBackupImport}
         backupCounts={backupCounts}
+        settingsSync={settingsSync}
+        mcpServer={mcpServer}
         projectConfigInfo={projectConfigInfo}
         onCreateOnigiriJson={handleCreateOnigiriJson}
         showImageModal={showImageModal}

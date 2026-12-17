@@ -4,8 +4,10 @@ mod browser;
 mod harness;
 mod images;
 mod live_preview;
+mod mcp_server;
 mod menu;
 mod project;
+mod settings_sync;
 mod terminal;
 mod updates;
 mod window_state;
@@ -958,7 +960,7 @@ async fn search_workspace(root_path: String, query: String) -> Result<Vec<Search
     .map_err(|e| format!("Workspace search task failed: {}", e))?
 }
 
-fn search_workspace_advanced_impl(
+pub(crate) fn search_workspace_advanced_impl(
     root_path: &str,
     query: &str,
     case_sensitive: bool,
@@ -1135,7 +1137,7 @@ fn clean_yaml_scalar(raw: &str) -> String {
         .to_string()
 }
 
-fn index_workspace_notes_impl(root_path: &str) -> Result<Vec<WorkspaceNoteIndexEntry>, String> {
+pub(crate) fn index_workspace_notes_impl(root_path: &str) -> Result<Vec<WorkspaceNoteIndexEntry>, String> {
     let root = PathBuf::from(root_path);
     if !root.exists() || !root.is_dir() {
         return Err("Workspace path is not a directory".to_string());
@@ -3209,6 +3211,10 @@ fn configure_windows_webview_locale() {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if mcp_server::run_stdio_bridge_if_requested() {
+        return;
+    }
+
     #[cfg(target_os = "windows")]
     configure_windows_webview_locale();
 
@@ -3296,6 +3302,7 @@ pub fn run() {
         .manage(OpenedFilesState(Mutex::new(initial_files)))
         .manage(GlobalHotkeyState(Mutex::new(None)))
         .manage(live_preview::LivePreviewState::new())
+        .manage(mcp_server::McpServerState::new())
         .manage(project::ProjectServerState::new())
         .manage(window_state::WindowStateManager::new())
         .manage(ai::AiChatState::new())
@@ -3427,7 +3434,16 @@ pub fn run() {
             reset_window_state,
             create_new_window,
             print_window,
-            import_external_files_to_workspace_dir
+            import_external_files_to_workspace_dir,
+            settings_sync::settings_sync_detect_cloud_folders,
+            settings_sync::settings_sync_read,
+            settings_sync::settings_sync_write,
+            mcp_server::mcp_server_start,
+            mcp_server::mcp_server_stop,
+            mcp_server::mcp_server_get_status,
+            mcp_server::mcp_server_update_options,
+            mcp_server::mcp_server_regenerate_token,
+            mcp_server::mcp_server_respond
         ])
         .build(tauri::generate_context!())
         .expect("error while building Onigiri Editor");
@@ -3465,6 +3481,7 @@ pub fn run() {
                 window_state::capture_main_window_state(app_handle, true);
                 window_state::flush_window_state(app_handle);
                 project::stop_project_dev_server_sync(app_handle);
+                mcp_server::stop_mcp_server_sync(app_handle);
                 terminal::close_all_pty_sessions_sync(app_handle);
                 updates::run_pending_update_on_exit_sync(app_handle);
             }
@@ -3472,6 +3489,7 @@ pub fn run() {
                 window_state::capture_main_window_state(app_handle, true);
                 window_state::flush_window_state(app_handle);
                 project::stop_project_dev_server_sync(app_handle);
+                mcp_server::stop_mcp_server_sync(app_handle);
                 terminal::close_all_pty_sessions_sync(app_handle);
             }
             _ => {}

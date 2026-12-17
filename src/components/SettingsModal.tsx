@@ -39,6 +39,8 @@ import {
   normalizeKeyboardEventToBinding,
   resolveEffectiveKeybindings,
 } from '../utils/keybindings';
+import type { McpServerController } from '../hooks/useMcpServerBridge';
+import type { SettingsSyncController } from '../hooks/useSettingsSync';
 import type {
   BackupExportOptions,
   BackupImportSelection,
@@ -97,6 +99,8 @@ interface SettingsModalProps {
   onOpenUpdateModal?: () => void;
   onAutoUpdateNow?: () => void;
   isUpdatingApp?: boolean;
+  settingsSync?: SettingsSyncController;
+  mcpServer?: McpServerController;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -136,6 +140,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenUpdateModal,
   onAutoUpdateNow,
   isUpdatingApp,
+  settingsSync,
+  mcpServer,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab || 'general');
   const [dataActionFeedback, setDataActionFeedback] = useState<string | null>(null);
@@ -407,6 +413,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onToggleExternalPreview={onToggleExternalPreview}
                 onCopyLanUrl={onCopyLanUrl}
                 projectServer={projectServer}
+                mcpServer={mcpServer}
               />
             )}
 
@@ -422,6 +429,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 backupCounts={backupCounts}
                 dataActionFeedback={dataActionFeedback}
                 setDataActionFeedback={setDataActionFeedback}
+                settingsSync={settingsSync}
               />
             )}
           </div>

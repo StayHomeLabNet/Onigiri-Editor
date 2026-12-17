@@ -1920,3 +1920,184 @@ export async function listenHarnessEvents(
     return () => {};
   }
 }
+
+export interface CloudFolderCandidate {
+  label: string;
+  path: string;
+}
+
+export interface SettingsSyncReadResult {
+  exists: boolean;
+  filePath: string;
+  modifiedMs: number;
+  size: number;
+  content: string | null;
+}
+
+export interface SettingsSyncWriteResult {
+  filePath: string;
+  modifiedMs: number;
+  size: number;
+}
+
+export async function settingsSyncDetectCloudFolders(): Promise<CloudFolderCandidate[]> {
+  if (!isTauri()) return [];
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<CloudFolderCandidate[]>('settings_sync_detect_cloud_folders');
+  } catch {
+    return [];
+  }
+}
+
+export async function settingsSyncRead(
+  folderPath: string,
+  fileName?: string
+): Promise<SettingsSyncReadResult> {
+  if (!isTauri()) {
+    throw new Error('Cloud folder sync requires the desktop app.');
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<SettingsSyncReadResult>('settings_sync_read', {
+    folderPath,
+    fileName: fileName || null,
+  });
+}
+
+export async function settingsSyncWrite(
+  folderPath: string,
+  content: string,
+  fileName?: string
+): Promise<SettingsSyncWriteResult> {
+  if (!isTauri()) {
+    throw new Error('Cloud folder sync requires the desktop app.');
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<SettingsSyncWriteResult>('settings_sync_write', {
+    folderPath,
+    fileName: fileName || null,
+    content,
+  });
+}
+
+export async function pickDirectoryDialog(title?: string): Promise<string | null> {
+  if (!isTauri()) return null;
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const selected = await open({
+    directory: true,
+    multiple: false,
+    title,
+  });
+  return typeof selected === 'string' ? selected : null;
+}
+
+export interface McpServerLogEntry {
+  id: number;
+  timestampMs: number;
+  method: string;
+  toolName?: string | null;
+  ok: boolean;
+  durationMs: number;
+  detail?: string | null;
+}
+
+export interface McpServerStatus {
+  running: boolean;
+  url: string | null;
+  port: number;
+  allowWrite: boolean;
+  requireAuth: boolean;
+  token: string;
+  requestCount: number;
+  discoveryPath: string;
+  executablePath: string;
+  recentLogs: McpServerLogEntry[];
+}
+
+export interface McpServerBridgeRequest {
+  requestId: string;
+  method: string;
+  params: Record<string, unknown>;
+}
+
+export async function mcpServerStart(options: {
+  port?: number;
+  allowWrite?: boolean;
+  requireAuth?: boolean;
+  token?: string;
+}): Promise<McpServerStatus> {
+  if (!isTauri()) {
+    throw new Error('Onigiri MCP Server requires the desktop app.');
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<McpServerStatus>('mcp_server_start', {
+    port: options.port ?? null,
+    allowWrite: options.allowWrite ?? null,
+    requireAuth: options.requireAuth ?? null,
+    token: options.token ?? null,
+  });
+}
+
+export async function mcpServerStop(): Promise<McpServerStatus> {
+  if (!isTauri()) {
+    throw new Error('Onigiri MCP Server requires the desktop app.');
+  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<McpServerStatus>('mcp_server_stop');
+}
+
+export async function mcpServerGetStatus(): Promise<McpServerStatus | null> {
+  if (!isTauri()) return null;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<McpServerStatus>('mcp_server_get_status');
+  } catch {
+    return null;
+  }
+}
+
+export async function mcpServerUpdateOptions(options: {
+  allowWrite?: boolean;
+  requireAuth?: boolean;
+}): Promise<McpServerStatus> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<McpServerStatus>('mcp_server_update_options', {
+    allowWrite: options.allowWrite ?? null,
+    requireAuth: options.requireAuth ?? null,
+  });
+}
+
+export async function mcpServerRegenerateToken(): Promise<McpServerStatus> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<McpServerStatus>('mcp_server_regenerate_token');
+}
+
+export async function mcpServerRespond(
+  requestId: string,
+  ok: boolean,
+  result?: unknown,
+  error?: string
+): Promise<void> {
+  if (!isTauri()) return;
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('mcp_server_respond', {
+    requestId,
+    ok,
+    result: ok ? (result ?? null) : null,
+    error: ok ? null : (error ?? 'Unknown error'),
+  });
+}
+
+export async function listenMcpServerRequests(
+  handler: (req: McpServerBridgeRequest) => void
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  try {
+    const { listen } = await import('@tauri-apps/api/event');
+    return await listen<McpServerBridgeRequest>('onigiri-mcp-request', (ev) => {
+      handler(ev.payload);
+    });
+  } catch {
+    return () => {};
+  }
+}

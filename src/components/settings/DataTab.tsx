@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Download, RotateCcw, Trash2, Upload } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Cloud,
+  Download,
+  FolderOpen,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import type { SettingsSyncController } from '../../hooks/useSettingsSync';
 import type { Translations } from '../../i18n/types';
 import type {
   ClearAppCacheResult,
@@ -67,6 +78,7 @@ interface DataTabProps {
   backupCounts: { snippets: number; templates: number; keybindings: number };
   dataActionFeedback: string | null;
   setDataActionFeedback: (msg: string | null) => void;
+  settingsSync?: SettingsSyncController;
 }
 
 export const DataTab: React.FC<DataTabProps> = ({
@@ -80,6 +92,7 @@ export const DataTab: React.FC<DataTabProps> = ({
   backupCounts,
   dataActionFeedback,
   setDataActionFeedback,
+  settingsSync,
 }) => {
   const [resetSel, setResetSel] = useState<SettingsResetSelection>(DEFAULT_RESET_SELECTION);
   const [clearSel, setClearSel] = useState<UserDataClearSelection>(DEFAULT_CLEAR_SELECTION);
@@ -114,6 +127,344 @@ export const DataTab: React.FC<DataTabProps> = ({
         <div className="settings-data-feedback">
           <CheckCircle2 size={15} />
           <span>{dataActionFeedback}</span>
+        </div>
+      )}
+
+      {/* Card -1: Cloud Folder Auto Settings Sync */}
+      {settingsSync && (
+        <div className="settings-card">
+          <div className="settings-data-card-header">
+            <div>
+              <div className="settings-data-card-title">
+                <Cloud size={14} />
+                <span>{t.settingsModal.dataManagement.cloudSync.title}</span>
+                {desktopApp && (
+                  <span
+                    className={`lan-url-badge ${
+                      settingsSync.status === 'synced'
+                        ? 'is-lan'
+                        : settingsSync.status === 'error'
+                          ? ''
+                          : ''
+                    }`}
+                    style={{
+                      marginLeft: 6,
+                      background:
+                        settingsSync.status === 'error'
+                          ? 'rgba(239, 68, 68, 0.16)'
+                          : settingsSync.status === 'synced'
+                            ? 'rgba(16, 185, 129, 0.16)'
+                            : undefined,
+                      color:
+                        settingsSync.status === 'error'
+                          ? '#ef4444'
+                          : settingsSync.status === 'synced'
+                            ? '#10b981'
+                            : undefined,
+                    }}
+                  >
+                    {settingsSync.status === 'syncing'
+                      ? t.settingsModal.dataManagement.cloudSync.statusSyncing
+                      : settingsSync.status === 'synced'
+                        ? t.settingsModal.dataManagement.cloudSync.statusSynced
+                        : settingsSync.status === 'error'
+                          ? t.settingsModal.dataManagement.cloudSync.statusError
+                          : t.settingsModal.dataManagement.cloudSync.statusIdle}
+                  </span>
+                )}
+              </div>
+              <p className="ai-hint-text" style={{ margin: '4px 0 0' }}>
+                {t.settingsModal.dataManagement.cloudSync.desc}
+              </p>
+            </div>
+          </div>
+
+          {!desktopApp ? (
+            <div className="ai-hint-text" style={{ marginTop: 8 }}>
+              {t.settingsModal.dataManagement.desktopOnlyNote}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={settingsSync.config.enabled}
+                  disabled={!settingsSync.config.folderPath.trim()}
+                  onChange={(e) => settingsSync.updateConfig({ enabled: e.target.checked })}
+                />
+                <span>{t.settingsModal.dataManagement.cloudSync.enableLabel}</span>
+              </label>
+
+              <div className="field-row">
+                <label>{t.settingsModal.dataManagement.cloudSync.folderLabel}</label>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    className="text-input"
+                    style={{ flex: 1, minWidth: 200 }}
+                    value={settingsSync.config.folderPath}
+                    onChange={(e) => settingsSync.updateConfig({ folderPath: e.target.value })}
+                    placeholder={t.settingsModal.dataManagement.cloudSync.folderPlaceholder}
+                  />
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => void settingsSync.pickFolder()}
+                  >
+                    <FolderOpen size={13} />
+                    <span>{t.settingsModal.dataManagement.cloudSync.chooseFolderBtn}</span>
+                  </button>
+                  {settingsSync.config.folderPath.trim() && (
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      onClick={() => void settingsSync.openFolder()}
+                      title={t.settingsModal.dataManagement.cloudSync.openFolderBtn}
+                    >
+                      <span>{t.settingsModal.dataManagement.cloudSync.openFolderBtn}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {settingsSync.detectedFolders.length > 0 && (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span className="ai-hint-text" style={{ margin: 0 }}>
+                    {t.settingsModal.dataManagement.cloudSync.detectedFoldersLabel}
+                  </span>
+                  {settingsSync.detectedFolders.map((cand) => {
+                    const targetPath = `${cand.path}${cand.path.includes('\\') ? '\\' : '/'}OnigiriEditor`;
+                    const isSelected =
+                      settingsSync.config.folderPath === targetPath ||
+                      settingsSync.config.folderPath === cand.path;
+                    return (
+                      <button
+                        key={cand.path}
+                        type="button"
+                        className={`mini-pill-btn ${isSelected ? 'is-active' : ''}`}
+                        onClick={() => void settingsSync.selectFolder(targetPath)}
+                        title={targetPath}
+                      >
+                        <Cloud size={11} />
+                        <span>{cand.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {settingsSync.config.folderPath.trim() && settingsSync.remoteInfo && (
+                <div className="ai-hint-text" style={{ margin: 0 }}>
+                  {settingsSync.remoteInfo.exists ? (
+                    <span>
+                      {t.settingsModal.dataManagement.cloudSync.remoteDetectedNote}
+                      {settingsSync.remoteInfo.deviceName
+                        ? ` (${settingsSync.remoteInfo.deviceName})`
+                        : ''}
+                      {settingsSync.remoteInfo.updatedAt
+                        ? ` — ${new Date(settingsSync.remoteInfo.updatedAt).toLocaleString()}`
+                        : ''}
+                    </span>
+                  ) : (
+                    <span>{t.settingsModal.dataManagement.cloudSync.remoteNotFoundNote}</span>
+                  )}
+                </div>
+              )}
+
+              <div className="settings-grid-2">
+                <div className="field-row">
+                  <label>{t.settingsModal.dataManagement.cloudSync.fileNameLabel}</label>
+                  <input
+                    type="text"
+                    className="text-input"
+                    value={settingsSync.config.fileName}
+                    onChange={(e) => settingsSync.updateConfig({ fileName: e.target.value })}
+                    placeholder="onigiri-settings-sync.json"
+                  />
+                </div>
+                <div className="field-row">
+                  <label>{t.settingsModal.dataManagement.cloudSync.intervalLabel}</label>
+                  <select
+                    className="select-input"
+                    value={settingsSync.config.pollIntervalSec}
+                    onChange={(e) =>
+                      settingsSync.updateConfig({
+                        pollIntervalSec: Math.max(5, Math.min(300, Number(e.target.value) || 15)),
+                      })
+                    }
+                  >
+                    {[5, 15, 30, 60, 120].map((sec) => (
+                      <option key={sec} value={sec}>
+                        {sec} {t.settingsModal.dataManagement.cloudSync.intervalSecUnit}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="backup-subcard">
+                <div className="backup-subcard-title">
+                  {t.settingsModal.dataManagement.cloudSync.scopeTitle}
+                </div>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={settingsSync.config.includeAppAndEditor}
+                    onChange={(e) =>
+                      settingsSync.updateConfig({ includeAppAndEditor: e.target.checked })
+                    }
+                  />
+                  <span>{t.settingsModal.dataManagement.backupIncludeAppAndEditor}</span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={settingsSync.config.includeAi}
+                    onChange={(e) => settingsSync.updateConfig({ includeAi: e.target.checked })}
+                  />
+                  <span>{t.settingsModal.dataManagement.backupIncludeAi}</span>
+                </label>
+                <label className="check-row" style={{ paddingLeft: 18 }}>
+                  <input
+                    type="checkbox"
+                    disabled={!settingsSync.config.includeAi}
+                    checked={settingsSync.config.excludeApiKeys}
+                    onChange={(e) =>
+                      settingsSync.updateConfig({ excludeApiKeys: e.target.checked })
+                    }
+                  />
+                  <span>{t.settingsModal.dataManagement.backupExcludeApiKeys}</span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={settingsSync.config.includeSnippets}
+                    onChange={(e) =>
+                      settingsSync.updateConfig({ includeSnippets: e.target.checked })
+                    }
+                  />
+                  <span>
+                    {t.settingsModal.dataManagement.backupIncludeSnippets.replace(
+                      '{count}',
+                      String(backupCounts.snippets)
+                    )}
+                  </span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={settingsSync.config.includeTemplates}
+                    onChange={(e) =>
+                      settingsSync.updateConfig({ includeTemplates: e.target.checked })
+                    }
+                  />
+                  <span>
+                    {t.settingsModal.dataManagement.backupIncludeTemplates.replace(
+                      '{count}',
+                      String(backupCounts.templates)
+                    )}
+                  </span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={settingsSync.config.includeKeybindings}
+                    onChange={(e) =>
+                      settingsSync.updateConfig({ includeKeybindings: e.target.checked })
+                    }
+                  />
+                  <span>
+                    {t.settingsModal.dataManagement.backupIncludeKeybindings.replace(
+                      '{count}',
+                      String(backupCounts.keybindings)
+                    )}
+                  </span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={settingsSync.config.mergeCustomItems}
+                    onChange={(e) =>
+                      settingsSync.updateConfig({ mergeCustomItems: e.target.checked })
+                    }
+                  />
+                  <span>{t.settingsModal.dataManagement.backupImportMergeLabel}</span>
+                </label>
+              </div>
+
+              {settingsSync.lastError && <div className="grep-error">{settingsSync.lastError}</div>}
+
+              <div className="settings-data-action-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  className="primary-btn"
+                  disabled={
+                    !settingsSync.config.folderPath.trim() || settingsSync.status === 'syncing'
+                  }
+                  onClick={async () => {
+                    const res = await settingsSync.syncNow();
+                    if (res === 'pushed') {
+                      setDataActionFeedback(t.settingsModal.dataManagement.cloudSync.pushedToast);
+                    } else if (res === 'pulled') {
+                      setDataActionFeedback(t.settingsModal.dataManagement.cloudSync.pulledToast);
+                    } else if (res === 'noop') {
+                      setDataActionFeedback(
+                        t.settingsModal.dataManagement.cloudSync.noChangesToast
+                      );
+                    }
+                  }}
+                >
+                  <RefreshCw size={13} />
+                  <span>{t.settingsModal.dataManagement.cloudSync.syncNowBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  disabled={
+                    !settingsSync.config.folderPath.trim() || settingsSync.status === 'syncing'
+                  }
+                  onClick={async () => {
+                    const ok = await settingsSync.pushNow();
+                    if (ok) {
+                      setDataActionFeedback(t.settingsModal.dataManagement.cloudSync.pushedToast);
+                    }
+                  }}
+                >
+                  <Upload size={13} />
+                  <span>{t.settingsModal.dataManagement.cloudSync.pushNowBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  disabled={
+                    !settingsSync.config.folderPath.trim() ||
+                    !settingsSync.remoteInfo?.exists ||
+                    settingsSync.status === 'syncing'
+                  }
+                  onClick={async () => {
+                    const ok = await settingsSync.pullNow();
+                    if (ok) {
+                      setDataActionFeedback(t.settingsModal.dataManagement.cloudSync.pulledToast);
+                    }
+                  }}
+                >
+                  <Download size={13} />
+                  <span>{t.settingsModal.dataManagement.cloudSync.pullNowBtn}</span>
+                </button>
+                {settingsSync.config.lastSyncedAt && (
+                  <span className="ai-hint-text" style={{ margin: 0 }}>
+                    {t.settingsModal.dataManagement.cloudSync.lastSyncedPrefix}{' '}
+                    {new Date(settingsSync.config.lastSyncedAt).toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              <div className="ai-hint-text" style={{ margin: 0 }}>
+                {t.settingsModal.dataManagement.cloudSync.crossOsNote}{' '}
+                {t.settingsModal.dataManagement.cloudSync.apiKeysExcludedHint}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
