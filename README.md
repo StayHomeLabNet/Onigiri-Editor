@@ -11,13 +11,13 @@
     <a href="#key-features">Key Features</a> ・
     <a href="#requirements">Requirements</a> ・
     <a href="#build">Build</a> ・
-    <a href="#whats-new-in-v162">What's New in v1.6.2</a> ・
+    <a href="#whats-new-in-v163">What's New in v1.6.3</a> ・
     <a href="#quick-start">Quick Start</a> ・
     <a href="#downloads">Downloads</a> ・
     <a href="#license">License</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-1.6.2-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-1.6.3-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 On first launch, it automatically detects the OS language across **8 supported languages** (**English**, **日本語**, **简体中文**, **繁體中文**, **한국어**, **Español**, **Français**, **Deutsch**) and switches both the UI and the native application menu bar accordingly.
 
-Current version: `v1.6.2`
+Current version: `v1.6.3`
 
 ## Key Features
 
@@ -53,7 +53,7 @@ Current version: `v1.6.2`
 - **Built-in AI Chat (Per-Tab Threads), Apple Foundation Models (macOS), Toolbar AI Custom Buttons & Submenus, Document Review & Diff Preview**:
   - Supports **Apple Foundation Models (Apple Intelligence on-device, macOS 26+ only)**, **Codex CLI**, **Claude Code CLI**, **Gemini CLI**, **Antigravity CLI**, **OpenAI / Anthropic / Gemini APIs**, **Ollama**, and **LM Studio** with model selection, **per-tab or shared chat threads**, **Export Chat as `.md` Note**, live streaming progress & Stop/Cancel, folder permission pill, **Inline AI Selection Edit (`⌘⇧E`)**, **Toolbar AI Custom Buttons & Long-Press / Right-Click Submenus** (register up to 5 primary buttons + up to 10 submenu items each, with custom icons, prompts, copy/replace checkboxes, and per-item keyboard shortcuts—preloaded with an **AI Translate** preset), and **Proofread & Document Review**.
   - Shows a **line-by-line Diff Preview Modal** before applying AI document/selection replacements (with optional pre-apply snapshot) or workspace file writes.
-- **Project-Scoped Session Restore, `.editorconfig` / `.onigiri.json`, Keybindings & Backup**: Saves and restores open tabs, unsaved drafts, cursor & scroll positions, folding state, bookmarks, language overrides, recent history, and window geometry per workspace folder across restarts; auto-applies hierarchical **`.editorconfig`** & **`.onigiri.json`** project rules; lets you customize shortcuts across **112 built-in commands + dynamic AI Custom buttons & submenus** (**Settings → Keybindings** with category filter chips and conflict detection); and supports selective **JSON Settings / AI / Snippets / Templates / Keybindings Backup Export & Import** plus granular **Factory Reset & Cache Cleaner**.
+- **Project-Scoped Session Restore, `.editorconfig` / `.onigiri.json`, Keybindings, Backup & Cloud Folder Auto-Sync**: Saves and restores open tabs, unsaved drafts, cursor & scroll positions, folding state, bookmarks, language overrides, recent history, and window geometry per workspace folder across restarts; auto-applies hierarchical **`.editorconfig`** & **`.onigiri.json`** project rules; lets you customize shortcuts across **112 built-in commands + dynamic AI Custom buttons & submenus** (**Settings → Keybindings** with category filter chips and conflict detection); supports selective **JSON Settings / AI / Snippets / Templates / Keybindings Backup Export & Import**, **Cloud Folder Auto Settings Sync** (iCloud Drive / Dropbox / OneDrive / Google Drive / Nextcloud across macOS, Windows, and Linux), plus granular **Factory Reset & Cache Cleaner**.
 - **External File Change Detection & Conflict Banner**: Watches open files on disk (including changes from external editors or AI CLIs)—auto-reloading clean tabs or displaying a conflict banner with **Reload**, **Compare Diff**, and **Keep Mine** actions when unsaved edits exist.
 - **Web Dev & Dual Browser Preview (Monorepo Multi-Server, Custom Port, AI Log Diagnostics, QR & LAN Sharing)**:
   - Auto-detects Vite, Next.js, Astro, Nuxt, Laravel, WordPress, PHP, Django, FastAPI, Flask, Streamlit, Python backends, Hugo, MkDocs, Docker Compose, monorepo subprojects, and static projects, runs pre-flight environment diagnostics, supports **simultaneous multi-server execution across monorepo targets** (e.g. `gui` frontend + `engine` backend with individual running pills and stop controls), and lets you select **Target Folder**, **Script**, and custom **Port (`1–65535`)** with collapsible live **`> Logs`** console output (Copy, Clear, error auto-highlighting & 1-click **Ask AI** diagnosis).
@@ -100,6 +100,18 @@ npx tsc --noEmit && npm run build
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
 
+## What's New in v1.6.3
+
+- **Cloud Folder Auto Settings Sync (Cross-OS)**:
+  - Automatically sync App & Editor settings, AI presets, custom snippets, templates, and keybindings across **macOS, Windows, and Linux** via any cloud-synced folder (**iCloud Drive**, **Dropbox**, **OneDrive**, **Google Drive**, **Nextcloud**, etc.).
+  - Includes OS-specific cloud folder auto-detection, atomic file writes, normalized hash comparison to prevent sync loops, debounced auto-push + periodic/window-focus pull, per-device folder paths, full compatibility with manual `onigiri-editor-backup` JSON files, and API keys excluded by default (**Settings → Reset & Data**).
+- **PDF / Print Margins & Localized Online Manual**:
+  - Applied configured paper size, orientation, and page margins reliably across macOS (`NSPrintInfo`), Windows, and Linux (`@page` top-level rule).
+  - **Help → Online Manual** opens the English manual (`https://stayhomelab.net/en/help/onigiri-editor/`) for all non-Japanese UI languages.
+
+<details>
+<summary>Previous release: v1.6.2</summary>
+
 ## What's New in v1.6.2
 
 - **Live Preview Editing Upgrade (6 Improvements)**:
@@ -111,6 +123,8 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
   - **Slash Commands (`/`) & TSV/CSV Table Paste**: Typing `/` at paragraph start opens the Slash Command menu, and pasting TSV/CSV tabular data in Live Preview automatically converts it into a Markdown table.
 - **Tab Context Menu `assets` Folder Reveal**:
   - Right-clicking a file tab now offers **Show `assets` in File Manager** (or your configured asset folder name) whenever that folder exists next to the document.
+
+</details>
 
 <details>
 <summary>Previous release: v1.6.1</summary>

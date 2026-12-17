@@ -11,13 +11,13 @@
     <a href="#主な機能">主な機能</a> ・
     <a href="#動作環境">動作環境</a> ・
     <a href="#ビルド">ビルド</a> ・
-    <a href="#v162-の更新内容">v1.6.2 の更新内容</a> ・
+    <a href="#v163-の更新内容">v1.6.3 の更新内容</a> ・
     <a href="#基本的な使い方">基本的な使い方</a> ・
     <a href="#ダウンロード">ダウンロード</a> ・
     <a href="#ライセンス">ライセンス</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-1.6.2-blue" alt="version" />
+    <img src="https://img.shields.io/badge/version-1.6.3-blue" alt="version" />
     <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-orange" alt="platform" />
     <img src="https://img.shields.io/badge/framework-Tauri%20v2-purple" alt="framework" />
@@ -39,7 +39,7 @@
 
 初回起動時は OS の言語設定を自動判定し、**8言語**（**English** / **日本語** / **简体中文** / **繁體中文** / **한국어** / **Español** / **Français** / **Deutsch**）の中から最適な UI とネイティブメニューバーで起動します。
 
-現在のバージョン: `v1.6.2`
+現在のバージョン: `v1.6.3`
 
 ## 主な機能
 
@@ -53,7 +53,7 @@
 - **AI チャット（タブ別スレッド）・Apple Foundation Models（Mac 版）・ツールバー AIカスタム＆サブメニュー・ドキュメント校正・適用前 Diff プレビュー**:
   - **Apple Foundation Models（Apple Intelligence オンデバイス、macOS 26+ 限定）** / **Codex CLI** / **Claude Code CLI** / **Gemini CLI** / **Antigravity CLI** / **OpenAI・Anthropic・Gemini API** / **Ollama** / **LM Studio** に対応し、モデル選択・**タブ別／共通チャットスレッド切替**・**会話履歴の `.md` ノート書き出し**・リアルタイム進捗表示と中断ボタン・フォルダ権限ピル・**選択範囲インライン編集（`⌘⇧E`）**・**ツールバー AIカスタムボタン＆長押し／右クリック サブメニュー**（最大 5 件の親ボタン＋各最大 10 件のサブメニューをアイコン・プロンプト・出力チェックボックス・個別ショートカット付きで登録可能、初期プリセット「**AI翻訳**」同梱）・**ドキュメント校正（ルール検査＋AIレビュー）** を備えています。
   - AI による「**本文を置換**」「**選択範囲を編集**」（適用前スナップショット自動保存オプション付き）および「**フォルダーへ書き込み**」の実行前に、行単位の **Diff プレビューモーダル** で変更内容を確認できます。
-- **プロジェクト別セッション復元・`.editorconfig` / `.onigiri.json`・ショートカット編集＆JSON バックアップ**: 作業フォルダーごとに開いていたタブ・未保存ドラフト・カーソル＆スクロール位置・折りたたみ状態・ブックマーク・言語固定・最近の履歴・ウィンドウ位置/サイズを保持・復元し、**`.editorconfig` / `.onigiri.json` の自動適用**、**全 112 コマンド＋AIカスタム（親ボタン＆サブメニュー）のショートカットカスタマイズ**（カテゴリ絞り込み・重複警告付き）、**設定・AI・スニペット・テンプレート・キーバインドの JSON バックアップ書き出し／復元**、さらに選択可能な **設定初期化＆キャッシュ削除** に対応しています。
+- **プロジェクト別セッション復元・`.editorconfig` / `.onigiri.json`・ショートカット編集・JSON バックアップ＆クラウド自動同期**: 作業フォルダーごとに開いていたタブ・未保存ドラフト・カーソル＆スクロール位置・折りたたみ状態・ブックマーク・言語固定・最近の履歴・ウィンドウ位置/サイズを保持・復元し、**`.editorconfig` / `.onigiri.json` の自動適用**、**全 112 コマンド＋AIカスタム（親ボタン＆サブメニュー）のショートカットカスタマイズ**（カテゴリ絞り込み・重複警告付き）、**設定・AI・スニペット・テンプレート・キーバインドの JSON バックアップ書き出し／復元**、**クラウドフォルダ経由の自動設定同期**（iCloud Drive / Dropbox / OneDrive / Google Drive / Nextcloud で macOS・Windows・Linux 間を自動同期）、さらに選択可能な **設定初期化＆キャッシュ削除** に対応しています。
 - **外部ファイル変更検知・自動リロード／競合バナー**: 外部ツールや AI CLI によるファイル変更・削除を監視し、未編集タブは自動反映、未保存編集がある場合は **ディスクから再読み込み** / **差分を比較** / **自分の編集を維持** の選択バナーを表示します。
 - **開発サーバー診断＆2パターンの Web ブラウザ連携（モノレポ同時起動・ポート指定・AIログ解析・QR／LAN共有対応）**:
   - Vite / Next.js / Astro / Nuxt / Laravel / WordPress / PHP / Django / FastAPI / Flask / Streamlit / Python バックエンド / Hugo / MkDocs / Docker Compose / モノレポ / 静的サイトを自動検出し、**モノレポ内の複数ターゲット同時起動**（例: `gui` と `engine` の並行稼働＆個別停止バッジ）、**対象フォルダー（Target）**・**起動スクリプト（Script）**・**ポート番号（Port）** の指定、および **`> Logs`** による稼働中ログ確認（コピー・クリア・エラー自動ハイライト・**ワンクリック AI 原因解析**）に対応しています。
@@ -100,6 +100,18 @@ npx tsc --noEmit && npm run build
 cargo test --manifest-path "src-tauri/Cargo.toml"
 ```
 
+## v1.6.3 の更新内容
+
+- **クラウドフォルダ経由の自動設定同期（クロス OS 対応）**:
+  - **iCloud Drive・Dropbox・OneDrive・Google Drive・Nextcloud** 等の同期フォルダを指定し、macOS・Windows・Linux 間でアプリ設定・AI プリセット・スニペット・テンプレート・ショートカットを自動同期できるようになりました。
+  - OS 別のクラウドフォルダ自動検出、アトミック書き込み、正規化ハッシュによるループ防止、デバウンス自動保存＋定期／フォーカス復帰時の自動取り込み、端末別フォルダパス保持、既存 `onigiri-editor-backup` JSON との完全互換、API キー既定除外に対応しています（**設定 → リセット・データ管理**）。
+- **PDF / 印刷の余白反映 ＆ 英語オンラインマニュアル対応**:
+  - macOS（`NSPrintInfo`）および Windows / Linux（トップレベル `@page` 出力）でページ設定の余白・用紙サイズ・向きが正しく反映されるよう修正しました。
+  - UI が日本語以外のときは英語版のオンラインマニュアル（`https://stayhomelab.net/en/help/onigiri-editor/`）を開くようにしました。
+
+<details>
+<summary>以前のリリース: v1.6.2</summary>
+
 ## v1.6.2 の更新内容
 
 - **プレビュー画面での直接編集体験を大幅強化（6項目）**:
@@ -111,6 +123,8 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
   - **スラッシュコマンド（`/`）＆ TSV/CSV 表データ自動テーブル変換**: 段落先頭で `/` を入力するとコマンドメニューが開き、Excel 等の TSV / CSV データをペーストすると自動で Markdown テーブルへ変換します。
 - **タブ右クリックメニューに `assets` フォルダ表示を追加**:
   - タブを右クリックした際、そのドキュメントと同じ階層に `assets`（または設定済みの画像保存先）フォルダが存在する場合は **「`assets` をファイルマネージャーで表示」** を選べるようになりました。
+
+</details>
 
 <details>
 <summary>以前のリリース: v1.6.1</summary>
