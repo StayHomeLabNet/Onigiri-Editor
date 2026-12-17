@@ -1,7 +1,7 @@
 <div align="center">
   <img src="../public/icon.png" alt="Onigiri Editor" width="84" height="84" />
   <h1>Onigiri Editor User Manual 🍙</h1>
-  <p><strong>AI-era cross-platform Markdown, code &amp; dev-preview desktop editor (v2.1.0)</strong></p>
+  <p><strong>AI-era cross-platform Markdown, code &amp; dev-preview desktop editor (v2.1.1)</strong></p>
   <p>
     <strong>English</strong> | <a href="README.ja.md">日本語</a> ・
     <a href="../README.md">Repository Home (README)</a>
@@ -263,7 +263,7 @@ When you open a project folder (`⌘⇧O` / `Ctrl+Shift+O`) or project file, Oni
 
 ## 9. AI Harness Mode, AI Chat, Inline Edit & Document Review
 
-### AI Harness Mode (`v2.0.0` – `v2.1.0`)
+### AI Harness Mode (`v2.0.0` – `v2.1.1`)
 
 - Switch between **Editor** and **AI Harness** from the TopBar switcher to work in a thread-centric, agentic workspace per project folder, or use the **AI Agent** tab directly inside the Editor's right Inspector (**Side-by-Side Dock**).
 - **Refined Header, Timeline & Keyboard Composer (`v2.1.0`)**:
@@ -272,6 +272,9 @@ When you open a project folder (`⌘⇧O` / `Ctrl+Shift+O`) or project file, Oni
 - **Streaming, Tools, Command Policy & MCP (`v2.1.0`)**:
   - Real-time SSE / NDJSON streaming for OpenAI / Compatible APIs, Ollama, Anthropic, and Gemini, plus desktop OS notifications when background threads complete or need approval.
   - Expanded read-only tools (`find_files`, `git_status`, `git_diff`, SSRF-guarded `web_fetch`), **Command Allowlist / Denylist** safety rules (`/policy`), and stdio **MCP (Model Context Protocol)** server integration (`/mcp`).
+- **Onigiri MCP Server (`v2.1.1`, Settings → AI & Browser)**:
+  - Turn the running Onigiri Editor into a local **MCP (Model Context Protocol)** server so external AI clients (**Claude Code**, **Codex**, **Claude Desktop**, **Cursor**, etc.) can read open tabs, unsaved buffers, document outlines, workspace search results, and Knowledge Graph notes—and optionally edit/save documents with automatic pre-edit snapshots.
+  - Supports **Streamable HTTP (`http://127.0.0.1:<port>/mcp`)** and **Stdio Bridge (`Onigiri Editor --mcp-server`)**, disabled by default (opt-in), bound to `127.0.0.1` only with origin validation, regeneratable Bearer token authentication, read-only default, one-click client config snippets, and a live access log.
 - **Permission Modes**: Choose **Plan (Read-only)**, **Approve Edits**, **Auto-Edit**, or **Full Access**; review proposed plans (`Execute This Plan`) and tool approval prompts (`Allow` / `Allow for Turn` / `Always allow prefix` / `Deny`).
 - **Snapshots, Rich Markdown Diff & Granular Rollback**: Inspect changed files per turn in the **Workbench** (**Unified** / **Hunks** per-block revert / **Rich MD** visual diff, plus **Preview** / **Files** / **Browser** tabs) and click **`Keep Changes`**, **`Revert This Turn`**, or per-file **`Revert`** anytime.
 
@@ -319,8 +322,8 @@ Click the top-right **Options / AI Chat** icon (robot icon) to open the right dr
   - **Syntax Colors**: 7 presets + 10 per-token color pickers.
   - **Keybindings**: Interactive shortcut editor for **112 built-in commands + dynamic AI Custom buttons and enabled submenus** with search filter, **category filter chips**, conflict detection, clear, individual reset, and Reset All (dynamically reflected in toolbar tooltips, submenu badges, and Command Palette).
   - **AI Custom**: Register up to 5 AI buttons on the Format Toolbar (24-icon selector, hover name, custom AI prompt, independent **Copy to clipboard** and **Replace document/selection** checkboxes, inline **Shortcut Key** assignment, optional **Long-Press / Right-Click Submenus** with up to 10 items per button, reordering, deletion, and reset to default **AI Translate** preset).
-  - **AI & Browser**: AI Folder Access, Built-in Browser toggle & **Home URL (Initial Page)**, External Live Preview toggle, port & LAN sharing (with QR code display), and **Allow LAN access to Project Dev Server** (`projectServerAllowLan`).
-  - **Reset & Data**: **Export / Import JSON Backup** (selectively save/restore App & Editor settings, AI config & presets with optional API key exclusion, Custom Snippets, Templates, and Keybindings with merge/replace), **Reset Settings to Defaults**, and **Clear User Data & Caches** (also clears the LRU in-memory image cache).
+  - **AI & Browser**: AI Folder Access, Built-in Browser toggle & **Home URL (Initial Page)**, External Live Preview toggle, port & LAN sharing (with QR code display), **Allow LAN access to Project Dev Server** (`projectServerAllowLan`), and **Onigiri MCP Server** (Start/Stop, Auto-Start on launch, Port, Read-Only / Write toggle, Bearer Token auth, one-click Claude Code / Stdio / HTTP setup snippets, and recent request log).
+  - **Reset & Data**: **Cloud Folder Auto Settings Sync** (auto-detects iCloud Drive, Dropbox, OneDrive, Google Drive, Nextcloud, etc. across macOS/Windows/Linux; atomic writes, hash-based loop prevention, debounced auto-push & periodic/focus pull, per-device folder path, API keys excluded by default, compatible with manual JSON backup), **Export / Import JSON Backup** (selectively save/restore App & Editor settings, AI config & presets with optional API key exclusion, Custom Snippets, Templates, and Keybindings with merge/replace), **Reset Settings to Defaults**, and **Clear User Data & Caches** (also clears the LRU in-memory image cache).
 
 ---
 
