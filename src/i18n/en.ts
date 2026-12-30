@@ -2,7 +2,7 @@ import type { Translations } from './types';
 
 export const en: Translations = {
   appName: 'Onigiri Editor',
-  versionLabel: 'v2.1.1',
+  versionLabel: 'v2.1.2',
   modes: {
     simple: 'Simple',
     basic: 'Basic',
