@@ -825,6 +825,13 @@ export const en: Translations = {
       securityNote: 'Binds strictly to 127.0.0.1 loopback only and blocks cross-origin browser requests.',
       desktopOnlyNote: 'Onigiri MCP Server is available in the desktop app only.',
     },
+    aiConnection: {
+      title: 'AI Provider Connection Settings',
+      desc: 'Configure API keys, Base URLs, custom CLI commands, CLI login/setup, and local AI servers (Ollama / LM Studio / Apple Foundation Models) here.',
+      openSettingsBtn: 'Open AI Connection Settings...',
+      chatHint: 'API keys, Base URLs, and CLI setup have been consolidated into Settings → AI & Browser.',
+      readyStatusNote: 'This provider is connected and ready to use.',
+    },
   },
   browser: {
     modePreview: 'Preview',

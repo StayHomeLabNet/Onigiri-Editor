@@ -8305,6 +8305,7 @@ export function App() {
             onJumpToLine={(ln) => handleGoToLine(ln)}
             onApplyReviewFix={handleApplyReviewFix}
             onOpenFullSettings={() => openSettingsModal('general')}
+            onOpenAiSettings={() => openSettingsModal('integrations')}
             onSendToHarness={(draft) => {
               if (draft) setHarnessInitialDraft(draft);
               handleSurfaceChange('harness');
@@ -8486,6 +8487,7 @@ export function App() {
         effectiveSettings={effectiveSettings}
         onSettingsChange={setSettings}
         aiConfig={aiConfig}
+        onAiConfigChange={setAiConfig}
         tabs={tabs}
         activeTab={activeTab}
         onSelectTab={setActiveTabId}

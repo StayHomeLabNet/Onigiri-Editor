@@ -825,6 +825,13 @@ export const ja: Translations = {
       securityNote: '127.0.0.1（ループバック）のみにバインドし、外部オリジンからのブラウザアクセスを遮断します。',
       desktopOnlyNote: 'Onigiri MCP サーバーはデスクトップアプリ版のみ利用できます。',
     },
+    aiConnection: {
+      title: 'AI プロバイダー接続設定',
+      desc: 'API キー、ベース URL、カスタム CLI コマンド、各種 CLI の導入・ログイン、ローカル AI（Ollama / LM Studio / Apple Foundation Models）の接続設定をここでまとめて管理します。',
+      openSettingsBtn: '設定画面で AI 接続を設定...',
+      chatHint: 'API キー・ベース URL・CLI セットアップなどの接続設定は「設定 → AI・ブラウザ」に集約されました。',
+      readyStatusNote: 'このプロバイダーは接続済みで利用可能です。',
+    },
   },
   browser: {
     modePreview: 'プレビュー',

@@ -104,6 +104,7 @@ export interface AppModalsProps {
   effectiveSettings: EditorSettings;
   onSettingsChange: React.Dispatch<React.SetStateAction<EditorSettings>>;
   aiConfig: AiProviderConfig;
+  onAiConfigChange: React.Dispatch<React.SetStateAction<AiProviderConfig>>;
   tabs: DocumentTab[];
   activeTab: DocumentTab;
   onSelectTab: (id: string) => void;
@@ -353,6 +354,7 @@ export const AppModals: React.FC<AppModalsProps> = (props) => {
           settings={settings}
           onSettingsChange={props.onSettingsChange}
           aiConfig={props.aiConfig}
+          onAiConfigChange={props.onAiConfigChange}
           externalPreviewUrl={props.externalPreviewUrl}
           externalPreviewLanUrls={props.externalPreviewLanUrls}
           onToggleExternalPreview={props.onToggleExternalPreview}

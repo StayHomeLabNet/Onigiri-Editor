@@ -114,6 +114,7 @@ interface InspectorDrawerProps {
   onJumpToLine?: (line: number) => void;
   onApplyReviewFix?: (finding: ReviewFinding) => void;
   onOpenFullSettings: () => void;
+  onOpenAiSettings?: () => void;
   onSendToHarness?: (draftText: string) => void;
   onOpenNovelStudio?: (tab?: NovelStudioTab) => void;
   harnessDockProps?: HarnessDockPanelProps;
@@ -163,6 +164,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onJumpToLine,
   onApplyReviewFix,
   onOpenFullSettings,
+  onOpenAiSettings,
   onSendToHarness,
   onOpenNovelStudio,
   harnessDockProps,
@@ -523,6 +525,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             pendingDraft={pendingChatDraft}
             onRequestDiffPreview={onRequestDiffPreview}
             onSendToHarness={onSendToHarness}
+            onOpenAiSettings={onOpenAiSettings}
           />
         )}
 

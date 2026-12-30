@@ -6,23 +6,18 @@ import {
   CornerDownLeft,
   Cpu,
   ExternalLink,
-  Eye,
-  EyeOff,
   FileInput,
   FilePenLine,
   FilePlus2,
   FolderCheck,
-  KeyRound,
   LifeBuoy,
   Loader2,
   MessageSquare,
-  Play,
   RefreshCw,
   RotateCcw,
   Send,
   Settings2,
   Square,
-  Terminal,
   Trash2,
   AlertCircle,
   BookmarkPlus,
@@ -30,7 +25,6 @@ import {
   Minimize2,
   X,
   Pin,
-  Zap,
 } from 'lucide-react';
 import type {
   AiCapabilities,
@@ -42,7 +36,6 @@ import type {
 } from '../types';
 import type { Translations } from '../i18n/types';
 import {
-  assistAiConnection,
   cancelAiChat,
   deleteWorkspaceFiles,
   detectAiCapabilities,
@@ -57,6 +50,19 @@ import {
   sendAiChat,
   writeWorkspaceFile,
 } from '../utils/platform';
+import {
+  APPLE_FM_MODELS,
+  CLOUD_API_MODELS,
+  CURATED_SUBSCRIPTION_MODELS,
+  DEFAULT_BASE_URLS,
+  DEFAULT_MODELS,
+  PROVIDER_LABELS,
+  computeProviderStatus,
+  getProviderProblemDescription,
+  getReadyAlternativeProviders,
+  isLocalModelProvider,
+  isSubscriptionCliProvider,
+} from '../utils/aiProviderHelpers';
 import { formatAiErrorHint } from '../utils/aiErrorHint';
 import { appendWorkspaceAiRule, loadWorkspaceAiRules } from '../utils/aiProjectRules';
 import {
@@ -175,6 +181,7 @@ interface AiChatPanelProps {
   pendingDraft?: { seq: number; text: string } | null;
   onRequestDiffPreview?: (req: DiffPreviewRequest) => void;
   onSendToHarness?: (draftText: string) => void;
+  onOpenAiSettings?: () => void;
 }
 
 interface WriteProposal {
@@ -197,98 +204,6 @@ function parseWriteProposals(text: string): WriteProposal[] {
     });
   }
   return proposals;
-}
-
-const DEFAULT_BASE_URLS: Partial<Record<AiProviderId, string>> = {
-  'openai-api': 'https://api.openai.com/v1',
-  'anthropic-api': 'https://api.anthropic.com',
-  ollama: 'http://127.0.0.1:11434',
-  lmstudio: 'http://127.0.0.1:1234/v1',
-  'openai-compat': 'http://127.0.0.1:8080/v1',
-};
-
-const DEFAULT_MODELS: Partial<Record<AiProviderId, string>> = {
-  'openai-api': 'gpt-4.1',
-  'anthropic-api': 'claude-sonnet-4-5',
-  'gemini-api': 'gemini-2.5-flash',
-  'apple-foundation-models': 'default',
-};
-
-const APPLE_FM_MODELS = ['default', 'permissive'] as const;
-
-const CURATED_SUBSCRIPTION_MODELS: Partial<Record<AiProviderId, string[]>> = {
-  'codex-cli': ['gpt-5.4', 'gpt-5.3-codex', 'gpt-5.2-codex', 'o4-mini', 'o3'],
-  'claude-cli': [
-    'sonnet',
-    'opus',
-    'haiku',
-    'claude-sonnet-4-5',
-    'claude-opus-4-1',
-    'claude-haiku-4-5',
-  ],
-  'gemini-cli': [
-    'auto',
-    'gemini-3.8-flash',
-    'gemini-3.5-flash',
-    'gemini-3.1-pro-preview',
-    'gemini-3-flash-preview',
-    'gemini-3.5-flash-lite',
-    'gemini-3.1-flash-lite',
-    'gemini-2.5-pro',
-  ],
-  'antigravity-cli': [
-    'gemini-4-hydrogen-high',
-    'gemini-4-hydrogen-medium',
-    'gemini-4-argon-high',
-    'gemini-4-argon-medium',
-    'gemini-3.8-flash-high',
-    'gemini-3.8-flash-medium',
-    'claude-opus-5-5-high',
-    'claude-sonnet-5-5-medium',
-    'gpt-oss-120b-medium',
-  ],
-};
-
-const CLOUD_API_MODELS: Partial<Record<AiProviderId, string[]>> = {
-  'openai-api': ['gpt-4.1', 'gpt-4.1-mini', 'o4-mini', 'gpt-4o'],
-  'anthropic-api': ['claude-sonnet-4-5', 'claude-opus-4-1', 'claude-haiku-4-5'],
-  'gemini-api': [
-    'gemini-2.5-flash',
-    'gemini-2.5-pro',
-    'gemini-3.1-pro-preview',
-    'gemini-3-flash-preview',
-    'gemini-2.5-flash-lite',
-  ],
-};
-
-const PROVIDER_LABELS: Record<AiProviderId, string> = {
-  'codex-cli': 'Codex CLI',
-  'claude-cli': 'Claude Code CLI',
-  'gemini-cli': 'Gemini CLI',
-  'antigravity-cli': 'Antigravity CLI',
-  'custom-cli': 'Custom CLI',
-  'openai-api': 'OpenAI API',
-  'anthropic-api': 'Anthropic API',
-  'gemini-api': 'Gemini API',
-  'apple-foundation-models': 'Apple Foundation Models',
-  ollama: 'Ollama',
-  lmstudio: 'LM Studio',
-  'openai-compat': 'OpenAI-Compat',
-};
-
-const API_KEY_URLS: Partial<Record<AiProviderId, string>> = {
-  'openai-api': 'https://platform.openai.com/api-keys',
-  'anthropic-api': 'https://console.anthropic.com/settings/keys',
-  'gemini-api': 'https://aistudio.google.com/apikey',
-};
-
-function isSubscriptionCliProvider(provider: AiProviderId): boolean {
-  return (
-    provider === 'codex-cli' ||
-    provider === 'claude-cli' ||
-    provider === 'gemini-cli' ||
-    provider === 'antigravity-cli'
-  );
 }
 
 function formatElapsed(secs: number): string {
@@ -334,20 +249,14 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
   pendingDraft,
   onRequestDiffPreview,
   onSendToHarness,
+  onOpenAiSettings,
 }) => {
   const [caps, setCaps] = useState<AiCapabilities | null>(null);
   const [detecting, setDetecting] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [showKey, setShowKey] = useState(false);
   const [localModels, setLocalModels] = useState<string[]>([]);
   const [subscriptionModels, setSubscriptionModels] = useState<string[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [customModelInputMode, setCustomModelInputMode] = useState(false);
-
-  const [assistBusy, setAssistBusy] = useState<string | null>(null);
-  const [assistFeedback, setAssistFeedback] = useState<{ ok: boolean; text: string } | null>(
-    null
-  );
   const [showSupportCard, setShowSupportCard] = useState(false);
   const [muteProjectRules, setMuteProjectRules] = useState(false);
   const [mutePinnedMemory, setMutePinnedMemory] = useState(false);
@@ -640,7 +549,6 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
   const handleProviderChange = (nextProvider: AiProviderId) => {
     const rememberedModel = config.models?.[nextProvider] ?? '';
     setCustomModelInputMode(false);
-    setAssistFeedback(null);
     onConfigChange({
       ...config,
       provider: nextProvider,
@@ -650,19 +558,10 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
         [config.provider]: config.model,
       },
     });
-    if (
-      (nextProvider === 'openai-api' ||
-        nextProvider === 'anthropic-api' ||
-        nextProvider === 'gemini-api') &&
-      !config.apiKeys[nextProvider]
-    ) {
-      setShowSettings(true);
-    }
   };
 
   const handleRefreshModels = async () => {
     setLoadingModels(true);
-    setAssistFeedback(null);
     try {
       if (isSubscriptionCliProvider(config.provider)) {
         const models = await listSubscriptionModels(config.provider);
@@ -729,193 +628,28 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
         availableModelOptions.length > 0 &&
         !availableModelOptions.includes(config.model.trim())));
 
-  const providerStatus = useMemo(() => {
-    if (!caps) return null;
-    switch (config.provider) {
-      case 'codex-cli':
-        if (!caps.codexCli) {
-          return { ok: false, reason: 'missing-cli' as const, text: t.aiChat.notFound };
-        }
-        if (!caps.codexLoggedIn) {
-          return { ok: false, reason: 'missing-auth' as const, text: t.aiChat.loginNeeded };
-        }
-        return { ok: true, reason: 'ok' as const, text: t.aiChat.detected };
-      case 'claude-cli':
-        if (!caps.claudeCli) {
-          return { ok: false, reason: 'missing-cli' as const, text: t.aiChat.notFound };
-        }
-        if (!caps.claudeLoggedIn) {
-          return { ok: false, reason: 'missing-auth' as const, text: t.aiChat.loginNeeded };
-        }
-        return { ok: true, reason: 'ok' as const, text: t.aiChat.detected };
-      case 'gemini-cli':
-        if (!caps.geminiCli) {
-          return { ok: false, reason: 'missing-cli' as const, text: t.aiChat.notFound };
-        }
-        if (!caps.geminiLoggedIn) {
-          return { ok: false, reason: 'missing-auth' as const, text: t.aiChat.loginNeeded };
-        }
-        return { ok: true, reason: 'ok' as const, text: t.aiChat.detected };
-      case 'antigravity-cli':
-        if (!caps.antigravityCli) {
-          return { ok: false, reason: 'missing-cli' as const, text: t.aiChat.notFound };
-        }
-        if (!caps.antigravityLoggedIn) {
-          return { ok: false, reason: 'missing-auth' as const, text: t.aiChat.loginNeeded };
-        }
-        return { ok: true, reason: 'ok' as const, text: t.aiChat.detected };
-      case 'apple-foundation-models': {
-        if (getHostOs() !== 'macos') {
-          return {
-            ok: false,
-            reason: 'apple-fm-unavailable' as const,
-            text: t.aiChat.appleFmUnavailable,
-          };
-        }
-        if (caps.appleFoundationModelsAvailable) {
-          return { ok: true, reason: 'ok' as const, text: t.aiChat.appleFmReady };
-        }
-        const status = caps.appleFoundationModelsStatus;
-        if (status === 'apple_intelligence_not_enabled') {
-          return {
-            ok: false,
-            reason: 'apple-fm-not-enabled' as const,
-            text: t.aiChat.appleFmUnavailable,
-          };
-        }
-        if (status === 'model_not_ready') {
-          return {
-            ok: false,
-            reason: 'apple-fm-model-not-ready' as const,
-            text: t.aiChat.appleFmUnavailable,
-          };
-        }
-        if (status === 'device_not_eligible') {
-          return {
-            ok: false,
-            reason: 'apple-fm-device-not-eligible' as const,
-            text: t.aiChat.appleFmUnavailable,
-          };
-        }
-        if (status === 'unsupported_os') {
-          return {
-            ok: false,
-            reason: 'apple-fm-unsupported-os' as const,
-            text: t.aiChat.appleFmUnavailable,
-          };
-        }
-        return {
-          ok: false,
-          reason: 'apple-fm-unavailable' as const,
-          text: t.aiChat.appleFmUnavailable,
-        };
-      }
-      case 'ollama':
-        if (!caps.ollamaRunning) {
-          return {
-            ok: false,
-            reason: caps.ollamaInstalled
-              ? ('ollama-not-running' as const)
-              : ('ollama-not-installed' as const),
-            text: t.aiChat.offline,
-          };
-        }
-        if (caps.ollamaModels.length === 0) {
-          return {
-            ok: false,
-            reason: 'ollama-no-models' as const,
-            text: `${t.aiChat.running} (0)`,
-          };
-        }
-        return {
-          ok: true,
-          reason: 'ok' as const,
-          text: `${t.aiChat.running} (${caps.ollamaModels.length})`,
-        };
-      case 'lmstudio':
-        if (!caps.lmstudioRunning) {
-          return { ok: false, reason: 'lmstudio-not-running' as const, text: t.aiChat.offline };
-        }
-        return {
-          ok: true,
-          reason: 'ok' as const,
-          text: `${t.aiChat.running} (${caps.lmstudioModels.length})`,
-        };
-      case 'openai-api':
-      case 'anthropic-api':
-      case 'gemini-api': {
-        const hasKey = Boolean(config.apiKeys[config.provider]?.trim());
-        return {
-          ok: hasKey,
-          reason: hasKey ? ('ok' as const) : ('missing-apikey' as const),
-          text: hasKey ? 'API Key OK' : 'API Key ?',
-        };
-      }
-      case 'custom-cli': {
-        const hasCmd = Boolean(config.customCliCmd.trim());
-        return {
-          ok: hasCmd,
-          reason: hasCmd ? ('ok' as const) : ('missing-custom-cli' as const),
-          text: hasCmd ? 'CLI OK' : t.aiChat.notFound,
-        };
-      }
-      case 'openai-compat':
-        return {
-          ok: localModels.length > 0 || Boolean(config.baseUrls['openai-compat']?.trim()),
-          reason: 'ok' as const,
-          text:
-            localModels.length > 0
-              ? `${t.aiChat.running} (${localModels.length})`
-              : 'OpenAI-Compat',
-        };
-      default:
-        return null;
-    }
-  }, [caps, config.provider, config.apiKeys, config.customCliCmd, config.baseUrls, localModels, t]);
+  const hostOs = getHostOs();
 
-  const readyAlternatives = useMemo(() => {
-    if (!caps) return [] as AiProviderId[];
-    const list: AiProviderId[] = [];
-    if (caps.codexCli && caps.codexLoggedIn) list.push('codex-cli');
-    if (caps.claudeCli && caps.claudeLoggedIn) list.push('claude-cli');
-    if (caps.geminiCli && caps.geminiLoggedIn) list.push('gemini-cli');
-    if (caps.antigravityCli && caps.antigravityLoggedIn) list.push('antigravity-cli');
-    if (getHostOs() === 'macos' && caps.appleFoundationModelsAvailable) {
-      list.push('apple-foundation-models');
-    }
-    if (caps.ollamaRunning && caps.ollamaModels.length > 0) list.push('ollama');
-    if (caps.lmstudioRunning && caps.lmstudioModels.length > 0) list.push('lmstudio');
-    if (config.apiKeys['openai-api']?.trim()) list.push('openai-api');
-    if (config.apiKeys['anthropic-api']?.trim()) list.push('anthropic-api');
-    if (config.apiKeys['gemini-api']?.trim()) list.push('gemini-api');
-    return list.filter((id) => id !== config.provider);
-  }, [caps, config.apiKeys, config.provider]);
+  const providerStatus = useMemo(
+    () =>
+      computeProviderStatus({
+        provider: config.provider,
+        caps,
+        config,
+        localModels,
+        hostOs,
+        aiChatLabels: t.aiChat,
+      }),
+    [caps, config, localModels, hostOs, t.aiChat]
+  );
 
-  const needsApiKey =
-    config.provider === 'openai-api' ||
-    config.provider === 'anthropic-api' ||
-    config.provider === 'gemini-api' ||
-    config.provider === 'openai-compat';
+  const readyAlternatives = useMemo(
+    () => getReadyAlternativeProviders({ caps, config, hostOs }),
+    [caps, config, hostOs]
+  );
 
-  const supportsBaseUrl =
-    config.provider === 'openai-api' ||
-    config.provider === 'anthropic-api' ||
-    config.provider === 'ollama' ||
-    config.provider === 'lmstudio' ||
-    config.provider === 'openai-compat';
-
-  const hasConnectionSettings =
-    config.provider === 'apple-foundation-models' ||
-    config.provider === 'custom-cli' ||
-    needsApiKey ||
-    supportsBaseUrl;
-
-  const isLocalModelProvider =
-    config.provider === 'ollama' ||
-    config.provider === 'lmstudio' ||
-    config.provider === 'openai-compat';
-
-  const canRefreshModels = isSubscriptionCliProvider(config.provider) || isLocalModelProvider;
+  const canRefreshModels =
+    isSubscriptionCliProvider(config.provider) || isLocalModelProvider(config.provider);
 
   const folderBadgeLabel = useMemo(() => {
     switch (aiFolderMode) {
@@ -929,95 +663,6 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
         return t.aiChat.folderBadgeDisabled;
     }
   }, [aiFolderMode, t]);
-
-  const handleAssistAction = async (
-    action: string,
-    target?: string,
-    copyFallbackCmd?: string
-  ) => {
-    setAssistBusy(target || action);
-    setAssistFeedback(null);
-    try {
-      const res = await assistAiConnection(action, target);
-      if (action === 'start-ollama') {
-        await runDetect();
-        setAssistFeedback({ ok: true, text: res });
-      } else if (action === 'run-terminal-setup') {
-        setAssistFeedback({ ok: true, text: `$ ${res}` });
-      } else {
-        setAssistFeedback({ ok: true, text: res });
-      }
-    } catch (err) {
-      if (copyFallbackCmd) {
-        try {
-          await navigator.clipboard.writeText(copyFallbackCmd);
-        } catch {
-          // ignore
-        }
-      }
-      setAssistFeedback({
-        ok: false,
-        text: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setAssistBusy(null);
-    }
-  };
-
-  const handleCopyCommand = async (cmd: string) => {
-    try {
-      await navigator.clipboard.writeText(cmd);
-      setAssistFeedback({ ok: true, text: `${t.aiChat.commandCopied}: ${cmd}` });
-    } catch {
-      setAssistFeedback({ ok: false, text: cmd });
-    }
-  };
-
-  const handleTestConnection = async () => {
-    setAssistBusy('test');
-    setAssistFeedback(null);
-    try {
-      if (isLocalModelProvider) {
-        const models = await listLocalModels(
-          config.provider,
-          config.baseUrls[config.provider] || DEFAULT_BASE_URLS[config.provider],
-          config.apiKeys[config.provider]
-        );
-        setLocalModels(models);
-        await runDetect();
-        setAssistFeedback({
-          ok: true,
-          text: `${t.aiChat.connectionOk} (${models.length})`,
-        });
-      } else {
-        const effectiveModel =
-          config.model.trim() || DEFAULT_MODELS[config.provider] || undefined;
-        const res = await sendAiChat({
-          provider: config.provider,
-          model: effectiveModel,
-          apiKey: config.apiKeys[config.provider],
-          baseUrl: config.baseUrls[config.provider] || DEFAULT_BASE_URLS[config.provider],
-          customCliCmd: config.customCliCmd,
-          systemPrompt: 'Reply concisely with OK.',
-          messages: [{ role: 'user', content: 'OK' }],
-          workspaceDir: null,
-          allowWorkspaceWrite: false,
-        });
-        await runDetect();
-        setAssistFeedback({
-          ok: true,
-          text: `${t.aiChat.connectionOk} (${res.modelUsed})`,
-        });
-      }
-    } catch (err) {
-      setAssistFeedback({
-        ok: false,
-        text: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setAssistBusy(null);
-    }
-  };
 
   const [summaryRevision, setSummaryRevision] = useState(0);
   const activeThreadSummary = useMemo(() => {
@@ -1489,92 +1134,19 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
     }
   };
 
-  const hostOs = getHostOs();
-
-  const setupInfo = useMemo(() => {
-    switch (config.provider) {
-      case 'codex-cli':
-        return {
-          installKey: 'codex-install',
-          loginKey: 'codex-login',
-          installCmd: 'npm install -g @openai/codex && codex login',
-          loginCmd: 'codex login',
-        };
-      case 'claude-cli':
-        return {
-          installKey: 'claude-install',
-          loginKey: 'claude-login',
-          installCmd: 'npm install -g @anthropic-ai/claude-code && claude',
-          loginCmd: 'claude',
-        };
-      case 'gemini-cli':
-        return {
-          installKey: 'gemini-install',
-          loginKey: 'gemini-login',
-          installCmd: 'npm install -g @google/gemini-cli && gemini',
-          loginCmd: 'gemini',
-        };
-      case 'antigravity-cli':
-        return {
-          installKey: 'antigravity-install',
-          loginKey: 'antigravity-login',
-          installCmd:
-            hostOs === 'windows'
-              ? 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://antigravity.google/cli/install.ps1 | iex"'
-              : 'curl -fsSL https://antigravity.google/cli/install.sh | bash && agy',
-          loginCmd: 'agy',
-        };
-      default:
-        return null;
-    }
-  }, [config.provider, hostOs]);
-
-  const ollamaInstallCmd =
-    hostOs === 'windows'
-      ? 'winget install Ollama.Ollama'
-      : hostOs === 'linux'
-        ? 'curl -fsSL https://ollama.com/install.sh | sh'
-        : 'brew install ollama';
-
   const shouldRenderSupportCard =
     Boolean(caps && providerStatus && !providerStatus.ok) || showSupportCard;
 
   const renderConnectionSupportCard = () => {
     if (!providerStatus) return null;
-    const reason = providerStatus.reason;
-
-    let problemText = '';
-    if (reason === 'missing-cli') {
-      if (config.provider === 'codex-cli') problemText = t.aiChat.missingCliCodex;
-      else if (config.provider === 'claude-cli') problemText = t.aiChat.missingCliClaude;
-      else if (config.provider === 'gemini-cli') problemText = t.aiChat.missingCliGemini;
-      else if (config.provider === 'antigravity-cli') problemText = t.aiChat.missingCliAntigravity;
-      else problemText = t.aiChat.notInstalledCli;
-    } else if (reason === 'missing-auth') problemText = t.aiChat.notLoggedInCli;
-    else if (reason === 'ollama-not-running') problemText = t.aiChat.ollamaNotRunningDesc;
-    else if (reason === 'ollama-no-models') problemText = t.aiChat.ollamaNoModelsDesc;
-    else if (reason === 'ollama-not-installed') problemText = t.aiChat.ollamaNotInstalledDesc;
-    else if (reason === 'lmstudio-not-running') problemText = t.aiChat.lmstudioNotRunningDesc;
-    else if (reason === 'apple-fm-not-enabled') problemText = t.aiChat.appleFmNotEnabledDesc;
-    else if (reason === 'apple-fm-model-not-ready') problemText = t.aiChat.appleFmModelNotReadyDesc;
-    else if (reason === 'apple-fm-device-not-eligible')
-      problemText = t.aiChat.appleFmDeviceNotEligibleDesc;
-    else if (reason === 'apple-fm-unsupported-os') problemText = t.aiChat.appleFmUnsupportedOsDesc;
-    else if (reason === 'apple-fm-unavailable') problemText = t.aiChat.appleFmUnavailableDesc;
-    else if (reason === 'missing-apikey') problemText = t.aiChat.apiKeyMissingDesc;
-    else if (reason === 'missing-custom-cli') problemText = t.aiChat.customCliMissingDesc;
-    else problemText = `${PROVIDER_LABELS[config.provider]} (${providerStatus.text})`;
-
-    const authHint =
-      config.provider === 'codex-cli'
-        ? t.aiChat.authHintCodex
-        : config.provider === 'claude-cli'
-          ? t.aiChat.authHintClaude
-          : config.provider === 'gemini-cli'
-            ? t.aiChat.authHintGemini
-            : config.provider === 'antigravity-cli'
-              ? t.aiChat.authHintAntigravity
-              : null;
+    const problemText = providerStatus.ok
+      ? t.settingsModal.aiConnection.readyStatusNote
+      : getProviderProblemDescription(
+          config.provider,
+          providerStatus.reason,
+          providerStatus.text,
+          t.aiChat
+        );
 
     return (
       <div className="ai-connect-card">
@@ -1595,329 +1167,34 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
         </div>
 
         <p className="ai-connect-desc">{problemText}</p>
+        <p className="ai-hint-text" style={{ margin: '0 0 8px' }}>
+          {t.settingsModal.aiConnection.chatHint}
+        </p>
 
-        {/* Action buttons for the currently selected provider */}
-        <div className="ai-connect-actions">
-          {reason === 'missing-cli' && setupInfo && (
-            <>
-              <code className="ai-connect-cmd">{setupInfo.installCmd}</code>
-              {config.provider !== 'antigravity-cli' && caps && caps.nodeInstalled === false && (
-                <div className="ai-node-prereq-box">
-                  <AlertCircle size={12} />
-                  <span>{t.aiChat.nodeRequiredHint}</span>
-                </div>
-              )}
-              <div className="ai-connect-btn-row">
-                <button
-                  type="button"
-                  className="mini-pill-btn is-active"
-                  disabled={Boolean(assistBusy)}
-                  onClick={() =>
-                    handleAssistAction(
-                      'run-terminal-setup',
-                      setupInfo.installKey,
-                      setupInfo.installCmd
-                    )
-                  }
-                >
-                  <Terminal size={11} />
-                  <span>{t.aiChat.openTerminalSetupBtn}</span>
-                </button>
-                {config.provider !== 'antigravity-cli' && caps && caps.nodeInstalled === false && (
-                  <button
-                    type="button"
-                    className="mini-pill-btn"
-                    onClick={() => handleAssistAction('open-url', 'https://nodejs.org/')}
-                  >
-                    <ExternalLink size={11} />
-                    <span>{t.aiChat.downloadNodeBtn}</span>
-                  </button>
-                )}
-                {config.provider === 'antigravity-cli' && caps?.antigravityApp && (
-                  <button
-                    type="button"
-                    className="mini-pill-btn"
-                    disabled={Boolean(assistBusy)}
-                    onClick={() => handleAssistAction('open-antigravity')}
-                  >
-                    <Play size={11} />
-                    <span>{hostOs === 'macos' ? 'Antigravity.app' : 'Antigravity'}</span>
-                  </button>
-                )}
-                {config.provider === 'antigravity-cli' && (
-                  <button
-                    type="button"
-                    className="mini-pill-btn"
-                    onClick={() => handleAssistAction('open-url', 'https://antigravity.google/download')}
-                  >
-                    <ExternalLink size={11} />
-                    <span>antigravity.google</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="mini-pill-btn"
-                  onClick={() => handleCopyCommand(setupInfo.installCmd)}
-                >
-                  <ClipboardCopy size={11} />
-                  <span>{t.aiChat.copyCommandBtn}</span>
-                </button>
-              </div>
-            </>
-          )}
-
-          {reason === 'missing-auth' && setupInfo && (
-            <>
-              {authHint && (
-                <div className="platform-hint-note">
-                  <span>{authHint}</span>
-                </div>
-              )}
-              <div className="ai-connect-btn-row">
-                <button
-                  type="button"
-                  className="mini-pill-btn is-active"
-                  disabled={Boolean(assistBusy)}
-                  onClick={() =>
-                    handleAssistAction('run-terminal-setup', setupInfo.loginKey, setupInfo.loginCmd)
-                  }
-                >
-                  <Terminal size={11} />
-                  <span>{t.aiChat.openTerminalLoginBtn}</span>
-                </button>
-                <button
-                  type="button"
-                  className="mini-pill-btn"
-                  onClick={() => handleCopyCommand(setupInfo.loginCmd)}
-                >
-                  <ClipboardCopy size={11} />
-                  <span>{setupInfo.loginCmd}</span>
-                </button>
-              </div>
-            </>
-          )}
-
-          {reason === 'ollama-not-running' && (
-            <div className="ai-connect-btn-row">
-              <button
-                type="button"
-                className="mini-pill-btn is-active"
-                disabled={Boolean(assistBusy)}
-                onClick={() => handleAssistAction('start-ollama')}
-              >
-                {assistBusy === 'start-ollama' ? (
-                  <Loader2 size={11} className="spin" />
-                ) : (
-                  <Play size={11} />
-                )}
-                <span>
-                  {assistBusy === 'start-ollama'
-                    ? t.aiChat.startingOllama
-                    : t.aiChat.startOllamaBtn}
-                </span>
-              </button>
-            </div>
-          )}
-
-          {reason === 'ollama-no-models' && (
-            <>
-              <div className="platform-hint-note">
-                <span>{t.aiChat.ollamaNoModelsHint}</span>
-              </div>
-              <div className="ai-connect-btn-row">
-                <button
-                  type="button"
-                  className="mini-pill-btn is-active"
-                  disabled={Boolean(assistBusy)}
-                  onClick={() =>
-                    handleAssistAction(
-                      'run-terminal-setup',
-                      'ollama-pull-llama3.2',
-                      'ollama pull llama3.2'
-                    )
-                  }
-                >
-                  <Terminal size={11} />
-                  <span>{t.aiChat.pullLlamaBtn}</span>
-                </button>
-                <button
-                  type="button"
-                  className="mini-pill-btn"
-                  disabled={Boolean(assistBusy)}
-                  onClick={() =>
-                    handleAssistAction(
-                      'run-terminal-setup',
-                      'ollama-pull-qwen2.5',
-                      'ollama pull qwen2.5:7b'
-                    )
-                  }
-                >
-                  <Terminal size={11} />
-                  <span>{t.aiChat.pullQwenBtn}</span>
-                </button>
-              </div>
-            </>
-          )}
-
-          {reason === 'ollama-not-installed' && (
-            <div className="ai-connect-btn-row">
-              <button
-                type="button"
-                className="mini-pill-btn is-active"
-                onClick={() => handleAssistAction('open-url', 'https://ollama.com/download')}
-              >
-                <ExternalLink size={11} />
-                <span>{t.aiChat.downloadOllamaBtn}</span>
-              </button>
-              <button
-                type="button"
-                className="mini-pill-btn"
-                onClick={() => handleCopyCommand(ollamaInstallCmd)}
-              >
-                <ClipboardCopy size={11} />
-                <span>{ollamaInstallCmd}</span>
-              </button>
-            </div>
-          )}
-
-          {reason === 'lmstudio-not-running' && (
-            <>
-              <div className="platform-hint-note">
-                <span>{t.aiChat.lmstudioServerSteps}</span>
-              </div>
-              <div className="ai-connect-btn-row">
-                {caps?.lmstudioInstalled ? (
-                  <button
-                    type="button"
-                    className="mini-pill-btn is-active"
-                    disabled={Boolean(assistBusy)}
-                    onClick={() => handleAssistAction('open-lmstudio')}
-                  >
-                    <Play size={11} />
-                    <span>{t.aiChat.openLmStudioBtn}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="mini-pill-btn is-active"
-                    onClick={() => handleAssistAction('open-url', 'https://lmstudio.ai/')}
-                  >
-                    <ExternalLink size={11} />
-                    <span>LM Studio</span>
-                  </button>
-                )}
-              </div>
-            </>
-          )}
-
-          {(reason === 'apple-fm-not-enabled' || reason === 'apple-fm-model-not-ready') && (
-            <div className="ai-connect-btn-row">
-              <button
-                type="button"
-                className="mini-pill-btn is-active"
-                disabled={Boolean(assistBusy)}
-                onClick={() => handleAssistAction('open-apple-intelligence-settings')}
-              >
-                <Settings2 size={11} />
-                <span>{t.aiChat.appleFmOpenSettingsBtn}</span>
-              </button>
-            </div>
-          )}
-
-          {config.provider === 'apple-foundation-models' && providerStatus.ok && (
-            <div className="platform-hint-note">
-              <span>{t.aiChat.appleFmContextHint}</span>
-            </div>
-          )}
-
-          {reason === 'missing-apikey' && (
-            <div className="ai-connect-inline-key">
-              <div className="ai-key-input-wrap">
-                <KeyRound size={12} />
-                <input
-                  type={showKey ? 'text' : 'password'}
-                  className="text-input"
-                  value={config.apiKeys[config.provider] || ''}
-                  onChange={(e) =>
-                    onConfigChange({
-                      ...config,
-                      apiKeys: {
-                        ...config.apiKeys,
-                        [config.provider]: e.target.value,
-                      },
-                    })
-                  }
-                  placeholder={t.aiChat.apiKeyPlaceholder}
-                />
-                <button
-                  type="button"
-                  className="icon-btn-sm"
-                  onClick={() => setShowKey((v) => !v)}
-                >
-                  {showKey ? <EyeOff size={12} /> : <Eye size={12} />}
-                </button>
-              </div>
-              {API_KEY_URLS[config.provider] && (
-                <button
-                  type="button"
-                  className="mini-pill-btn"
-                  onClick={() => handleAssistAction('open-url', API_KEY_URLS[config.provider])}
-                >
-                  <ExternalLink size={11} />
-                  <span>{t.aiChat.getApiKeyBtn}</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          <div className="ai-connect-btn-row">
+        <div className="ai-connect-btn-row">
+          {onOpenAiSettings && (
             <button
               type="button"
-              className="mini-pill-btn"
-              disabled={detecting}
-              onClick={runDetect}
+              className="mini-pill-btn is-active"
+              onClick={() => {
+                setShowSupportCard(false);
+                onOpenAiSettings();
+              }}
             >
-              <RefreshCw size={11} className={detecting ? 'spin' : ''} />
-              <span>{t.aiChat.detectRefresh}</span>
+              <Settings2 size={11} />
+              <span>{t.settingsModal.aiConnection.openSettingsBtn}</span>
             </button>
-            <button
-              type="button"
-              className="mini-pill-btn"
-              disabled={Boolean(assistBusy)}
-              onClick={handleTestConnection}
-            >
-              {assistBusy === 'test' ? (
-                <Loader2 size={11} className="spin" />
-              ) : (
-                <Zap size={11} />
-              )}
-              <span>
-                {assistBusy === 'test' ? t.aiChat.testingConnection : t.aiChat.testConnectionBtn}
-              </span>
-            </button>
-          </div>
+          )}
+          <button
+            type="button"
+            className="mini-pill-btn"
+            disabled={detecting}
+            onClick={runDetect}
+          >
+            <RefreshCw size={11} className={detecting ? 'spin' : ''} />
+            <span>{t.aiChat.detectRefresh}</span>
+          </button>
         </div>
-
-        {assistFeedback && (
-          <div className={`ai-connect-feedback ${assistFeedback.ok ? 'is-ok' : 'is-err'}`}>
-            {assistFeedback.text}
-          </div>
-        )}
-
-        {(reason === 'missing-cli' ||
-          reason === 'missing-auth' ||
-          reason === 'ollama-not-installed' ||
-          reason === 'ollama-no-models') && (
-          <div className="platform-hint-note">
-            <span>
-              {hostOs === 'windows'
-                ? t.aiChat.platformNoteWindows
-                : hostOs === 'linux'
-                  ? t.aiChat.platformNoteLinux
-                  : t.aiChat.platformNoteMacos}
-            </span>
-          </div>
-        )}
 
         {/* Quick switch to already-ready providers */}
         {readyAlternatives.length > 0 && (
@@ -1992,11 +1269,11 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
             </optgroup>
           </select>
 
-          {hasConnectionSettings && (
+          {onOpenAiSettings && (
             <button
               type="button"
-              className={`icon-btn-sm ${showSettings ? 'is-active' : ''}`}
-              onClick={() => setShowSettings((v) => !v)}
+              className="icon-btn-sm"
+              onClick={onOpenAiSettings}
               title={t.aiChat.configToggle}
             >
               <Settings2 size={14} />
@@ -2178,85 +1455,6 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
             </button>
           )}
         </div>
-
-        {showSettings && hasConnectionSettings && (
-          <div className="ai-settings-drawer">
-            {config.provider === 'apple-foundation-models' && (
-              <div className="platform-hint-note">
-                <span>{t.aiChat.appleFmContextHint}</span>
-              </div>
-            )}
-            {config.provider === 'custom-cli' && (
-              <div className="field-row">
-                <label>{t.aiChat.customCliLabel}</label>
-                <input
-                  type="text"
-                  className="text-input"
-                  value={config.customCliCmd}
-                  onChange={(e) =>
-                    onConfigChange({ ...config, customCliCmd: e.target.value })
-                  }
-                  placeholder="codex exec - || ollama run llama3.2"
-                />
-                <span className="ai-hint-text">{t.aiChat.customCliHint}</span>
-              </div>
-            )}
-
-            {needsApiKey && (
-              <div className="field-row">
-                <label>{t.aiChat.apiKeyLabel}</label>
-                <div className="ai-key-input-wrap">
-                  <input
-                    type={showKey ? 'text' : 'password'}
-                    className="text-input"
-                    value={config.apiKeys[config.provider] || ''}
-                    onChange={(e) =>
-                      onConfigChange({
-                        ...config,
-                        apiKeys: {
-                          ...config.apiKeys,
-                          [config.provider]: e.target.value,
-                        },
-                      })
-                    }
-                    placeholder={t.aiChat.apiKeyPlaceholder}
-                  />
-                  <button
-                    type="button"
-                    className="icon-btn-sm"
-                    onClick={() => setShowKey((v) => !v)}
-                  >
-                    {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {supportsBaseUrl && (
-              <div className="field-row">
-                <label>{t.aiChat.baseUrlLabel}</label>
-                <input
-                  type="text"
-                  className="text-input"
-                  value={
-                    config.baseUrls[config.provider] ??
-                    DEFAULT_BASE_URLS[config.provider] ??
-                    ''
-                  }
-                  onChange={(e) =>
-                    onConfigChange({
-                      ...config,
-                      baseUrls: {
-                        ...config.baseUrls,
-                        [config.provider]: e.target.value,
-                      },
-                    })
-                  }
-                />
-              </div>
-            )}
-          </div>
-        )}
 
         <div className="ai-context-row">
           <label className="check-row ai-doc-toggle">

@@ -68,6 +68,7 @@ interface SettingsModalProps {
   settings: EditorSettings;
   onSettingsChange: (next: EditorSettings) => void;
   aiConfig?: AiProviderConfig;
+  onAiConfigChange?: (next: AiProviderConfig) => void;
   externalPreviewUrl: string | null;
   externalPreviewLanUrls?: string[];
   onToggleExternalPreview: () => void;
@@ -115,6 +116,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
   onSettingsChange,
   aiConfig,
+  onAiConfigChange,
   externalPreviewUrl,
   externalPreviewLanUrls = [],
   onToggleExternalPreview,
@@ -163,7 +165,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }, []);
 
   useEffect(() => {
-    if (open && activeTab === 'aiCustom' && !aiCapabilities && isTauri()) {
+    if (
+      open &&
+      (activeTab === 'aiCustom' || activeTab === 'integrations') &&
+      !aiCapabilities &&
+      isTauri()
+    ) {
       void refreshAiCapabilities();
     }
   }, [open, activeTab, aiCapabilities, refreshAiCapabilities]);
@@ -408,6 +415,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 t={t}
                 settings={settings}
                 onSettingsChange={onSettingsChange}
+                aiConfig={aiConfig}
+                onAiConfigChange={onAiConfigChange}
+                aiCapabilities={aiCapabilities}
+                detectingAi={detectingAiModels}
+                onRefreshAiCapabilities={refreshAiCapabilities}
                 externalPreviewUrl={externalPreviewUrl}
                 externalPreviewLanUrls={externalPreviewLanUrls}
                 onToggleExternalPreview={onToggleExternalPreview}

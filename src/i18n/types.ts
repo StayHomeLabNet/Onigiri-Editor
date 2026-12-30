@@ -655,6 +655,13 @@ export interface Translations {
       securityNote: string;
       desktopOnlyNote: string;
     };
+    aiConnection: {
+      title: string;
+      desc: string;
+      openSettingsBtn: string;
+      chatHint: string;
+      readyStatusNote: string;
+    };
   };
   browser: {
     modePreview: string;
