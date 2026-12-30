@@ -3,7 +3,7 @@ import type { Translations } from './types';
 
 export const es: DeepPartial<Translations> = {
   appName: 'Onigiri Editor',
-  versionLabel: 'v1.6.3',
+  versionLabel: 'v1.6.4',
   modes: {
     simple: 'Simple',
     basic: 'Básico',
