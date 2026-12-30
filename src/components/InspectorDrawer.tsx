@@ -112,6 +112,7 @@ interface InspectorDrawerProps {
   onJumpToLine?: (line: number) => void;
   onApplyReviewFix?: (finding: ReviewFinding) => void;
   onOpenFullSettings: () => void;
+  onOpenAiSettings?: () => void;
   onOpenNovelStudio?: (tab?: NovelStudioTab) => void;
 }
 
@@ -159,6 +160,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onJumpToLine,
   onApplyReviewFix,
   onOpenFullSettings,
+  onOpenAiSettings,
   onOpenNovelStudio,
 }) => {
   const [snapLabel, setSnapLabel] = useState('');
@@ -509,6 +511,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             pendingDropFiles={pendingDropFiles}
             pendingDraft={pendingChatDraft}
             onRequestDiffPreview={onRequestDiffPreview}
+            onOpenAiSettings={onOpenAiSettings}
           />
         )}
 

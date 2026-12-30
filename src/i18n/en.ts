@@ -744,6 +744,13 @@ export const en: Translations = {
         crossOsNote: 'The folder path is stored locally per device, so you can use different cloud paths on macOS, Windows, and Linux.',
       },
     },
+    aiConnection: {
+      title: 'AI Provider Connection Settings',
+      desc: 'Configure API keys, Base URLs, custom CLI commands, CLI login/setup, and local AI servers (Ollama / LM Studio / Apple Foundation Models) here.',
+      openSettingsBtn: 'Open AI Connection Settings...',
+      chatHint: 'API keys, Base URLs, and CLI setup have been consolidated into Settings → AI & Browser.',
+      readyStatusNote: 'This provider is connected and ready to use.',
+    },
   },
   browser: {
     modePreview: 'Preview',

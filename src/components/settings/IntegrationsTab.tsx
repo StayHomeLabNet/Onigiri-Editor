@@ -1,14 +1,26 @@
 import React, { useState } from 'react';
 import { Copy, ExternalLink, Info, QrCode, Square } from 'lucide-react';
+import { AiConnectionSection } from './AiConnectionSection';
 import { QrCodeCard } from '../LanUrlList';
 import type { Translations } from '../../i18n/types';
-import type { AiFolderMode, EditorSettings, ProjectServerStatus } from '../../types';
+import type {
+  AiCapabilities,
+  AiFolderMode,
+  AiProviderConfig,
+  EditorSettings,
+  ProjectServerStatus,
+} from '../../types';
 import { getHostOs } from '../../utils/platform';
 
 interface IntegrationsTabProps {
   t: Translations;
   settings: EditorSettings;
   onSettingsChange: (next: EditorSettings) => void;
+  aiConfig?: AiProviderConfig;
+  onAiConfigChange?: (next: AiProviderConfig) => void;
+  aiCapabilities?: AiCapabilities | null;
+  detectingAi?: boolean;
+  onRefreshAiCapabilities?: () => Promise<void> | void;
   externalPreviewUrl: string | null;
   externalPreviewLanUrls: string[];
   onToggleExternalPreview: () => void;
@@ -20,6 +32,11 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
   t,
   settings,
   onSettingsChange,
+  aiConfig,
+  onAiConfigChange,
+  aiCapabilities = null,
+  detectingAi = false,
+  onRefreshAiCapabilities,
   externalPreviewUrl,
   externalPreviewLanUrls,
   onToggleExternalPreview,
@@ -30,6 +47,17 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 
   return (
     <div className="settings-section">
+      {aiConfig && onAiConfigChange && (
+        <AiConnectionSection
+          t={t}
+          aiConfig={aiConfig}
+          onAiConfigChange={onAiConfigChange}
+          aiCapabilities={aiCapabilities}
+          detectingAi={detectingAi}
+          onRefreshAiCapabilities={onRefreshAiCapabilities}
+        />
+      )}
+
       <div className="settings-card">
         <div className="field-row">
           <label>{t.inspector.settingsLabels.aiFolderMode}</label>

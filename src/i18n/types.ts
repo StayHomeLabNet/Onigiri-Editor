@@ -574,6 +574,13 @@ export interface Translations {
         crossOsNote: string;
       };
     };
+    aiConnection: {
+      title: string;
+      desc: string;
+      openSettingsBtn: string;
+      chatHint: string;
+      readyStatusNote: string;
+    };
   };
   browser: {
     modePreview: string;

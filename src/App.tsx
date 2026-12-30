@@ -8053,6 +8053,7 @@ export function App() {
             onJumpToLine={(ln) => handleGoToLine(ln)}
             onApplyReviewFix={handleApplyReviewFix}
             onOpenFullSettings={() => openSettingsModal('general')}
+            onOpenAiSettings={() => openSettingsModal('integrations')}
             onOpenNovelStudio={
               novelToolsEnabled
                 ? (tab = 'plot') => {
@@ -8162,6 +8163,7 @@ export function App() {
         effectiveSettings={effectiveSettings}
         onSettingsChange={setSettings}
         aiConfig={aiConfig}
+        onAiConfigChange={setAiConfig}
         tabs={tabs}
         activeTab={activeTab}
         onSelectTab={setActiveTabId}
