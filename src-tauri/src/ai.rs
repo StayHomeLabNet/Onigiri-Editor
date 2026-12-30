@@ -3140,6 +3140,12 @@ fn resolve_ai_keys_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     }
 }
 
+#[cfg(not(target_os = "windows"))]
+fn credential(app: &tauri::AppHandle) -> Result<keyring::Entry, String> {
+    keyring::Entry::new(&app.config().identifier, "ai-api-keys")
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn save_ai_api_keys(
     app: tauri::AppHandle,
@@ -3151,6 +3157,11 @@ pub fn save_ai_api_keys(
         .filter(|(_, v)| !v.trim().is_empty())
         .collect();
     if filtered.is_empty() {
+        #[cfg(not(target_os = "windows"))]
+        match credential(&app)?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => (),
+            Err(e) => return Err(e.to_string()),
+        }
         if path.exists() {
             let _ = std::fs::remove_file(&path);
         }
@@ -3195,23 +3206,10 @@ pub fn save_ai_api_keys(
 
     #[cfg(not(target_os = "windows"))]
     {
-        use std::io::Write;
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        let tmp_path = path.with_extension(format!("json.tmp.{}", std::process::id()));
-        {
-            let mut file = std::fs::OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .mode(0o600)
-                .open(&tmp_path)
-                .map_err(|e| format!("Failed to open AI keys file: {}", e))?;
-            file.write_all(json.as_bytes())
-                .map_err(|e| format!("Failed to write AI keys file: {}", e))?;
-            let _ = std::fs::set_permissions(&tmp_path, std::fs::Permissions::from_mode(0o600));
+        credential(&app)?.set_password(&json).map_err(|e| e.to_string())?;
+        if path.exists() {
+            std::fs::remove_file(path).map_err(|e| e.to_string())?;
         }
-        std::fs::rename(&tmp_path, &path)
-            .map_err(|e| format!("Failed to save AI keys file: {}", e))?;
         Ok(())
     }
 }
@@ -3219,6 +3217,12 @@ pub fn save_ai_api_keys(
 #[tauri::command]
 pub fn load_ai_api_keys(app: tauri::AppHandle) -> Result<HashMap<String, String>, String> {
     let path = resolve_ai_keys_path(&app)?;
+    #[cfg(not(target_os = "windows"))]
+    match credential(&app)?.get_password() {
+        Ok(raw) => return serde_json::from_str(&raw).map_err(|e| e.to_string()),
+        Err(keyring::Error::NoEntry) => (),
+        Err(e) => return Err(e.to_string()),
+    }
     if !path.is_file() {
         return Ok(HashMap::new());
     }
@@ -3246,8 +3250,10 @@ pub fn load_ai_api_keys(app: tauri::AppHandle) -> Result<HashMap<String, String>
 
     #[cfg(not(target_os = "windows"))]
     {
-        let raw = std::fs::read_to_string(&path).unwrap_or_default();
-        Ok(serde_json::from_str(&raw).unwrap_or_default())
+        let raw = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        let keys = serde_json::from_str::<HashMap<String, String>>(&raw).map_err(|e| e.to_string())?;
+        save_ai_api_keys(app, keys.clone())?;
+        Ok(keys)
     }
 }
 

@@ -36,7 +36,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="about-modal" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="modal-close-btn" onClick={onClose}>
+        <button type="button" className="modal-close-btn" aria-label={t.actions.close} onClick={onClose}>
           <X size={16} />
         </button>
 

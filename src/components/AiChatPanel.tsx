@@ -560,11 +560,14 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
     });
   };
 
+  const currentConfig = useRef(config);
+  currentConfig.current = config;
   const handleRefreshModels = async () => {
     setLoadingModels(true);
     try {
       if (isSubscriptionCliProvider(config.provider)) {
         const models = await listSubscriptionModels(config.provider);
+        if (config !== currentConfig.current) return;
         if (models.length > 0) {
           setSubscriptionModels(models);
         }
@@ -578,12 +581,14 @@ export const AiChatPanel: React.FC<AiChatPanelProps> = ({
           config.baseUrls[config.provider] || DEFAULT_BASE_URLS[config.provider],
           config.apiKeys[config.provider]
         );
+        if (config !== currentConfig.current) return;
         setLocalModels(models);
         if (models.length > 0 && !config.model) {
           updateModelChoice(models[0]);
         }
       }
     } catch {
+      if (config !== currentConfig.current) return;
       if (
         config.provider === 'ollama' ||
         config.provider === 'lmstudio' ||

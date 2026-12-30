@@ -327,11 +327,7 @@ export const DataTab: React.FC<DataTabProps> = ({
                 <label className="check-row" style={{ paddingLeft: 18 }}>
                   <input
                     type="checkbox"
-                    disabled={!settingsSync.config.includeAi}
-                    checked={settingsSync.config.excludeApiKeys}
-                    onChange={(e) =>
-                      settingsSync.updateConfig({ excludeApiKeys: e.target.checked })
-                    }
+                    disabled checked readOnly
                   />
                   <span>{t.settingsModal.dataManagement.backupExcludeApiKeys}</span>
                 </label>
@@ -635,6 +631,7 @@ export const DataTab: React.FC<DataTabProps> = ({
                       setBackupImportSel({
                         restoreAppAndEditor: summary.hasAppOrEditor,
                         restoreAi: summary.hasAi,
+                        restoreCredentials: false,
                         restoreSnippets: summary.snippetCount > 0,
                         restoreTemplates: summary.templateCount > 0,
                         restoreKeybindings: summary.keybindingCount > 0,
@@ -783,6 +780,13 @@ export const DataTab: React.FC<DataTabProps> = ({
                       </label>
                     )}
 
+                    {backupImportSel.restoreAi && loadedBackup.ai?.aiConfig && (
+                      <label className="check-row">
+                        <input type="checkbox" checked={!!backupImportSel.restoreCredentials}
+                          onChange={e => setBackupImportSel(prev => ({ ...prev, restoreCredentials: e.target.checked }))} />
+                        {t.aiChat.apiKeyLabel} / {t.aiChat.baseUrlLabel} / CLI
+                      </label>
+                    )}
                     <div className="settings-data-confirm-actions" style={{ marginTop: 8 }}>
                       <button
                         type="button"

@@ -624,6 +624,7 @@ export const InlineAiEditModal: React.FC<InlineAiEditModalProps> = ({
                     <button
                       type="button"
                       className="icon-btn"
+                      aria-label={`${isJa ? '上へ' : 'Move up'} ${preset.label}`}
                       disabled={idx === 0}
                       onClick={() => movePreset(idx, -1)}
                     >
@@ -632,6 +633,7 @@ export const InlineAiEditModal: React.FC<InlineAiEditModalProps> = ({
                     <button
                       type="button"
                       className="icon-btn"
+                      aria-label={`${isJa ? '下へ' : 'Move down'} ${preset.label}`}
                       disabled={idx === presets.length - 1}
                       onClick={() => movePreset(idx, 1)}
                     >
@@ -640,6 +642,7 @@ export const InlineAiEditModal: React.FC<InlineAiEditModalProps> = ({
                     <button
                       type="button"
                       className="icon-btn is-danger"
+                      aria-label={`${isJa ? '削除' : 'Delete'} ${preset.label}`}
                       onClick={() => deletePreset(preset.id)}
                     >
                       <Trash2 size={12} />

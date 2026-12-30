@@ -454,7 +454,7 @@ export const ja: Translations = {
     tabSyntax: '言語ハイライト',
     tabKeybindings: 'キーボード',
     tabAiCustom: 'AIカスタム',
-    tabIntegrations: 'AI・ブラウザ',
+    tabIntegrations: 'ブラウザ・連携',
     tabData: 'リセット・データ管理',
     localeLabel: '表示言語（メニューバー連動）',
     themeLabel: 'カラーテーマ',

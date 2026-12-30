@@ -11,7 +11,6 @@ import {
   Server,
   Square,
 } from 'lucide-react';
-import { AiConnectionSection } from './AiConnectionSection';
 import { QrCodeCard } from '../LanUrlList';
 import type { McpServerController } from '../../hooks/useMcpServerBridge';
 import type { Translations } from '../../i18n/types';
@@ -85,16 +84,7 @@ export const IntegrationsTab: React.FC<IntegrationsTabProps> = ({
 
   return (
     <div className="settings-section">
-      {aiConfig && onAiConfigChange && (
-        <AiConnectionSection
-          t={t}
-          aiConfig={aiConfig}
-          onAiConfigChange={onAiConfigChange}
-          aiCapabilities={aiCapabilities}
-          detectingAi={detectingAi}
-          onRefreshAiCapabilities={onRefreshAiCapabilities}
-        />
-      )}
+
 
       <div className="settings-card">
         <div className="field-row">

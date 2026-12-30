@@ -61,6 +61,9 @@ export const AiConnectionSection: React.FC<AiConnectionSectionProps> = ({
   onRefreshAiCapabilities,
 }) => {
   const hostOs = getHostOs();
+  const latest = React.useRef(aiConfig);
+  latest.current = aiConfig;
+  useEffect(() => { setShowKey(false); setAssistFeedback(null); }, [aiConfig.provider]);
   const [showKey, setShowKey] = useState(false);
   const [localModels, setLocalModels] = useState<string[]>([]);
   const [subscriptionModels, setSubscriptionModels] = useState<string[]>([]);
@@ -143,6 +146,7 @@ export const AiConnectionSection: React.FC<AiConnectionSectionProps> = ({
     try {
       if (isSubscriptionCliProvider(aiConfig.provider)) {
         const models = await listSubscriptionModels(aiConfig.provider);
+        if (latest.current !== aiConfig) return;
         if (models.length > 0) setSubscriptionModels(models);
       } else if (isLocalModelProvider(aiConfig.provider)) {
         const models = await listLocalModels(
@@ -150,12 +154,14 @@ export const AiConnectionSection: React.FC<AiConnectionSectionProps> = ({
           aiConfig.baseUrls[aiConfig.provider] || DEFAULT_BASE_URLS[aiConfig.provider],
           aiConfig.apiKeys[aiConfig.provider]
         );
+        if (latest.current !== aiConfig) return;
         setLocalModels(models);
         if (models.length > 0 && !aiConfig.model) {
           updateModelChoice(models[0]);
         }
       }
     } catch {
+      if (latest.current !== aiConfig) return;
       if (isLocalModelProvider(aiConfig.provider)) {
         setLocalModels([]);
       }
@@ -237,6 +243,7 @@ export const AiConnectionSection: React.FC<AiConnectionSectionProps> = ({
       const res = await assistAiConnection(action, target);
       if (action === 'start-ollama') {
         await onRefreshAiCapabilities?.();
+        if (latest.current !== aiConfig) return;
         setAssistFeedback({ ok: true, text: res });
       } else if (action === 'run-terminal-setup') {
         setAssistFeedback({ ok: true, text: `$ ${res}` });
@@ -279,8 +286,10 @@ export const AiConnectionSection: React.FC<AiConnectionSectionProps> = ({
           aiConfig.baseUrls[aiConfig.provider] || DEFAULT_BASE_URLS[aiConfig.provider],
           aiConfig.apiKeys[aiConfig.provider]
         );
+        if (latest.current !== aiConfig) return;
         setLocalModels(models);
         await onRefreshAiCapabilities?.();
+        if (latest.current !== aiConfig) return;
         setAssistFeedback({
           ok: true,
           text: `${t.aiChat.connectionOk} (${models.length})`,
@@ -300,6 +309,7 @@ export const AiConnectionSection: React.FC<AiConnectionSectionProps> = ({
           allowWorkspaceWrite: false,
         });
         await onRefreshAiCapabilities?.();
+        if (latest.current !== aiConfig) return;
         setAssistFeedback({
           ok: true,
           text: `${t.aiChat.connectionOk} (${res.modelUsed})`,
@@ -579,9 +589,13 @@ export const AiConnectionSection: React.FC<AiConnectionSectionProps> = ({
         {supportsBaseUrl && (
           <div className="field-row">
             <label>{t.aiChat.baseUrlLabel}</label>
+            {aiConfig.apiKeys[aiConfig.provider] && <small>{t.actions.close === '閉じる'
+              ? '接続先を変更するには、先にAPIキー欄を空にしてください。'
+              : 'Clear the API key before changing the endpoint.'}</small>}
             <input
               type="text"
               className="text-input"
+              readOnly={!!aiConfig.apiKeys[aiConfig.provider]}
               value={
                 aiConfig.baseUrls[aiConfig.provider] ?? DEFAULT_BASE_URLS[aiConfig.provider] ?? ''
               }

@@ -1525,22 +1525,14 @@ export async function listenGlobalHotkey(handler: () => void): Promise<() => voi
 
 export async function saveAiApiKeys(keys: Record<string, string>): Promise<void> {
   if (!isTauri()) return;
-  try {
-    const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('save_ai_api_keys', { keys });
-  } catch {
-    // ignore
-  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('save_ai_api_keys', { keys });
 }
 
 export async function loadAiApiKeys(): Promise<Record<string, string>> {
   if (!isTauri()) return {};
-  try {
-    const { invoke } = await import('@tauri-apps/api/core');
-    return await invoke<Record<string, string>>('load_ai_api_keys');
-  } catch {
-    return {};
-  }
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<Record<string, string>>('load_ai_api_keys');
 }
 
 export interface PtyDataEvent {

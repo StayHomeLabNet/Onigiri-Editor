@@ -453,6 +453,11 @@ export function useSettingsSync({
           trigger,
         });
 
+        if (decision === 'conflict') {
+          throw new Error(locale === 'ja'
+            ? '両方の設定が変更されています。自動同期を保留しました。「クラウドへ保存」または「クラウドから読込」で選択してください。'
+            : 'Both copies changed. Sync paused. Choose Save to cloud or Load from cloud.');
+        }
         if (decision === 'noop') {
           if (remoteRes.exists && remoteHash === local.contentHash && cfg.lastSyncedHash !== local.contentHash) {
             const nowIso = new Date().toISOString();
@@ -557,7 +562,7 @@ export function useSettingsSync({
         inFlightRef.current = false;
       }
     },
-    [deviceName, errorPrefix, notify, pulledToast, pushedToast]
+    [deviceName, errorPrefix, notify, pulledToast, pushedToast, locale]
   );
 
   // Refresh remote metadata whenever folderPath changes
@@ -569,6 +574,15 @@ export function useSettingsSync({
       setRemoteInfo(null);
     }
   }, [config.folderPath, config.fileName, refreshRemoteInfo]);
+
+  const [templateRevision, setTemplateRevision] = useState(0);
+  useEffect(() => {
+    const changed = () => {
+      if (!isApplyingRemoteRef.current && config.includeTemplates) setTemplateRevision(v => v + 1);
+    };
+    window.addEventListener('onigiri:templates-changed', changed);
+    return () => window.removeEventListener('onigiri:templates-changed', changed);
+  }, [config.includeTemplates]);
 
   // Debounced auto-push when local settings change
   useEffect(() => {
@@ -586,6 +600,7 @@ export function useSettingsSync({
     config.fileName,
     config.includeAppAndEditor,
     config.includeAi,
+    templateRevision,
     config.excludeApiKeys,
     config.includeSnippets,
     config.includeTemplates,

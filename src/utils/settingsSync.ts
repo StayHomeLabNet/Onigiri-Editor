@@ -179,6 +179,7 @@ export function buildSettingsSyncPayload(
   device: { deviceId: string; deviceName: string }
 ): { payload: OnigiriSettingsSyncPayload; contentHash: string; jsonText: string } {
   const base = buildSettingsBackupPayload(source, options);
+  protectSync(base);
   const contentHash = computeCanonicalSyncHash(base);
   const nowIso = base.exportedAt;
   const payload: OnigiriSettingsSyncPayload = {
@@ -197,16 +198,29 @@ export function buildSettingsSyncPayload(
   };
 }
 
+function protectSync(payload: OnigiriSettingsBackup) {
+  if (payload.ai) {
+    payload.ai.apiKeysExcluded = true;
+    const config = payload.ai.aiConfig;
+    if (config) {
+      delete config.apiKeys;
+      delete config.baseUrls;
+      delete config.customCliCmd;
+    }
+  }
+}
+
 export function parseSettingsSyncPayload(rawText: string): {
   payload: OnigiriSettingsSyncPayload;
   contentHash: string;
 } {
   const parsed = parseSettingsBackupJson(rawText) as OnigiriSettingsSyncPayload;
+  protectSync(parsed);
   const contentHash = computeCanonicalSyncHash(parsed);
   return { payload: parsed, contentHash };
 }
 
-export type AutoSyncDecision = 'noop' | 'pull' | 'push';
+export type AutoSyncDecision = 'noop' | 'pull' | 'push' | 'conflict';
 
 export interface SyncDecisionInput {
   localHash: string;
@@ -242,10 +256,10 @@ export function decideAutoSyncAction(input: SyncDecisionInput): AutoSyncDecision
     return 'noop';
   }
 
-  const remoteChangedSinceLastSync =
-    remoteHash !== lastSyncedHash &&
-    (lastSyncedMtimeMs === 0 || remoteMtimeMs > lastSyncedMtimeMs || remoteHash !== lastSyncedHash);
+  const remoteChangedSinceLastSync = remoteHash !== lastSyncedHash;
   const localChangedSinceLastSync = lastSyncedHash !== '' && localHash !== lastSyncedHash;
+  if (localChangedSinceLastSync && remoteChangedSinceLastSync) return 'conflict';
+  if (!lastSyncedHash) return 'pull';
 
   if (trigger === 'poll') {
     // Background poll only pulls when remote actually differs from last synced baseline.

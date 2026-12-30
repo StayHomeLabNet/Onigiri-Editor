@@ -264,7 +264,12 @@ export function useBackupAndReset({
 
       if (selection.restoreAi && backup.ai) {
         if (backup.ai.aiConfig) {
-          const importedAi = backup.ai.aiConfig;
+          const importedAi = { ...backup.ai.aiConfig };
+          if (!selection.restoreCredentials) {
+            delete importedAi.apiKeys;
+            delete importedAi.baseUrls;
+            delete importedAi.customCliCmd;
+          }
           const excludeKeys = Boolean(backup.ai.apiKeysExcluded);
           setAiConfig((prev) => {
             const nextProvider =
@@ -273,14 +278,18 @@ export function useBackupAndReset({
                   ? defaultAiConfig.provider
                   : prev.provider
                 : importedAi.provider ?? prev.provider;
+            const retained = { ...prev.apiKeys };
+            for (const key of Object.keys(importedAi.baseUrls || {}) as (keyof typeof retained)[]) {
+              if (importedAi.baseUrls?.[key] !== prev.baseUrls[key]) delete retained[key];
+            }
             return {
               ...defaultAiConfig,
               ...prev,
               ...importedAi,
               provider: nextProvider,
               apiKeys: excludeKeys
-                ? { ...prev.apiKeys }
-                : { ...prev.apiKeys, ...(importedAi.apiKeys || {}) },
+                ? retained
+                : { ...retained, ...(importedAi.apiKeys || {}) },
               baseUrls: { ...prev.baseUrls, ...(importedAi.baseUrls || {}) },
               models: { ...(prev.models || {}), ...(importedAi.models || {}) },
             };

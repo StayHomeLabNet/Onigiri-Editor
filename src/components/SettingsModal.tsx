@@ -1,3 +1,4 @@
+import { AiConnectionSection } from './settings/AiConnectionSection';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Database,
@@ -53,6 +54,7 @@ export type SettingsTab =
   | 'syntax'
   | 'keybindings'
   | 'aiCustom'
+  | 'aiConnection'
   | 'integrations'
   | 'data';
 
@@ -167,7 +169,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   useEffect(() => {
     if (
       open &&
-      (activeTab === 'aiCustom' || activeTab === 'integrations') &&
+      (activeTab === 'aiConnection' || activeTab === 'aiCustom' || activeTab === 'integrations') &&
       !aiCapabilities &&
       isTauri()
     ) {
@@ -258,24 +260,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, recordingCmdId, customKeybindings, onCustomKeybindingsChange, allKeybindingDefs]);
 
+  const dialog = React.useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    setQuery('');
+    dialog.current?.focus();
+    return () => previous?.focus();
+  }, [open]);
+  const matches = (words: string) => words.toLowerCase().includes(query.trim().toLowerCase());
   if (!open) return null;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="settings-modal" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label={t.settingsModal.title} tabIndex={-1} className="settings-modal" onKeyDown={event => {
+        if (event.key === "Escape" && !event.defaultPrevented) { event.stopPropagation(); onClose(); }
+        if (event.key !== "Tab") return;
+        const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex=\"0\"]")).filter(el => el.offsetParent && !el.matches(":disabled"));
+        if (event.shiftKey && (event.target === items[0] || event.target === dialog.current)) { event.preventDefault(); items.at(-1)?.focus(); }
+        if (!event.shiftKey && event.target === items.at(-1)) { event.preventDefault(); items[0]?.focus(); }
+      }} onClick={(e) => e.stopPropagation()}>
         <div className="settings-modal-header">
-          <h3>{t.settingsModal.title}</h3>
+          <h3>{t.settingsModal.title}</h3><small>{locale === 'ja' ? '変更は自動保存されます' : 'Changes are saved automatically'}</small>
           <button type="button" className="modal-close-btn" onClick={onClose} title={t.actions.close}>
             <X size={16} />
           </button>
         </div>
 
         <div className="settings-modal-body">
-          <nav className="settings-nav">
+          <nav className="settings-nav" style={{ overflowY: 'auto' }}>
+            <input type="search" aria-label={locale === 'ja' ? '設定を検索' : 'Search settings'} placeholder={locale === 'ja' ? '設定を検索' : 'Search settings'} value={query} onChange={e => setQuery(e.target.value)} style={{ width: '100%', flexShrink: 0 }} />
             <button
               type="button"
               className={`settings-nav-btn ${activeTab === 'general' ? 'is-active' : ''}`}
               onClick={() => setActiveTab('general')}
+              style={matches(t.settingsModal.tabGeneral + ' theme language テーマ 言語') ? undefined : {display:'none'}}
             >
               <Sliders size={14} />
               <span>{t.settingsModal.tabGeneral}</span>
@@ -284,6 +304,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               className={`settings-nav-btn ${activeTab === 'editor' ? 'is-active' : ''}`}
               onClick={() => setActiveTab('editor')}
+              style={matches(t.settingsModal.tabEditor + ' font save フォント 保存 印刷') ? undefined : {display:'none'}}
             >
               <FileEdit size={14} />
               <span>{t.settingsModal.tabEditor}</span>
@@ -292,6 +313,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               className={`settings-nav-btn ${activeTab === 'syntax' ? 'is-active' : ''}`}
               onClick={() => setActiveTab('syntax')}
+              style={matches(t.settingsModal.tabSyntax + ' highlight') ? undefined : {display:'none'}}
             >
               <Palette size={14} />
               <span>{t.settingsModal.tabSyntax}</span>
@@ -300,6 +322,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               className={`settings-nav-btn ${activeTab === 'keybindings' ? 'is-active' : ''}`}
               onClick={() => setActiveTab('keybindings')}
+              style={matches(t.settingsModal.tabKeybindings + ' shortcut キー') ? undefined : {display:'none'}}
             >
               <Keyboard size={14} />
               <span>{t.settingsModal.tabKeybindings}</span>
@@ -308,14 +331,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               className={`settings-nav-btn ${activeTab === 'aiCustom' ? 'is-active' : ''}`}
               onClick={() => setActiveTab('aiCustom')}
+              style={matches(t.settingsModal.tabAiCustom + ' AI') ? undefined : {display:'none'}}
             >
               <Wand2 size={14} />
               <span>{t.settingsModal.tabAiCustom}</span>
+            </button>
+            <button type="button" className={`settings-nav-btn ${activeTab === 'aiConnection' ? 'is-active' : ''}`} onClick={() => setActiveTab('aiConnection')} style={matches(t.settingsModal.aiConnection.title + ' API CLI Ollama モデル キー') ? undefined : {display:'none'}}>
+              <Sliders size={14}/><span>{locale === 'ja' ? 'AI接続' : 'AI connection'}</span>
             </button>
             <button
               type="button"
               className={`settings-nav-btn ${activeTab === 'integrations' ? 'is-active' : ''}`}
               onClick={() => setActiveTab('integrations')}
+              style={matches(t.settingsModal.tabIntegrations + ' browser ブラウザ MCP') ? undefined : {display:'none'}}
             >
               <Globe size={14} />
               <span>{t.settingsModal.tabIntegrations}</span>
@@ -324,6 +352,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="button"
               className={`settings-nav-btn ${activeTab === 'data' ? 'is-active' : ''}`}
               onClick={() => setActiveTab('data')}
+              style={matches(t.settingsModal.tabData + ' cloud backup sync 同期 クラウド バックアップ') ? undefined : {display:'none'}}
             >
               <Database size={14} />
               <span>{t.settingsModal.tabData}</span>
@@ -410,6 +439,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             )}
 
+            {activeTab === 'aiConnection' && aiConfig && onAiConfigChange && (
+              <div className="settings-section"><AiConnectionSection t={t} aiConfig={aiConfig} onAiConfigChange={onAiConfigChange} aiCapabilities={aiCapabilities} detectingAi={detectingAiModels} onRefreshAiCapabilities={refreshAiCapabilities} /></div>
+            )}
             {activeTab === 'integrations' && (
               <IntegrationsTab
                 t={t}
