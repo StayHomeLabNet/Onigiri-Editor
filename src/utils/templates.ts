@@ -354,6 +354,7 @@ export function saveCustomTemplates(templates: DocumentTemplate[]): void {
     } else {
       localStorage.setItem(CUSTOM_TEMPLATES_KEY, JSON.stringify(customOnly));
     }
+    window.dispatchEvent(new Event("onigiri:templates-changed"));
   } catch {
     // ignore storage errors
   }

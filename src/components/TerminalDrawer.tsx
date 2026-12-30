@@ -1710,7 +1710,7 @@ export const TerminalDrawer = forwardRef<TerminalDrawerHandle, TerminalDrawerPro
           >
             <ChevronDown size={13} />
           </button>
-          <button
+          <button aria-label={ja ? '検索を閉じる' : 'Close search'}
             type="button"
             className="icon-btn-sm"
             onClick={() => {

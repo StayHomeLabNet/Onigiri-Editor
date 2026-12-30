@@ -44,6 +44,22 @@ describe('cloud folder settings sync utilities', () => {
     expect(computeCanonicalSyncHash(base1)).not.toBe(computeCanonicalSyncHash(modified));
   });
 
+  it('keeps keys, endpoints and commands local even for old sync files', () => {
+    const { payload } = parseSettingsSyncPayload(JSON.stringify({
+      format: SETTINGS_BACKUP_FORMAT, version: 1, exportedAt: new Date().toISOString(),
+      ai: { apiKeysExcluded: false, aiConfig: { apiKeys: { a: 'secret' }, baseUrls: { a: 'other' }, customCliCmd: 'command', model: 'local' } },
+    }));
+    expect(payload.ai?.aiConfig).toEqual({ model: 'local' });
+    expect(payload.ai?.apiKeysExcluded).toBe(true);
+  });
+
+  it('pauses conflicting updates regardless of trigger', () => {
+    for (const trigger of ['poll', 'local-change', 'manual'] as const) {
+      expect(decideAutoSyncAction({ trigger, localHash: 'local', lastSyncedHash: 'base',
+        remoteExists: true, remoteHash: 'remote', remoteMtimeMs: 20, lastSyncedMtimeMs: 10 })).toBe('conflict');
+    }
+  });
+
   it('parseSettingsSyncPayload validates format and returns hash', () => {
     const raw = JSON.stringify({
       format: SETTINGS_BACKUP_FORMAT,

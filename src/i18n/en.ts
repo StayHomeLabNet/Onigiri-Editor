@@ -404,7 +404,7 @@ export const en: Translations = {
     tabSyntax: 'Syntax Colors',
     tabKeybindings: 'Keybindings',
     tabAiCustom: 'AI Custom',
-    tabIntegrations: 'AI & Browser',
+    tabIntegrations: 'Browser & integrations',
     tabData: 'Reset & Data',
     localeLabel: 'UI Language (syncs Menu Bar)',
     themeLabel: 'Color Theme',

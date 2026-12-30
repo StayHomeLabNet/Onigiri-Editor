@@ -670,6 +670,28 @@ fn read_text_file_with_encoding(
     decode_bytes_with_encoding(&bytes, encoding.as_deref())
 }
 
+fn atomic_save(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let (tmp, target) = stage_save(path, bytes)?;
+    tmp.persist(target).map_err(|e| e.error)?;
+    Ok(())
+}
+
+fn stage_save(path: &Path, bytes: &[u8]) -> std::io::Result<(tempfile::NamedTempFile, PathBuf)> {
+    use std::io::Write;
+    let target = if path.is_symlink() { path.canonicalize()? } else { path.to_owned() };
+    let dir = target.parent().unwrap_or(Path::new("."));
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    if let Ok(meta) = target.metadata() {
+        if !meta.is_file() || meta.permissions().readonly() {
+            return Err(std::io::ErrorKind::PermissionDenied.into());
+        }
+        tmp.as_file().set_permissions(meta.permissions())?;
+    }
+    tmp.write_all(bytes)?;
+    tmp.as_file().sync_all()?;
+    Ok((tmp, target))
+}
+
 #[tauri::command]
 fn write_text_file(
     path: String,
@@ -683,7 +705,7 @@ fn write_text_file(
         }
     }
     let bytes = encode_text_with_encoding(&content, encoding.as_deref())?;
-    fs::write(&path, bytes).map_err(|e| format!("Failed to write {}: {}", path, e))
+    atomic_save(Path::new(&path), &bytes).map_err(|e| format!("Failed to write {}: {}", path, e))
 }
 
 #[tauri::command]
@@ -1755,7 +1777,7 @@ fn write_workspace_file(
         }
     }
 
-    fs::write(&dest, content).map_err(|e| format!("Failed to write {}: {}", dest.display(), e))?;
+    atomic_save(&dest, content.as_bytes()).map_err(|e| format!("Failed to write {}: {}", dest.display(), e))?;
     Ok(dest.to_string_lossy().to_string())
 }
 
@@ -2133,6 +2155,7 @@ fn replace_in_workspace_impl(
         }
     }
 
+    let mut pending = Vec::new();
     let mut files_modified = 0usize;
     let mut replacements = 0usize;
     let mut modified_paths = Vec::new();
@@ -2196,11 +2219,36 @@ fn replace_in_workspace_impl(
             next_normalized
         };
         let encoded = encode_text_with_encoding(&next_with_eol, Some(&decoded.encoding))?;
-        fs::write(entry.path(), encoded)
-            .map_err(|e| format!("Failed to write {}: {}", entry.path().display(), e))?;
+        let (temp, target) = stage_save(entry.path(), &encoded)
+            .map_err(|e| format!("Failed to stage {}: {}", entry.path().display(), e))?;
+        let (backup, _) = stage_save(&target, &bytes).map_err(|e| e.to_string())?;
+        pending.push((temp, target, backup));
         files_modified += 1;
         replacements += count;
         modified_paths.push(entry.path().to_string_lossy().to_string());
+    }
+
+    let mut committed: Vec<(PathBuf, tempfile::NamedTempFile)> = Vec::new();
+    for (temp, target, backup) in pending {
+        let result = (|| -> std::io::Result<()> {
+            if fs::read(&target)? != fs::read(backup.path())? {
+                return Err(std::io::Error::other("File changed during replace"));
+            }
+            temp.persist(&target).map_err(|e| e.error)?;
+            Ok(())
+        })();
+        if let Err(e) = result {
+            let mut message = format!("Replace failed for {}: {}", target.display(), e);
+            for (path, original) in committed.into_iter().rev() {
+                if let Err(failure) = original.persist(&path) {
+                    let mut copy = failure.file;
+                    copy.disable_cleanup(true);
+                    message.push_str(&format!("; restore {} from {}", path.display(), copy.path().display()));
+                }
+            }
+            return Err(message);
+        }
+        committed.push((target, backup));
     }
 
     Ok(WorkspaceReplaceResult {
@@ -2687,7 +2735,7 @@ fn write_binary_file(path: String, data_base64: String) -> Result<(), String> {
                 .map_err(|e| format!("Failed to create parent folder: {}", e))?;
         }
     }
-    fs::write(&path, bytes).map_err(|e| format!("Failed to write {}: {}", path, e))
+    atomic_save(Path::new(&path), &bytes).map_err(|e| format!("Failed to write {}: {}", path, e))
 }
 
 fn delete_workspace_files_impl(
@@ -3585,6 +3633,22 @@ mod tests {
         let with_emoji = "おにぎり🍙";
         let err = encode_text_with_encoding(with_emoji, Some("shift_jis")).unwrap_err();
         assert!(err.contains("Shift_JIS"));
+    }
+
+    #[test]
+    fn atomic_save_preserves_original_on_read_only_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("document.md");
+        atomic_save(&path, b"original").unwrap();
+        let original = fs::metadata(&path).unwrap().permissions();
+        let mut locked = original.clone();
+        locked.set_readonly(true);
+        fs::set_permissions(&path, locked).unwrap();
+        assert!(atomic_save(&path, b"replacement").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"original");
+        fs::set_permissions(&path, original).unwrap();
+        atomic_save(&path, b"replacement").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"replacement");
     }
 
     #[test]

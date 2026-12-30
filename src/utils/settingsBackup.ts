@@ -46,6 +46,7 @@ export interface BackupExportOptions {
 export interface BackupImportSelection {
   restoreAppAndEditor: boolean;
   restoreAi: boolean;
+  restoreCredentials?: boolean;
   restoreSnippets: boolean;
   restoreTemplates: boolean;
   restoreKeybindings: boolean;

@@ -216,7 +216,7 @@ export const ImageModal: React.FC<ImageModalProps> = ({
             <ImageIcon size={16} />
             <span>{t.imageModal.title}</span>
           </div>
-          <button type="button" className="icon-btn-sm" onClick={onClose}>
+          <button type="button" className="icon-btn-sm" aria-label={t.actions.close} onClick={onClose}>
             <X size={15} />
           </button>
         </div>

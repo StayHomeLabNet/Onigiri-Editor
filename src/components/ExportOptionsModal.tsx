@@ -11,10 +11,22 @@ import type {
 } from '../types';
 import {
   DEFAULT_EXPORT_PAGE_SETTINGS,
+  resolveExportMarginsMm,
   formatMarginOptionLabel,
   formatPaperSizeOptionLabel,
   resolvePrintMeasurementUnit,
 } from '../utils/exportPresets';
+
+function NumberField({ value, onChange, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+  const [text, setText] = useState<string>();
+  return <input {...props} value={text ?? value}
+    onChange={event => setText(event.target.value)}
+    onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+    onBlur={event => {
+      if (text !== undefined && text.trim() && Number.isFinite(Number(text))) onChange?.(event);
+      setText(undefined);
+    }} />;
+}
 
 interface ExportOptionsModalProps {
   open: boolean;
@@ -43,6 +55,11 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
     ...DEFAULT_EXPORT_PAGE_SETTINGS,
     ...settings,
   });
+  const presetKey = 'onigiri.print.layout.v1';
+  const [preset, setPreset] = useState<Partial<ExportPageSettings> | null>(() => {
+    try { return JSON.parse(localStorage.getItem(presetKey) || 'null'); } catch { return null; }
+  });
+  const [linked, setLinked] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   useEffect(() => {
@@ -66,8 +83,17 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
 
   const marginDisplayValue = (valueMm: number) =>
     effectiveUnit === 'in' ? Math.round((valueMm / 25.4) * 100) / 100 : valueMm;
+  const [short, long] = { A4: [210, 297], Letter: [215.9, 279.4], B5: [176, 250] }[draft.paperSize] ?? [210, 297];
+  const [width, height] = draft.orientation === 'portrait' ? [short, long] : [long, short];
+  const margins = resolveExportMarginsMm(draft);
+  const limit = Math.floor((short - 10) / 2);
+  const invalid = draft.customMargins && (draft.marginLeft + draft.marginRight >= width || draft.marginTop + draft.marginBottom >= height);
   const updateMargin = (key: 'marginTop' | 'marginRight' | 'marginBottom' | 'marginLeft', value: number) => {
-    update(key, effectiveUnit === 'in' ? Math.round(value * 25.4 * 10) / 10 : value);
+    const mm = Math.min(limit, effectiveUnit === 'in' ? Math.round(value * 25.4 * 10) / 10 : value);
+    if (!linked) return update(key, mm);
+    const next = { ...draft, marginLeft: mm, marginRight: mm, marginTop: mm, marginBottom: mm };
+    setDraft(next);
+    onSaveSettings(next);
   };
 
   return (
@@ -175,39 +201,60 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             <ChevronDown size={14} className={showAdvanced ? 'is-rotated' : ''} />
           </button>
 
+          {invalid && <p role="alert">{ja ? '余白が用紙を超えています。余白を小さくしてください。' : 'Margins exceed paper size. Reduce margins.'}</p>}
           {showAdvanced && (
             <div className="export-opt-advanced">
+              <div style={{display:'flex', alignItems:'center', gap:10, flexWrap:'wrap'}}>
+                <svg width={width * 0.32} height={height * 0.32} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+                  <rect width={width} height={height} fill="white" stroke="#888" strokeWidth="4"/>
+                  {!invalid && <rect x={margins.left} y={margins.top} width={width-margins.left-margins.right} height={height-margins.top-margins.bottom} fill="#cee5f7" stroke="#33719c" strokeWidth="2"/>}
+                </svg>
+                <span>{ja ? '印刷可能領域' : 'Printable area'}<br/>{Math.max(0,width-margins.left-margins.right).toFixed(1)} × {Math.max(0,height-margins.top-margins.bottom).toFixed(1)} mm</span>
+                <button className="btn-secondary" type="button" onClick={() => {
+                  const { paperSize, orientation, margin, customMargins, marginLeft, marginRight, marginTop, marginBottom, contentScale, bodyFontSize, bodyLineHeight, contentMaxWidth } = draft;
+                  const layout = { paperSize, orientation, margin, customMargins, marginLeft, marginRight, marginTop, marginBottom, contentScale, bodyFontSize, bodyLineHeight, contentMaxWidth };
+                  localStorage.setItem(presetKey, JSON.stringify(layout));
+                  setPreset(layout);
+                }} disabled={invalid}>{ja ? 'レイアウトを保存' : 'Save layout'}</button>
+                <button className="btn-secondary" type="button" disabled={!preset} onClick={() => {
+                  const next = { ...draft, ...preset };
+                  setDraft(next);
+                  onSaveSettings(next);
+                }}>{ja ? '呼び出す' : 'Recall'}</button>
+              </div>
               <div className="export-opt-subtitle">
                 {ja ? '本文の表示' : 'Document appearance'}
               </div>
               <div className="export-opt-grid export-opt-grid-3">
                 <label className="export-opt-field">
                   <span>{ja ? '出力倍率' : 'Scale'} ({draft.contentScale}%)</span>
+                  <button type="button" onClick={() => update('contentScale', 100)}>100%</button>
                   <div className="export-opt-stepper">
                     <button type="button" aria-label={ja ? '倍率を下げる' : 'Decrease scale'} onClick={() => update('contentScale', Math.max(50, draft.contentScale - 5))}><Minus size={13} /></button>
-                    <input type="number" min={50} max={150} step={5} value={draft.contentScale} onChange={(e) => update('contentScale', Math.max(50, Math.min(150, Number(e.target.value) || 100)))} />
+                    <NumberField type="number" min={50} max={150} step={5} value={draft.contentScale} onChange={(e) => update('contentScale', Math.max(50, Math.min(150, Number(e.target.value) || 100)))} />
                     <button type="button" aria-label={ja ? '倍率を上げる' : 'Increase scale'} onClick={() => update('contentScale', Math.min(150, draft.contentScale + 5))}><Plus size={13} /></button>
                   </div>
                 </label>
                 <label className="export-opt-field">
                   <span>{ja ? '本文サイズ' : 'Body size'} (pt)</span>
-                  <input type="number" min={8} max={28} step={0.5} value={draft.bodyFontSize} onChange={(e) => update('bodyFontSize', Math.max(8, Math.min(28, Number(e.target.value) || 11)))} />
+                  <NumberField type="number" min={8} max={28} step={0.5} value={draft.bodyFontSize} onChange={(e) => update('bodyFontSize', Math.max(8, Math.min(28, Number(e.target.value) || 11)))} />
                 </label>
                 <label className="export-opt-field">
                   <span>{ja ? '行間' : 'Line height'}</span>
-                  <input type="number" min={1} max={3} step={0.05} value={draft.bodyLineHeight} onChange={(e) => update('bodyLineHeight', Math.max(1, Math.min(3, Number(e.target.value) || 1.65)))} />
+                  <NumberField type="number" min={1} max={3} step={0.05} value={draft.bodyLineHeight} onChange={(e) => update('bodyLineHeight', Math.max(1, Math.min(3, Number(e.target.value) || 1.65)))} />
                 </label>
               </div>
 
               <label className="export-opt-field">
                 <span>{ja ? '本文の最大幅（0 = 用紙幅いっぱい）' : 'Content max width (0 = full printable width)'} (px)</span>
-                <input type="number" min={0} max={1600} step={10} value={draft.contentMaxWidth} onChange={(e) => update('contentMaxWidth', Math.max(0, Math.min(1600, Number(e.target.value) || 0)))} />
+                <NumberField type="number" min={0} max={1600} step={10} value={draft.contentMaxWidth} onChange={(e) => update('contentMaxWidth', Math.max(0, Math.min(1600, Number(e.target.value) || 0)))} />
               </label>
 
               <label className="export-opt-checkbox">
                 <input type="checkbox" checked={draft.customMargins} onChange={(e) => update('customMargins', e.target.checked)} />
                 <span>{ja ? '上下左右の余白を個別に指定する' : 'Set top, right, bottom and left margins individually'}</span>
               </label>
+              {draft.customMargins && <label className="export-opt-checkbox"><input type="checkbox" checked={linked} onChange={e => setLinked(e.target.checked)} />{ja ? '次の入力を四辺に反映' : 'Apply next edits to all margins'}</label>}
               {draft.customMargins && (
                 <div className="export-opt-grid export-opt-grid-4">
                   {([
@@ -218,7 +265,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
                   ] as const).map(([key, label]) => (
                     <label className="export-opt-field" key={key}>
                       <span>{label} ({effectiveUnit})</span>
-                      <input type="number" min={0} max={100} step={effectiveUnit === 'in' ? 0.05 : 1} value={marginDisplayValue(draft[key])} onChange={(e) => updateMargin(key, Math.max(0, Math.min(100, Number(e.target.value) || 0)))} />
+                      <NumberField type="number" min={0} max={marginDisplayValue(limit)} step={effectiveUnit === 'in' ? 0.05 : 1} value={marginDisplayValue(draft[key])} onChange={(e) => updateMargin(key, Math.max(0, Math.min(100, Number(e.target.value) || 0)))} />
                     </label>
                   ))}
                 </div>
@@ -271,6 +318,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           <div style={{ flex: 1 }} />
           <button
             type="button"
+            disabled={invalid}
             className={initialMode === 'html' ? 'btn-primary' : 'btn-secondary'}
             onClick={() => {
               onClose();
@@ -282,6 +330,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           </button>
           <button
             type="button"
+            disabled={invalid}
             className={initialMode === 'pdf' ? 'btn-primary' : 'btn-secondary'}
             onClick={() => {
               onClose();

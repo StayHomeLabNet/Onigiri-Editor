@@ -1481,44 +1481,39 @@ export function App() {
     localStorage.setItem('onigiri-markdown.cleanOpts', JSON.stringify(cleanOptions));
   }, [cleanOptions]);
 
-  const aiKeysHydratedRef = useRef(false);
-
+  const [keysReady, setKeysReady] = useState(!isTauri());
+  const keyWrites = useRef(Promise.resolve());
+  const storedKeys = useRef('{}');
   useEffect(() => {
-    if (!isTauri()) {
-      aiKeysHydratedRef.current = true;
-      return;
-    }
+    if (!isTauri()) return;
     let cancelled = false;
-    void loadAiApiKeys().then((secureKeys) => {
+    void loadAiApiKeys().then((secure) => {
       if (cancelled) return;
-      aiKeysHydratedRef.current = true;
-      setAiConfig((prev) => {
-        const legacyKeys = prev.apiKeys || {};
-        const merged: Record<string, string> = { ...legacyKeys, ...secureKeys };
-        const hasLegacy = Object.values(legacyKeys).some((v) => typeof v === 'string' && v.trim());
-        if (hasLegacy) {
-          void saveAiApiKeys(merged);
-        }
-        return { ...prev, apiKeys: merged };
-      });
+      storedKeys.current = JSON.stringify(secure);
+      setAiConfig(prev => ({ ...prev, apiKeys: { ...secure, ...prev.apiKeys } }));
+      setKeysReady(true);
+    }).catch(() => {
+      if (!cancelled) notify(locale === 'ja' ? '資格情報を読み込めません。キーの保存を停止しました。' : 'Credential storage unavailable. Key saving paused.');
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
-    if (isTauri()) {
-      // Never persist plaintext API keys in localStorage on desktop; store in protected backend keystore
-      const sanitizedConfig: AiProviderConfig = { ...aiConfig, apiKeys: {} };
-      localStorage.setItem('onigiri-markdown.aiConfig', JSON.stringify(sanitizedConfig));
-      if (aiKeysHydratedRef.current) {
-        void saveAiApiKeys(aiConfig.apiKeys || {});
+    if (!keysReady) return;
+    const persist = () => localStorage.setItem('onigiri-markdown.aiConfig',
+      JSON.stringify({ ...aiConfig, apiKeys: {} }));
+    if (!isTauri()) { persist(); return; }
+    keyWrites.current = keyWrites.current.then(async () => {
+      const next = JSON.stringify(aiConfig.apiKeys);
+      if (next !== storedKeys.current) {
+        await saveAiApiKeys(aiConfig.apiKeys);
+        storedKeys.current = next;
       }
-    } else {
-      localStorage.setItem('onigiri-markdown.aiConfig', JSON.stringify(aiConfig));
-    }
-  }, [aiConfig]);
+      persist();
+    }).catch(() => {
+      notify(locale === 'ja' ? 'AI設定を保存できませんでした。' : 'Failed to save AI settings.');
+    });
+  }, [aiConfig, keysReady]);
 
   useEffect(() => {
     saveCustomSnippets(customSnippets);
@@ -2201,7 +2196,7 @@ export function App() {
           void refreshGitStatus(workspaceRootRef.current);
         }
       } catch {
-        // leave dirty if auto-save fails
+        notify(locale === 'ja' ? '自動保存に失敗しました。変更は未保存です。' : 'Auto-save failed. Changes are unsaved.')
       } finally {
         savingPathsRef.current.delete(targetPath);
       }
@@ -8053,7 +8048,7 @@ export function App() {
             onJumpToLine={(ln) => handleGoToLine(ln)}
             onApplyReviewFix={handleApplyReviewFix}
             onOpenFullSettings={() => openSettingsModal('general')}
-            onOpenAiSettings={() => openSettingsModal('integrations')}
+            onOpenAiSettings={() => openSettingsModal('aiConnection')}
             onOpenNovelStudio={
               novelToolsEnabled
                 ? (tab = 'plot') => {
