@@ -184,14 +184,24 @@ export const zhCN: DeepPartial<Translations> = {
     checkBtn: '检查更新',
   },
   sampleDocument: `---
-title: 欢迎使用 Onigiri Editor — AI 时代的混合编辑器
+title: 欢迎使用 Onigiri Editor v2.1.2 — AI 时代的混合编辑器
 author: Onigiri Editor Team
 tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 ---
 
-# 欢迎使用 Onigiri Editor 🍙
+# 欢迎使用 Onigiri Editor v2.1.2 🍙
 
-**Onigiri Editor** 将 **双向可视化 Markdown 编辑**、**AI 聊天与自定义工具栏按钮**、**PKM 与知识图谱**、**Git 源码管理**、**100+ 语言代码高亮** 以及 **开发服务器自动检测与内置 Web 浏览器预览** 融为一体。
+## 在本页试一试
+
+1. 在标准模式中选择分栏显示。在预览中把**星期五**改为星期一，观察左侧 Markdown 的变化。
+2. 添加一个标题，另存为新文件并重新打开。
+
+- 在设置的 AI 连接页测试连接，在聊天中切换服务商和模型。
+- 云同步不包含 API 密钥、服务地址或 CLI 命令。解决冲突前请备份两端的设置。
+- 在 PDF / 打印中调整四边页边距和缩放比例，保存布局以便复用。
+- 在 AI 智能体中使用 @selection 审阅选中文本。如需让外部客户端读取草稿，请在浏览器与集成设置中以只读模式启动 Onigiri MCP 服务器。
+
+[本版本手册（英文）](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.md)
 
 > [!TIP]
 > - **随时切换模式（\`⌘ + \\\` / \`Ctrl + \\\`）**：在 **简洁**（隐藏顶栏、保留格式栏的专注写作）、**标准**（双向分栏实时预览与 AI）和 **高级**（多标签、文件树、Git、集成终端）之间一键切换。
@@ -308,7 +318,7 @@ $$
 export function greetOnigiri(name: string): string {
   return \`Hello, \${name} 🍙\`;
 }
-console.log(greetOnigiri('Onigiri Editor'));
+console.log(greetOnigiri('Onigiri Editor v2.1.2'));
 \`\`\`
 `,
 };

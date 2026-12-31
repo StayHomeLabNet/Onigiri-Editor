@@ -184,14 +184,24 @@ export const es: DeepPartial<Translations> = {
     checkBtn: 'Buscar actualizaciones',
   },
   sampleDocument: `---
-title: Bienvenido a Onigiri Editor — Editor híbrido para la era de la IA
+title: Bienvenido a Onigiri Editor v2.1.2 — Editor híbrido para la era de la IA
 author: Onigiri Editor Team
 tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 ---
 
-# Bienvenido a Onigiri Editor 🍙
+# Bienvenido a Onigiri Editor v2.1.2 🍙
 
-**Onigiri Editor** reúne en un solo espacio multiplataforma **edición Markdown visual bidireccional**, **Chat IA y acciones personalizadas en la barra**, **PKM y Grafo de conocimiento**, **control de código Git**, **edición de código en más de 100 lenguajes** y **detección automática de servidor de desarrollo con navegador web integrado**.
+## Prueba en esta página
+
+1. En el modo estándar, elige la vista dividida. Cambia **viernes** por lunes en la vista previa y observa el Markdown a la izquierda.
+2. Añade un título, guarda una copia y vuelve a abrirla.
+
+- Prueba la conexión de IA en Ajustes. Puedes cambiar de proveedor y modelo en el chat.
+- Las claves API, las direcciones de los servidores y los comandos CLI quedan en cada dispositivo. Si hay un conflicto, guarda ambas configuraciones antes de resolverlo.
+- En PDF / Imprimir, ajusta los cuatro márgenes y la escala, y guarda el diseño para reutilizarlo.
+- Pide al agente de IA que revise @selection. Para que un cliente externo lea el borrador, inicia el servidor MCP de Onigiri en modo de solo lectura en los ajustes del navegador.
+
+[Manual de esta versión (inglés)](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.md)
 
 > [!TIP]
 > - **Cambia de modo en cualquier momento (\`⌘ + \\\` / \`Ctrl + \\\`)**: Alterna entre **Simple** (escritura sin distracciones con barra de formato), **Básico** (vista previa dividida bidireccional e IA) y **Avanzado** (múltiples pestañas, explorador de archivos, Git y terminal integrada).
@@ -308,7 +318,7 @@ $$
 export function greetOnigiri(name: string): string {
   return \`Hello, \${name} 🍙\`;
 }
-console.log(greetOnigiri('Onigiri Editor'));
+console.log(greetOnigiri('Onigiri Editor v2.1.2'));
 \`\`\`
 `,
 };

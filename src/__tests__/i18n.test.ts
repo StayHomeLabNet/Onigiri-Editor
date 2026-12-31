@@ -23,7 +23,11 @@ describe('i18n multi-language support', () => {
       expect(t.appName).toBeTruthy();
       expect(t.actions.save).toBeTruthy();
       expect(t.settingsModal.title).toBeTruthy();
-      expect(t.sampleDocument).toBeTruthy();
+      const welcome = t.sampleDocument;
+      expect(welcome.split('\n').find(line => line.startsWith('title: '))).toContain(t.versionLabel);
+      expect(welcome.split('\n').find(line => line.startsWith('# '))).toContain(t.versionLabel);
+      expect(welcome).toContain('/blob/main/doc/README');
+      expect(welcome.includes('MCP')).toBe(true);
     }
     expect(isSupportedLocale('pt')).toBe(false);
     expect(isSupportedLocale(null)).toBe(false);

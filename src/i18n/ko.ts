@@ -184,14 +184,24 @@ export const ko: DeepPartial<Translations> = {
     checkBtn: '업데이트 확인',
   },
   sampleDocument: `---
-title: Onigiri Editor에 오신 것을 환영합니다 — AI 시대의 하이브리드 편집기
+title: Onigiri Editor v2.1.2에 오신 것을 환영합니다 — AI 시대의 하이브리드 편집기
 author: Onigiri Editor Team
 tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 ---
 
-# Onigiri Editor에 오신 것을 환영합니다 🍙
+# Onigiri Editor v2.1.2에 오신 것을 환영합니다 🍙
 
-**Onigiri Editor**는 **양방향 시각적 Markdown 편집**, **AI 채팅 및 사용자 지정 도구 모음 버튼**, **PKM 및 지식 그래프**, **Git 소스 제어**, **100+ 언어 코드 하이라이트**, 그리고 **개발 서버 자동 감지 및 내장 웹 브라우저 미리보기**를 하나의 크로스 플랫폼 작업 공간에 통합한 편집기입니다.
+## 이 페이지에서 시작하기
+
+1. 기본 모드에서 분할 보기를 선택하세요. 미리보기에서 **금요일**을 월요일로 바꾸면 왼쪽 Markdown도 바뀝니다.
+2. 제목을 추가한 뒤 다른 이름으로 저장하고 다시 열어 보세요.
+
+- 설정의 AI 연결에서 연결을 테스트하고 채팅에서 제공업체와 모델을 바꿀 수 있습니다.
+- API 키, 서버 주소, CLI 명령은 동기화되지 않습니다. 충돌을 해결하기 전에 두 기기의 설정을 백업하세요.
+- PDF / 인쇄에서 네 방향의 여백과 배율을 조절하고 레이아웃을 저장하세요.
+- AI 에이전트에서 @selection으로 선택한 문장을 검토하세요. 외부 클라이언트가 초안을 읽게 하려면 브라우저 연동 설정에서 Onigiri MCP 서버를 읽기 전용으로 시작하세요.
+
+[이 버전의 설명서(영어)](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.md)
 
 > [!TIP]
 > - **모드 전환 (\`⌘ + \\\` / \`Ctrl + \\\`)**: **심플**(상단 바를 숨기고 서식 도구 모음에 집중), **기본**(양방향 실시간 분할 미리보기 및 AI), **고급**(다중 탭, 파일 탐색기, Git, 통합 터미널) 간에 언제든 전환할 수 있습니다.
@@ -308,7 +318,7 @@ $$
 export function greetOnigiri(name: string): string {
   return \`Hello, \${name} 🍙\`;
 }
-console.log(greetOnigiri('Onigiri Editor'));
+console.log(greetOnigiri('Onigiri Editor v2.1.2'));
 \`\`\`
 `,
 };

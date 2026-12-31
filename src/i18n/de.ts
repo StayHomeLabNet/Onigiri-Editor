@@ -184,14 +184,24 @@ export const de: DeepPartial<Translations> = {
     checkBtn: 'Nach Updates suchen',
   },
   sampleDocument: `---
-title: Willkommen bei Onigiri Editor — Hybrider Editor für das KI-Zeitalter
+title: Willkommen bei Onigiri Editor v2.1.2 — Hybrider Editor für das KI-Zeitalter
 author: Onigiri Editor Team
 tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 ---
 
-# Willkommen bei Onigiri Editor 🍙
+# Willkommen bei Onigiri Editor v2.1.2 🍙
 
-**Onigiri Editor** vereint in einem plattformübergreifenden Arbeitsbereich **bidirektionale visuelle Markdown-Bearbeitung**, **KI-Chat & benutzerdefinierte Aktionen**, **PKM & Wissensgraph**, **Git-Versionsverwaltung**, **Code-Bearbeitung in über 100 Sprachen** sowie **automatische Dev-Server-Erkennung mit integriertem Webbrowser**.
+## Gleich ausprobieren
+
+1. Wählen Sie im Standardmodus die geteilte Ansicht. Ändern Sie in der Vorschau **Freitag** in Montag und beobachten Sie den Markdown-Text links.
+2. Fügen Sie eine Überschrift hinzu, speichern Sie eine Kopie und öffnen Sie sie erneut.
+
+- Testen Sie die KI-Verbindung in den Einstellungen. Anbieter und Modell wechseln Sie im Chat.
+- API-Schlüssel, Serveradressen und CLI-Befehle bleiben lokal. Sichern Sie bei Konflikten zuerst beide Einstellungen.
+- Unter PDF / Drucken können Sie alle vier Ränder und die Skalierung anpassen und das Layout speichern.
+- Lassen Sie den KI-Agenten @selection prüfen. Für externe Lesezugriffe starten Sie den Onigiri MCP-Server in den Browsereinstellungen im schreibgeschützten Modus.
+
+[Handbuch dieser Version (Englisch)](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.md)
 
 > [!TIP]
 > - **Modus jederzeit wechseln (\`⌘ + \\\` / \`Ctrl + \\\`)**: Wechseln Sie zwischen **Einfach** (fokussiertes Schreiben mit Formatleiste), **Standard** (bidirektionale Live-Vorschau & KI) und **Erweitert** (Multi-Tab, Datei-Explorer, Git und integriertes Terminal).
@@ -308,7 +318,7 @@ $$
 export function greetOnigiri(name: string): string {
   return \`Hello, \${name} 🍙\`;
 }
-console.log(greetOnigiri('Onigiri Editor'));
+console.log(greetOnigiri('Onigiri Editor v2.1.2'));
 \`\`\`
 `,
 };
