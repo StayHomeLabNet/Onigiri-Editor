@@ -168,14 +168,23 @@ export const fr: DeepPartial<Translations> = {
     checkBtn: 'Vérifier les mises à jour',
   },
   sampleDocument: `---
-title: Bienvenue dans Onigiri Editor — Éditeur hybride à l'ère de l'IA
+title: Bienvenue dans Onigiri Editor v1.6.4 — Éditeur hybride à l'ère de l'IA
 author: Onigiri Editor Team
 tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 ---
 
-# Bienvenue dans Onigiri Editor 🍙
+# Bienvenue dans Onigiri Editor v1.6.4 🍙
 
-**Onigiri Editor** réunit dans un espace multiplateforme **l'édition Markdown visuelle bidirectionnelle**, **le Chat IA et des actions personnalisées**, **le PKM et graphe de connaissances**, **le contrôle de version Git**, **l'édition de code dans plus de 100 langages** et **un navigateur web intégré avec détection de serveur de développement**.
+## Essayez ici
+
+1. En mode standard, choisissez la vue partagée. Remplacez **vendredi** par lundi dans l’aperçu et observez le Markdown à gauche.
+2. Ajoutez un titre, enregistrez une copie et rouvrez-la.
+
+- Testez la connexion IA dans les paramètres. Changez de fournisseur et de modèle dans le chat.
+- Les clés API, les adresses des serveurs et les commandes CLI restent locales. En cas de conflit, sauvegardez les deux configurations.
+- Dans PDF / Imprimer, ajustez les quatre marges et l’échelle, puis enregistrez la mise en page.
+
+[Manuel de cette version (anglais)](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/v1.5.x/doc/README.md)
 
 > [!TIP]
 > - **Changer de mode à tout moment (\`⌘ + \\\` / \`Ctrl + \\\`)** : Basculez entre **Simple** (écriture épurée avec barre de formatage), **Standard** (aperçu divisé bidirectionnel et IA) et **Avancé** (multi-onglets, explorateur de fichiers, Git et terminal intégré).
@@ -292,7 +301,7 @@ $$
 export function greetOnigiri(name: string): string {
   return \`Hello, \${name} 🍙\`;
 }
-console.log(greetOnigiri('Onigiri Editor'));
+console.log(greetOnigiri('Onigiri Editor v1.6.4'));
 \`\`\`
 `,
 };

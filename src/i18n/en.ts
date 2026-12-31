@@ -1610,14 +1610,23 @@ export const en: Translations = {
     cancelRestartBtn: 'Cancel',
   },
   sampleDocument: `---
-title: Welcome to Onigiri Editor v1.6.0 — AI-Era Hybrid Editor with Novel Studio
+title: Welcome to Onigiri Editor v1.6.4 — AI-Era Hybrid Editor with Novel Studio
 author: Onigiri Editor Team
 tags: [Onigiri Editor, NovelStudio, VerticalWriting, AI, Markdown, Terminal, KnowledgeGraph, Git]
 ---
 
-# Welcome to Onigiri Editor v1.6.0 🍙
+# Welcome to Onigiri Editor v1.6.4 🍙
 
-**Onigiri Editor** brings together **bidirectional visual Markdown editing**, a **Japanese Novel & Creative Writing Studio (vertical writing preview, furigana ruby & plot/character diagrams, new in v1.6.0)**, **AI Chat & Custom Toolbar Actions**, a **full PTY Integrated Terminal**, **PKM & Knowledge Graph**, **Git source control**, **100+ language code editing**, and **auto-detected dev server & built-in Web Browser preview** in one cross-platform workspace.
+## Try it on this page
+
+1. In Basic mode, choose split view. Change **Friday** to Monday in the preview and watch the Markdown update.
+2. Add a heading, save a copy under a new name and reopen it.
+
+- Test your provider in Settings → AI connection. Switch provider and model in chat.
+- Cloud sync keeps API keys, endpoint URLs and CLI commands local. Back up both copies before resolving a conflict.
+- In PDF / Print, adjust each margin and the scale, then save the layout for reuse.
+
+[Manual for this version](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/v1.5.x/doc/README.md)
 
 > [!TIP]
 > - **Switch Modes Anytime (\`⌘ + \\\` / \`Ctrl + \\\`)**: Toggle between **Simple** (clean writing focus with Format Toolbar), **Basic** (bidirectional split preview & AI Chat), and **Advanced** (multi-tab, file explorer, Git, integrated terminal).
@@ -1645,7 +1654,7 @@ tags: [Onigiri Editor, NovelStudio, VerticalWriting, AI, Markdown, Terminal, Kno
 - [x] **Rich Authoring Assistants**:
   - Floating **Selection Bubble Menu** (Bold, Italic, Code, Link, Inline AI Edit, quick AI Custom buttons), automatic **Markdown Table GUI Toolbar** (add/remove rows & columns, align, numeric sort, format), and interactive **Preview Image Controls** (float left/right, cycle 200/280/380px widths, edit Alt, delete).
   - Line-start \`/\` **Slash Commands**, **Custom Snippets**, **Auto TOC**, **Single-Line-Break (\`<br>\`) preview**, **Citations / Link Cards / BibTeX & DOI Lookup / Footnotes**, **URL auto-title paste**, **Daily Notes & Templates**, **URL Web Clipper**, and **Slide Presentation Mode**.
-- [x] **Novelist & Creative Writing Studio (New in v1.6.0)**:
+- [x] **Novelist & Creative Writing Studio**:
   - **Vertical Writing Preview (\`vertical-rl\`)**: Japanese Mincho vertical typography, wheel-to-horizontal scrolling, and standalone vertical HTML export.
   - **Furigana Ruby & Bouten Emphasis**: Supports \`｜漢字《かんじ》\`, \`|漢字《かんじ》\`, auto Kanji ruby \`漢字《かんじ》\`, Aozora/Narou/Kakuyomu syntax, and \`《《bouten》》\` sesame emphasis dots with click-to-edit bidirectional preview.
   - **400-Character Manuscript Sheet Count & Dialogue Ratio**: Exact 20×20 grid sheet calculation, ruby-excluded pure character count, and dialogue \`%\` in StatusBar and Stats Inspector.
@@ -1674,7 +1683,7 @@ Powered by \`portable-pty\` + \`xterm.js\`.
 - [x] **AI Cleanup, HTML→Markdown & Custom Toolbar Buttons**:
   - One-click **AI Cleanup** fixes pasted tables, bullets, heading spacing, zero-width chars, and smart quotes while protecting code blocks. Register up to 5 Custom Buttons × 10 submenu items with per-item model overrides (includes **AI Translate** preset).
 - [x] **Protected Keystore & Privacy**:
-  - Desktop AI API keys are stored in backend protected storage (\`0o600\` on Unix / DPAPI on Windows). Includes **AI Send Content Preview & Secret Redaction** and **line-by-line Diff Preview**.
+  - Desktop AI API keys are stored in macOS Keychain, Linux Secret Service or Windows DPAPI. Includes **AI Send Content Preview & Secret Redaction** and **line-by-line Diff Preview**.
 
 ### 📊 4. Spreadsheet Preview, Knowledge Graph, Git & Dev Server
 - [x] **CSV / TSV / Spreadsheet Preview**: Virtualized multi-MB scrolling, sticky row numbers, numeric stats (\`Σ / Avg / Min / Max\`), delimiter switcher, **initial cell selection & Undo/Redo**, **bidirectional editor ⇔ table highlight**, double-click copy, and Copy-as-Markdown-Table.
@@ -1729,7 +1738,7 @@ $$
 export function greetOnigiri(name: string): string {
   return \`Hello, \${name} 🍙\`;
 }
-console.log(greetOnigiri('Onigiri Editor v1.6.0'));
+console.log(greetOnigiri('Onigiri Editor v1.6.4'));
 \`\`\`
 
 ---
