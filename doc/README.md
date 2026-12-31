@@ -1,7 +1,7 @@
 <div align="center">
   <img src="../public/icon.png" alt="Onigiri Editor" width="84" height="84" />
   <h1>Onigiri Editor User Manual 🍙</h1>
-  <p><strong>AI-era cross-platform Markdown, code &amp; dev-preview desktop editor (v1.6.3)</strong></p>
+  <p><strong>AI-era cross-platform Markdown, code &amp; dev-preview desktop editor (v1.6.4)</strong></p>
   <p>
     <strong>English</strong> | <a href="README.ja.md">日本語</a> ・
     <a href="../README.md">Repository Home (README)</a>
@@ -10,23 +10,61 @@
 
 ---
 
-## Table of Contents
+<a id="start"></a>
 
-1. [Getting Started & Language Settings](#1-getting-started--language-settings)
-2. [Three UI Modes, Dual Editor & Layout Controls](#2-three-ui-modes-dual-editor--layout-controls)
-3. [Markdown, Slash Commands, Citations, WikiLinks & Slide Mode](#3-markdown-slash-commands-citations-wikilinks--slide-mode)
-4. [Advanced Editing, Quick Open, Bookmarks & Context Menu](#4-advanced-editing-quick-open-bookmarks--context-menu)
-5. [Character Encodings & Line Endings (EOL)](#5-character-encodings--line-endings-eol)
-6. [Multi-Language Syntax Highlighting, Data & SVG/HTML Previews](#6-multi-language-syntax-highlighting-data--svghtml-previews)
-7. [Workspace, Knowledge Graph, Git Panel, Grep Replace & Project Config](#7-workspace-knowledge-graph-git-panel-grep-replace--project-config)
-8. [Dev Server Integration & Dual Browser Preview](#8-dev-server-integration--dual-browser-preview)
-9. [AI Chat, Inline Edit, Document Review & Formatting Tools](#9-ai-chat-inline-edit-document-review--formatting-tools)
-10. [Export (`.docx` / HTML / PDF), Themes, Keybindings & Backup Settings](#10-export-docx--html--pdf-themes-keybindings--backup-settings)
-11. [Keyboard Shortcuts & Menu Bar Reference](#11-keyboard-shortcuts--menu-bar-reference)
+## Find a task
 
----
+This manual covers the desktop app. Each chapter starts with a task and continues with reference material. [GitHub Releases](https://github.com/StayHomeLabNet/Onigiri-Editor/releases/tag/v1.6.4)
+
+- [1. Save and reopen your first document](#chapter-1)
+- [2. Choose a workspace](#chapter-2)
+- [3. Distribute a document with images](#chapter-3)
+- [4. Practice a controlled replacement](#chapter-4)
+- [5. Recover garbled text](#chapter-5)
+- [6. Diagnose shifted table columns](#chapter-6)
+- [7. Before a workspace edit](#chapter-7)
+- [8. Check locally before sharing](#chapter-8)
+- [9. Connect AI for the first time](#chapter-9)
+- [10. Prepare a PDF](#chapter-10)
+- [Synchronize two devices](#sync)
+- [11. Check your bindings](#chapter-11)
+- [Appendix · Commands and default bindings](#keys)
+
+### Jump to a feature
+
+- [`WikiLinks`, Citations, Footnotes, Daily Notes & Web Clipper](#topic-1)
+- [Markdown Slide Presentation Mode](#topic-2)
+- [Novelist & Creative Writing Studio (Vertical Preview, Furigana Ruby, Plot & Platform Converters)](#topic-3)
+- [Persisted Line Bookmarks (`F2`)](#topic-4)
+- [Smart Line Copy, Macros & Multi-Occurrence (`⌘D`)](#topic-5)
+- [Project Config (`.editorconfig` & `.onigiri.json`), Session Restore & File Watching](#topic-6)
+- [Proofread & Document Review, Formatter & Stats](#topic-7)
+- [Native Menu Bar Structure](#topic-8)
+
+<a id="chapter-1"></a>
 
 ## 1. Getting Started & Language Settings
+
+### Save and reopen your first document
+1. Check the release number. On Mac, open the Universal DMG and copy the app into Applications. On Windows x64, choose setup.exe for an interactive install or MSI for managed deployment. On Linux x64, install the deb on Debian-based systems or mark the AppImage executable. Choose one package for your OS.
+2. Create an empty Drafts folder. In Basic mode create a document, paste the following into the source pane and save it as meeting.md.
+
+~~~markdown
+# Production meeting
+## Decisions
+Publish on **Friday**.
+
+- [x] Write draft
+- [ ] Review images
+~~~
+
+3. Choose split view. Check the two heading levels and bold weekday. Change Friday in the visual pane and check that the source still marks the word in bold.
+4. Save again, close the tab and open meeting.md from disk. Confirm the new weekday. Give new documents a path before relying on auto-save.
+
+For images see chapter 3, projects 7, AI 9, print 10 and commands 11.
+
+
+### Feature reference
 
 **Onigiri Editor** is a lightweight, high-speed desktop editor built for **macOS (Apple Silicon & Intel)**, **Windows (x64)**, and **Linux (x64)**.
 
@@ -36,9 +74,26 @@
 - You can switch languages anytime from the top-right **Language dropdown** (`EN`, `日本語`, `简中`, `繁中`, `한국어`, `ES`, `FR`, `DE`), **Settings (`⌘,` / `Ctrl+,`) → General & View**, or the **Command Palette (`⌘K` / `Ctrl+K`)**.
 - Selecting **Help → Online Manual** (or **Online Manual** in the Command Palette) opens the online manual (`https://stayhomelab.net/help/onigiri-editor/`) in your external browser.
 
+[Back to contents](#start)
+
 ---
 
+<a id="chapter-2"></a>
+
 ## 2. Three UI Modes, Dual Editor & Layout Controls
+
+### Choose a workspace
+| Goal | Action | Check |
+|---|---|---|
+| Focus on prose | Choose Simple | Use the filename control to locate open files |
+| Edit formatting | Choose Basic and split view | Source at left and formatted text at right |
+| Compare two drafts | Open another document in Advanced and use Dual Editor | Check both filenames and the caret |
+| Restore hidden panels | Press Esc to leave Zen, restore bars under View | Return to Basic or Advanced |
+
+Split view edits one document from two panes. Use Save As first to preserve the original. In Dual Editor, click the intended pane before saving or replacing.
+
+
+### Feature reference
 
 Switch anytime via the top header bar, **View** menu, **`⌘\` / `Ctrl+\`** (cycle), or direct shortcuts (**`⌘⌥1`** Simple / **`⌘⌥2`** Basic / **`⌘⌥3`** Advanced — `Ctrl+Alt+1/2/3` on Windows/Linux):
 
@@ -61,9 +116,34 @@ Switch anytime via the top header bar, **View** menu, **`⌘\` / `Ctrl+\`** (cyc
   - **Status Bar One-Step Mode Switcher**: Whenever the top header bar is hidden, the right side of the Status Bar displays a compact one-click mode switcher (`Simple → Basic`, `Basic → Advanced`, or `Advanced → Basic`) alongside a quick Settings button.
   - **Basic / Simple Mode TopBar Document Pill & Tab Switcher**: The active filename pill in the TopBar includes a direct `×` close button and opens an **Open Tabs Popover** on click (showing an `index/total ▾` badge when multiple tabs are open) so you can switch tabs, close background tabs, open a new tab, or close other tabs without switching to Advanced mode.
 
+[Back to contents](#start)
+
 ---
 
+<a id="chapter-3"></a>
+
 ## 3. Markdown, Slash Commands, Citations, WikiLinks & Slide Mode
+
+### Distribute a document with images
+1. Save meeting.md and place cover.png in an images subfolder beside it. Insert a blank line and add this example.
+
+~~~markdown
+![Final cover design](./images/cover.png)
+
+| Task | Due |
+| --- | --- |
+| Proofread | Thursday |
+| Publish | Friday |
+~~~
+
+2. If the image is missing, check filename case, extension and the path relative to meeting.md. The bracketed description is alternative text.
+3. Select the image in the visual editor and resize it. Save and reopen to check size and placement. Other Markdown viewers may interpret sizing differently.
+4. Send the folder with its images for editable Markdown. Choose HTML with embedded images for a single file or PDF for fixed pages.
+
+**Literal markup**　Check for an unclosed code fence. Insert a blank line before tables and a space after heading markers. For custom HTML, test a visual round trip on a copy and inspect the diff.
+
+
+### Feature reference
 
 ### Bidirectional Sync (CodeMirror 6 ↔ TipTap)
 
@@ -76,6 +156,8 @@ Switch anytime via the top header bar, **View** menu, **`⌘\` / `Ctrl+\`** (cyc
 - **Slash Commands**: Type `/` at the beginning of a line (or after whitespace) to pick headings, lists, task lists, GFM tables, Mermaid diagrams, KaTeX math blocks, or GitHub callouts (`> [!NOTE]`, `> [!TIP]`, etc.) directly from the autocomplete menu.
 - **Auto Table of Contents (TOC)**: Run **Insert / Update Table of Contents (TOC)** from the Command Palette to insert or refresh a `<!-- toc -->` block from document headings.
 - **TSV Smart Table Paste & Formatter**: Pasting tab-separated spreadsheet cells automatically converts them into a formatted GFM table; run **Format Markdown Tables** from the Command Palette or Inspector anytime.
+
+<a id="topic-1"></a>
 
 ### `[[WikiLinks]]`, Citations, Footnotes, Daily Notes & Web Clipper
 
@@ -126,10 +208,14 @@ Switch anytime via the top header bar, **View** menu, **`⌘\` / `Ctrl+\`** (cyc
   - **GitHub Callouts**: Styled rendering for `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, and `> [!CAUTION]`.
   - **YAML Frontmatter (Metadata)**: Open the **Metadata** tab in the right Options drawer to add frontmatter, edit key/value pairs, or toggle the metadata card at the top of the preview.
 
+<a id="topic-2"></a>
+
 ### Markdown Slide Presentation Mode
 
 - Click **Slides** in the TopBar (available for Markdown files) or run **Markdown Slide Presentation** from the Command Palette.
 - Automatically splits your document at `---` horizontal rules (ignoring fences/frontmatter) and presents clean cards with Mermaid & KaTeX support, **Overview Grid (`G`)**, **Fullscreen (`F`)**, and keyboard navigation (`←` / `→` / `Space` / `Esc`).
+
+<a id="topic-3"></a>
 
 ### Novelist & Creative Writing Studio (Vertical Preview, Furigana Ruby, Plot & Platform Converters)
 
@@ -144,19 +230,38 @@ Switch anytime via the top header bar, **View** menu, **`⌘\` / `Ctrl+\`** (cyc
 - **Plot Cards & Character Relationship Diagram**:
   - Manage Ki-Sho-Ten-Ketsu / chapter plot cards (POV, setting, target char count, summary, foreshadowing notes; auto-saved to `.onigiri-novel.json`) and character sheets (reading, role, 1st/2nd person pronouns, speech style) with a **live Mermaid relationship diagram**, `[[Character]].md` note creation, **AI Character Voice prompt** export, and 2 built-in Novel templates.
 
+[Back to contents](#start)
+
 ---
 
+<a id="chapter-4"></a>
+
 ## 4. Advanced Editing, Quick Open, Bookmarks & Context Menu
+
+### Practice a controlled replacement
+1. Type Chapter 12 and Chapter 13 on separate lines in a disposable file. Open Find and enable regular expressions.
+2. Search for `Chapter ([0-9]+)`. Parentheses capture the digits. The plus matches one or more digits.
+3. Replace one occurrence with `Part $1`. Check for Part 12 before replacing the rest. Undo if $1 appears literally and check regex mode.
+4. Disable regex for ordinary searches, especially literal dots and parentheses.
+
+To change only a few matches, select a word and add the next occurrence. Click once in the text when finished so subsequent typing affects one caret.
+
+
+### Feature reference
 
 ### Quick Open (`⌘P` / `Ctrl+P`) & Go to Line (`⌘L` / `Ctrl+L`)
 
 - **Quick Open (`⌘P` / `Ctrl+P`)**: Fuzzy-search open tabs, workspace files, and recent files to jump immediately. Type **`@`** at the start to search and jump to headings in the active file.
 - **Go to Line (`⌘L` / `Ctrl+L`)**: Enter `120` (line) or `120:15` (`line:col`) to jump directly; full-width digits/colons are supported.
 
+<a id="topic-4"></a>
+
 ### Persisted Line Bookmarks (`F2`)
 
 - Press **`⌘F2` / `Ctrl+F2`** (or right-click → **Bookmarks → Toggle Bookmark**) to pin markers in the line-number gutter.
 - Navigate with **`F2`** (Next Bookmark) and **`⇧F2`** (Previous Bookmark). Bookmarks persist per tab across restarts.
+
+<a id="topic-5"></a>
 
 ### Smart Line Copy, Macros & Multi-Occurrence (`⌘D`)
 
@@ -191,9 +296,21 @@ Right-click inside the editor to access:
 - **Half / Full-Width**: Convert full-width/half-width characters (All, Katakana, Alphanumeric)
 - **Bookmarks**: Toggle Bookmark, Next/Previous Bookmark, Clear All Bookmarks
 
+[Back to contents](#start)
+
 ---
 
+<a id="chapter-5"></a>
+
 ## 5. Character Encodings & Line Endings (EOL)
+
+### Recover garbled text
+1. Avoid saving garbled text. Copy the file in the OS first and put unsaved additions in a separate document.
+2. Reopen the copy with an explicit encoding. Try a Shift_JIS variant for legacy Japanese text or UTF-8 for web content. Inspect punctuation and the last lines.
+3. Once readable, choose the output encoding and save under a new name. Choose UTF-8 if characters cannot be represented.
+4. Match the project’s line endings. If every line appears modified, compare LF and CRLF and separate conversion from content edits.
+
+### Feature reference
 
 ### Supported Formats
 
@@ -204,9 +321,29 @@ Right-click inside the editor to access:
 
 - Click the Status Bar **Encoding** or **`LF` / `CRLF`** pill (or use **File** menu / Command Palette) to create a new file with a specific encoding, reopen from disk with another encoding, or change the save encoding/EOL (with warnings if characters cannot be encoded in the target charset).
 
+[Back to contents](#start)
+
 ---
 
+<a id="chapter-6"></a>
+
 ## 6. Multi-Language Syntax Highlighting, Data & SVG/HTML Previews
+
+### Diagnose shifted table columns
+Save this as expenses.csv and open the table.
+
+~~~csv
+item,qty,price
+"Paper, A4",2,500
+Ink,1,1200
+~~~
+
+- Expect three rows including the header and three columns. Quotes keep Paper, A4 together. For one column choose comma as delimiter. For four, check matching straight quotes.
+- Try `=SUM(B2:B3)` in a free cell. Expect 3 units, not a monetary total. Check item and price pairs after sorting.
+- CSV transfers text. Try a separate copy in the receiving app to check formulas, formatting and leading zeros. Keep the original workbook.
+
+
+### Feature reference
 
 - **100+ Languages & Status Bar Override**: Automatic syntax highlighting by file extension and content, plus a **clickable Status Bar language pill** to override highlighting and preview mode per tab.
 - **Presets & Per-Token Colors**: Choose from 7 syntax presets (`Auto`, `GitHub`, `One Dark`, `Dracula`, `Nord`, `Monokai`, `Solarized`) and customize 10 token categories.
@@ -218,9 +355,26 @@ Right-click inside the editor to access:
   - **SVG (`.svg`)**: Real-time **SVG Live Preview** with zoom (`Fit`, `50%`, `100%`, `200%`), background toggles (**Checker**, **Light**, **Dark**), **Copy SVG**, and **Copy PNG** rasterization.
   - **Source Code**: Right-pane **Code Preview (Synced Line)** synchronized with the cursor line, plus clean **Print Source Code** / PDF export.
 
+[Back to contents](#start)
+
 ---
 
+<a id="chapter-7"></a>
+
 ## 7. Workspace, Knowledge Graph, Git Panel, Grep Replace & Project Config
+
+### Before a workspace edit
+1. Open the intended root in Advanced. Opening its parent may include neighboring projects.
+2. Save dirty tabs. Record a baseline with Git or a folder copy so prior edits can be distinguished from replacements.
+3. Inspect match context. Deselect generated files, quotations and examples. Test one file before applying the rest.
+4. Search again and inspect Git diffs. Stage only intended files and commit. Publishing the commit is separate.
+
+**Missing results**　Workspace replacement walks to depth 8 and skips files larger than 2 MiB or unreadable files. After failure inspect the reported paths before retrying. Preserve any recovery copy named in the error.
+
+**External changes**　Save the in-memory draft separately, reopen the disk version and compare. If auto-save fails, keep the tab open, check disk space and permissions and save elsewhere.
+
+
+### Feature reference
 
 ### Sidebar Tabs (Advanced Mode)
 
@@ -235,6 +389,8 @@ Right-click inside the editor to access:
 - Open from the Sidebar Quick Bar, Command Palette, or `⌘⇧G` / `Ctrl+Shift+G`.
 - Search across the workspace with **Match Case** and **Regex** (`$1` capture support), inspect file-grouped matches, click any match to open the file at that line, and check/uncheck individual files before applying batch replacement (open tabs sync automatically).
 
+<a id="topic-6"></a>
+
 ### Project Config (`.editorconfig` & `.onigiri.json`), Session Restore & File Watching
 
 - **Project Config (`.editorconfig` & `.onigiri.json`)**: Automatically resolves hierarchical `.editorconfig` and `.onigiri.json` settings (`tabSize`, `indentWithTabs`, EOL, encoding, `trimTrailingWhitespace`, `insertFinalNewline`, `imageAssetFolder`, `dailyNotesFolder`, `wordGoal`). You can also create or open `.onigiri.json` directly from **Settings → Editor & Line Copy**.
@@ -243,11 +399,26 @@ Right-click inside the editor to access:
 - **External File Change Detection**: Watches open files on disk—auto-reloading clean tabs or displaying a conflict banner (**Reload**, **Compare Diff**, **Keep Mine**, **Save Again**) when unsaved edits exist.
 - **Snapshots & History Diff**: Save labeled checkpoints in the **History** Inspector tab and compare line-by-line diffs or restore earlier snapshots.
 
+[Back to contents](#start)
+
 ---
+
+<a id="chapter-8"></a>
 
 ## 8. Dev Server Integration & Dual Browser Preview
 
-When you open a project folder (`⌘⇧O` / `Ctrl+Shift+O`) or project file, Onigiri Editor automatically detects Vite, VitePress, SvelteKit, Astro, Nuxt (including serving built `dist/` folders), Docusaurus, Next.js, Laravel, WordPress, PHP, Django, FastAPI, Flask, Streamlit, MkDocs, Hugo, Docker Compose, monorepo subprojects, or static HTML projects, runs pre-flight environment diagnostics, and provides:
+### Check locally before sharing
+1. Open a trusted project. Verify the detected root and start command. Installing dependencies and starting a server can run project code.
+2. Start the development server. Open the logged URL in the built-in browser. Narrow the viewport to check wrapping and tables.
+3. For phone testing, enable LAN only on a trusted network and scan the QR code from the same network. Localhost points to the device opening the URL.
+4. Disable LAN and stop the server when done. Closing the browser alone does not confirm shutdown.
+
+**Connection failure**　Test on the host first. Check logs and ports for local failures, network and sharing settings for remote-only failures. External document preview and the project server have separate controls.
+
+
+### Feature reference
+
+When you open a project folder or project file, Onigiri Editor automatically detects Vite, VitePress, SvelteKit, Astro, Nuxt (including serving built `dist/` folders), Docusaurus, Next.js, Laravel, WordPress, PHP, Django, FastAPI, Flask, Streamlit, MkDocs, Hugo, Docker Compose, monorepo subprojects, or static HTML projects, runs pre-flight environment diagnostics, and provides:
 
 - **Monorepo Multi-Server, Sidebar Launcher, Status Bar Popover, Target / Script / Port & 1-Click Restart**:
   - Multi-project workspaces render a dedicated **Dev Servers Launcher List** in the Sidebar (one row per target with 1-click **Start**, **Open in Browser**, **Restart `↻`**, and **Stop**, plus **Start All / Stop All** batch actions and a collapsible **⚙ Settings** section for `Script` / `Port` / `LAN`).
@@ -255,13 +426,34 @@ When you open a project folder (`⌘⇧O` / `Ctrl+Shift+O`) or project file, Oni
   - A persistent **Status Bar** server indicator stays visible even when the Sidebar and Built-in Browser are closed—click it to open a quick popover to jump to, restart, or stop individual/all running servers.
   - Enter a custom port (`1–65535`) in the **`Port`** input before starting (blank uses the auto-detected default). If a port conflict (`EADDRINUSE`) is detected, the log drawer offers a 1-click **Retry on Free Port** banner.
 - **Per-Server Live Console Logs (`> Logs`) & 1-Click AI Diagnostics**: Click **`> Logs (N)`** in the Sidebar, Built-in Web Browser, Web Page Preview, or Code Preview bars to inspect live stdout/stderr output. When multiple servers are running, filter logs per server via **`[All / web / api]`** tabs (with error-count badges linked to each server pill) and **Copy**, **Clear** (per-server or all), or **Ask AI** to diagnose the selected server's logs directly in AI Chat.
-- **Pattern 1 (Built-in Web Browser)**: Multi-WebView right-pane browser (`Settings → AI & Browser`) with Back/Forward/Reload/**Home** (configurable via **Built-in Browser Home URL**), URL bar with **★ Bookmark** toggle, **Bookmarks & Recent URLs** bar/drawer, **Responsive Viewport Switcher (`Full Width` / `Tablet 768px` / `Mobile 390px`) with Portrait / Landscape Rotation**, **Capture Screenshot to Markdown** camera button (saves PNG to `assets/` and inserts into the active document across macOS, Windows HiDPI, and Linux Wayland/X11), **DevTools (`F12`)**, **Browser Settings** shortcut, **Open in External Browser**, keyboard shortcuts (`⌘L`/`Ctrl+L` URL focus, `F5`/`⌘R`/`Ctrl+R` reload, `Alt+←`/`Alt+→` history, `F12` DevTools), and a **Server Stopped** recovery banner (one-click **Restart Server** or **Go Home**).
+- **Pattern 1 (Built-in Web Browser)**: Multi-WebView right-pane browser (`Settings → Browser & integrations`) with Back/Forward/Reload/**Home** (configurable via **Built-in Browser Home URL**), URL bar with **★ Bookmark** toggle, **Bookmarks & Recent URLs** bar/drawer, **Responsive Viewport Switcher (`Full Width` / `Tablet 768px` / `Mobile 390px`) with Portrait / Landscape Rotation**, **Capture Screenshot to Markdown** camera button (saves PNG to `assets/` and inserts into the active document across macOS, Windows HiDPI, and Linux Wayland/X11), **DevTools (`F12`)**, **Browser Settings** shortcut, **Open in External Browser**, keyboard shortcuts (`⌘L`/`Ctrl+L` URL focus, `F5`/`⌘R`/`Ctrl+R` reload, `Alt+←`/`Alt+→` history, `F12` DevTools), and a **Server Stopped** recovery banner (one-click **Restart Server** or **Go Home**).
 - **Pattern 2 (External Browser Live Preview + LAN)**: Local HTTP live-reload server (`127.0.0.1`, or `0.0.0.0` with **LAN sharing** to preview on phones/other PCs on the same Wi-Fi).
-- **Project Dev Server LAN Access (`LAN: ON / OFF`), Virtual-NIC Filtering & QR Codes**: Toggle **`LAN: ON / OFF`** directly in the Sidebar project bar, Built-in Web Browser, Web Page Preview, Code Preview, or **Settings → AI & Browser → Allow LAN access to Project Dev Server**. When enabled, supported dev servers bind to `0.0.0.0` (`--host 0.0.0.0` / `-H 0.0.0.0` / `-S 0.0.0.0:8000`) and display a collapsed-by-default **`LAN URL (N)`** toggle that prioritizes physical Wi-Fi/Ethernet IPs (collapsing VirtualBox/WSL/Docker/Tailscale virtual IPs under **`+N virtual/other`**) with clickable **`LAN: <ip>:<port>/`** copy chips and an inline **QR code button** for instant smartphone/tablet camera scanning.
+- **Project Dev Server LAN Access (`LAN: ON / OFF`), Virtual-NIC Filtering & QR Codes**: Toggle **`LAN: ON / OFF`** directly in the Sidebar project bar, Built-in Web Browser, Web Page Preview, Code Preview, or **Settings → Browser & integrations → Allow LAN access to Project Dev Server**. When enabled, supported dev servers bind to `0.0.0.0` (`--host 0.0.0.0` / `-H 0.0.0.0` / `-S 0.0.0.0:8000`) and display a collapsed-by-default **`LAN URL (N)`** toggle that prioritizes physical Wi-Fi/Ethernet IPs (collapsing VirtualBox/WSL/Docker/Tailscale virtual IPs under **`+N virtual/other`**) with clickable **`LAN: <ip>:<port>/`** copy chips and an inline **QR code button** for instant smartphone/tablet camera scanning.
+
+[Back to contents](#start)
 
 ---
 
+<a id="chapter-9"></a>
+
 ## 9. AI Chat, Inline Edit, Document Review & Formatting Tools
+
+### Connect AI for the first time
+Open **Settings → AI connection** or the gear in chat. You can still switch provider and model in chat.
+
+| Connection | Setup order | If it fails |
+|---|---|---|
+| Cloud API | Select provider, verify endpoint, enter key, choose model, test | Check credentials and model access separately |
+| CLI | Install, sign in from Terminal, detect again | Check the command under the same OS user |
+| Ollama | Start service, download model, refresh, select | Verify service and model separately |
+| LM Studio | Load model, start local server, match URL | An open app may have a stopped server |
+| Apple Foundation Models | Check supported Mac settings and detect again | Choose another provider if unavailable |
+
+**Credentials**　The endpoint is read-only while a key is present. Make sure you can retrieve the key before clearing it, then verify the new URL and enter its matching key. Desktop storage uses macOS Keychain, Windows DPAPI or Linux Secret Service. Browser keys must be reentered after restart. Unlock credential storage and restart if loading fails.
+
+**First edit**　Select one practice paragraph. Request “Use consistent past tense. Preserve dates and numbers.” Check names, numbers and links before saving. Custom buttons may send the entire document without a selection. Inspect scope, attachments, sensitive text and destination. Even a connection test may use billable requests.
+
+### Feature reference
 
 Click the top-right **Options / AI Chat** icon (robot icon) to open the right drawer.
 
@@ -289,15 +481,59 @@ Click the top-right **Options / AI Chat** icon (robot icon) to open the right dr
   - **Long Thread Compaction**: Summarize older chat turns into a collapsible summary pill while keeping the latest 6 turns active.
   - **Context Visibility Bar & Related Note Suggestions**: Inspect active context chips (`Doc`, `Folder`, `AGENTS.md`, `Memory (N)`, `History`) above the composer with 1-click mute toggles, attach up to 3 relevant workspace notes suggested from the Knowledge Index (`@relativePath`), and inspect/re-run past executions in the **AI Audit Log**.
 
+<a id="topic-7"></a>
+
 ### Proofread & Document Review, Formatter & Stats
 
 - **Review Tab**: Run **Rule Checks** (broken local/anchor links, skipped heading levels, mixed writing style, repeated words, trailing spaces) or **Run AI Review**, click any finding to jump to its line, or click **Apply Fix**.
 - **Formatter Tab**: **AI Output Cleanup & Formatter**, **Paste Clipboard HTML as Markdown**, **Copy as Rich Text** (inline-styled HTML + plain text for Notion / Google Docs / Slack / Word).
 - **Stats Tab**: Characters, words, lines, paragraphs, reading time, **Estimated AI Tokens**, element counts, and writing goal progress.
 
+[Back to contents](#start)
+
 ---
 
+<a id="chapter-10"></a>
+
 ## 10. Export (`.docx` / HTML / PDF), Themes, Keybindings & Backup Settings
+
+### Prepare a PDF
+1. Open PDF / Print with A4 portrait, normal margins and 100% scale. A4 measures 210 × 297 mm. Removing 20 mm on each side leaves 170 × 257 mm.
+2. Expand Advanced appearance & scale. Blue represents geometric space inside the margins. Check actual pagination and hardware limits in the OS preview.
+3. Enable individual margins and Apply next edits to all margins. Edit one value and press Enter. Unlink to widen only the binding side. Choosing a preset resets individual margins.
+
+| Field | Range and default | Use |
+|---|---|---|
+| Scale | 50–150%, 100% | Separate from screen zoom. OS scaling can compound it |
+| Body size | 8–28 pt, 11.625 | Adjust small body text |
+| Line height | 1–3, 1.78 | Change spacing between lines |
+| Max width | 0–1600 px, 0 | Zero uses the full printable width |
+| Header | Empty | Insert `{{title}}` for document name |
+
+4. Save layout stores one local preset. Recall restores paper, orientation, margins, scale, type size, line height and width. Check headers, footers, numbering and theme separately.
+5. Choose a PDF destination in the OS dialog. Inspect the first heading, widest figure and final page. For top clipping reset scale to 100% and check top margin and header. For horizontal overflow try landscape, image width and scaling one at a time.
+
+
+<a id="sync"></a>
+
+### Synchronize two devices
+Use Settings → Reset & Data. Sync covers preferences. Back up documents, images and Git history separately.
+
+1. Export settings on A and B to dated JSON files outside the sync folder. Verify key exclusion.
+2. On the source device A choose an empty dedicated cloud folder. Select app/editor preferences, AI, snippets, templates and keybindings as needed. Choose Save to Cloud.
+3. Wait until **onigiri-settings-sync.json** arrives on B. Select the same cloud folder there. Local paths may differ. First sync prefers an existing remote file. Load from Cloud explicitly imports it.
+4. Enable automatic sync on both. Change only the theme on A. Allow about 1.5 seconds for local changes, cloud transfer time and a polling interval of 15 seconds by default (5–300 seconds). Return to B and verify before editing there.
+
+| Situation | Action | Result |
+|---|---|---|
+| Routine check | Sync Now | Compare with last sync |
+| Keep this device | Save to Cloud | Replace remote settings |
+| Keep remote | Load from Cloud | Apply selected groups here |
+| Both edited | Pause automatic sync on both | Back up both copies before choosing a direction |
+
+**Secrets**　Automatic sync excludes API keys, endpoints and custom CLI commands. Configure them per device. Older files and cloud history can retain previous values. Restore credentials manually only from trusted backups. Secrets typed into snippets or templates remain part of their text.
+
+### Feature reference
 
 - **Exports & Rich Copy**: **Export Word (`.docx`)** (embeds local & `data:` PNG/JPEG/GIF/BMP/SVG/WebP images cleanly inside `word/media/`), **Export HTML** (optionally inlines local images as Base64 data URIs for single-file portability via **Embed Local Images on HTML Export**), **Print / Export PDF** (Markdown preview or Source Code), **Export Plain Text**, **Mermaid & KaTeX SVG / PNG Export**, **Copy as Rich Text** (selection or full document via Inspector, right-click menu, Command Palette, or custom shortcut), and **Copy Markdown / HTML**.
 - **Themes & Preview Styles**: `Light`, `Dark`, `Sepia`, `Midnight` + `Editorial`, `GitHub`, `Notion`, `Academic` + **Custom Preview CSS**.
@@ -305,18 +541,30 @@ Click the top-right **Options / AI Chat** icon (robot icon) to open the right dr
   - **General & View**: Language, Theme, Preview Style, Font Size, Line Height, Preview Width, Editor Font, Bar visibility toggles, **Inspector Tab Style** (`Icons only`, `Active label`, or `Always show labels`), Focus Mode, Session Restore, Auto-Save, Writing Goal, **Daily Notes Folder**, **Image Asset Folder**, **Embed Local Images on HTML Export**, **App Updates & Auto-Update** (**Automatically check for updates** toggle, **Check Interval** `Startup Only` / `1h` / `6h` / `12h` / `24h`, **Enable Auto-Update** background download toggle, **Action When a New Update Is Available** `Banner & Badge` / `Open Update Dialog` / `Subtle Badge Only` / `Auto-Download & Notify`, plus **Auto-Update Now** with **SHA-256 verification**, **Cancel Download**, **Unsaved Changes Guard** before restart, **Apply on Next Quit**, rich Markdown release notes, **ETag** caching, **Save Installer**, **Open Release Notes in Editor Tab**, **Skip Version**, and manual **Check for Updates**), Custom CSS.
   - **Editor & Line Copy**: Line Numbers, Word Wrap & Column Width, Column Ruler, Visible Symbols, Matching Brackets, Auto-Close Brackets, Default Encoding/EOL, Active Sync Highlight, Sync Scroll, Typewriter Scroll, Smart HTML Paste, **Auto-fetch webpage title on URL paste (`autoTitleOnUrlPaste`)**, Smart Line Copy, and **Project Config (`.editorconfig` / `.onigiri.json`)** status & quick creation.
   - **Syntax Colors**: 7 presets + 10 per-token color pickers.
-  - **Keybindings**: Interactive shortcut editor for **112 built-in commands + dynamic AI Custom buttons and enabled submenus** with search filter, **category filter chips**, conflict detection, clear, individual reset, and Reset All (dynamically reflected in toolbar tooltips, submenu badges, and Command Palette).
+  - **Keybindings**: Interactive shortcut editor for **built-in commands + dynamic AI Custom buttons and enabled submenus** with search filter, **category filter chips**, conflict detection, clear, individual reset, and Reset All (dynamically reflected in toolbar tooltips, submenu badges, and Command Palette).
   - **AI Custom**: Register up to 5 AI buttons on the Format Toolbar (24-icon selector, hover name, custom AI prompt, independent **Copy to clipboard** and **Replace document/selection** checkboxes, inline **Shortcut Key** assignment, optional **Long-Press / Right-Click Submenus** with up to 10 items per button, reordering, deletion, and reset to default **AI Translate** preset).
-  - **AI & Browser**: AI Folder Access, Built-in Browser toggle & **Home URL (Initial Page)**, External Live Preview toggle, port & LAN sharing (with QR code display), and **Allow LAN access to Project Dev Server** (`projectServerAllowLan`).
-  - **Reset & Data**: **Cloud Folder Auto Settings Sync** (auto-detects iCloud Drive, Dropbox, OneDrive, Google Drive, Nextcloud, etc. across macOS/Windows/Linux; atomic writes, hash-based loop prevention, debounced auto-push & periodic/focus pull, per-device folder path, API keys excluded by default, compatible with manual JSON backup), **Export / Import JSON Backup** (selectively save/restore App & Editor settings, AI config & presets with optional API key exclusion, Custom Snippets, Templates, and Keybindings with merge/replace), **Reset Settings to Defaults**, and **Clear User Data & Caches** (also clears the LRU in-memory image cache).
+  - **AI connection** — providers, models, credentials, endpoints, CLI setup and testing. See [chapter 9](#chapter-9).
+  - **Browser & integrations**: AI Folder Access, Built-in Browser toggle & **Home URL (Initial Page)**, External Live Preview toggle, port & LAN sharing (with QR code display), and **Allow LAN access to Project Dev Server** (`projectServerAllowLan`).
+  - **Reset & Data**: **Cloud Folder Auto Settings Sync** (auto-detects iCloud Drive, Dropbox, OneDrive, Google Drive, Nextcloud, etc. across macOS/Windows/Linux; atomic writes, hash-based loop prevention, debounced auto-push & periodic/focus pull, per-device folder path, API keys, endpoints and custom CLI excluded, compatible with manual JSON backup), **Export / Import JSON Backup** (selectively save/restore App & Editor settings, AI config & presets with optional API key exclusion, Custom Snippets, Templates, and Keybindings with merge/replace), **Reset Settings to Defaults**, and **Clear User Data & Caches** (also clears the LRU in-memory image cache).
+
+[Back to contents](#start)
 
 ---
 
+<a id="chapter-11"></a>
+
 ## 11. Keyboard Shortcuts & Menu Bar Reference
+
+### Check your bindings
+Find the action in Settings → Keybindings and record a combination. Resolve conflicts by clearing the unwanted binding. Esc cancels recording. Test in the document pane because the terminal may consume the same shortcut.
+
+The appendix after the quick reference lists defaults for this version. Settings shows your current overrides.
+
+### Feature reference
 
 ### Key Shortcuts
 
-> **112 built-in commands**—including direct mode switches, layout & panel toggles, Markdown formatting, data formatters, Git, exports, and **every registered AI Custom button and enabled submenu item**—can be freely customized or assigned in **Settings → Keybindings** (and AI Custom items can also be edited directly inside **Settings → AI Custom**).
+> **built-in commands**—including direct mode switches, layout & panel toggles, Markdown formatting, data formatters, Git, exports, and **every registered AI Custom button and enabled submenu item**—can be freely customized or assigned in **Settings → Keybindings** (and AI Custom items can also be edited directly inside **Settings → AI Custom**).
 
 | Action | macOS | Windows / Linux |
 | :--- | :--- | :--- |
@@ -348,6 +596,8 @@ Click the top-right **Options / AI Chat** icon (robot icon) to open the right dr
 | Built-in Browser: URL Bar / Reload / Back & Forward / DevTools | `⌘ + L` / `F5`, `⌘ + R` / `Alt + ←`・`→` / `F12` | `Ctrl + L` / `F5`, `Ctrl + R` / `Alt + ←`・`→` / `F12` |
 | Dismiss Modal / Find / Zen / Box Select | `Esc` | `Esc` |
 
+<a id="topic-8"></a>
+
 ### Native Menu Bar Structure
 
 - **File**: New File, New File with Encoding..., Open File..., Quick Open..., Reopen with Encoding..., Open Folder..., Open Recent (Files & Folders), Save, Save As..., Export HTML..., Print / Export PDF..., Close Tab *(on Windows/Linux, Settings and Quit also appear in File)*
@@ -355,3 +605,129 @@ Click the top-right **Options / AI Chat** icon (robot icon) to open the right dr
 - **View**: Simple Mode, Basic Mode, Advanced Mode, Show Header Bar, Show Format Toolbar, Command Palette, Options / AI Chat, Live Preview in External Browser, Zen Mode
 - **Window**: Minimize, Close Window
 - **Help**: **Online Manual**, **Check for Updates...**, About Onigiri Editor *(on macOS, Settings is in the **Onigiri Editor** app menu)*
+
+[Back to contents](#start)
+
+---
+
+<a id="keys"></a>
+
+## Appendix · Commands and default bindings
+
+Mod means Cmd on Mac or Ctrl on Windows/Linux. Alt means Option on Mac. A dash means no default in the customizable bindings. Native menus and editor-specific keys may differ.
+
+| Group | Action | Default |
+|---|---|---|
+| Mode | Switch to Simple Mode | `Mod+Alt+1` |
+| Mode | Switch to Basic Mode | `Mod+Alt+2` |
+| Mode | Switch to Advanced Mode | `Mod+Alt+3` |
+| Mode | Cycle Simple / Basic / Advanced Mode | `Mod+\` |
+| File | Quick Open File / Outline (@) | `Mod+P` |
+| File | New Document | `Mod+N` |
+| File | New Window | `Mod+Shift+N` |
+| File | Open File | `Mod+O` |
+| File | Save | `Mod+S` |
+| File | Save As | `Mod+Shift+S` |
+| File | Open Folder | — |
+| File | Close Folder | — |
+| File | Close Active Tab | — |
+| File | New File with Encoding | — |
+| File | Reopen with Encoding | — |
+| File | Change Save Encoding | — |
+| View | Command Palette | `Mod+K` |
+| View | Toggle Zen Mode | `Mod+Shift+F` |
+| View | Zoom In | `Mod+=` |
+| View | Zoom Out | `Mod+-` |
+| View | Reset Zoom | `Mod+0` |
+| View | Switch to Editor-Only Layout | — |
+| View | Switch to Split Layout | — |
+| View | Switch to Preview-Only Layout | — |
+| View | Toggle Sidebar | — |
+| View | Toggle Options / AI Panel | — |
+| View | Toggle Header Bar | — |
+| View | Toggle Format Toolbar | — |
+| View | Toggle Status Bar | — |
+| View | Toggle Editor Top / Bottom Split | — |
+| View | Switch Active Split Pane | — |
+| View | Toggle Focus Mode | — |
+| View | Toggle Typewriter Mode | — |
+| View | Toggle Sync Scroll | — |
+| View | Toggle Line Numbers | — |
+| View | Toggle Column Ruler | — |
+| View | Toggle Line Ending Symbols | — |
+| View | Toggle Whitespace & Tab Symbols | — |
+| View | Cycle Word Wrap Mode | — |
+| View | Compare Open Tabs (Diff) | — |
+| View | Toggle Dual Editor Side-by-Side | — |
+| Edit | Find in Document | `Mod+F` |
+| Edit | Find & Replace | `Mod+Alt+F` |
+| Edit | Go to Line | `Mod+L` |
+| Edit | Copy as Rich Text | — |
+| Edit | Paste HTML as Markdown | — |
+| Edit | Copy Markdown | — |
+| Edit | Copy HTML | — |
+| Edit | Insert Image | — |
+| Edit | Fold All | — |
+| Edit | Unfold All | — |
+| Edit | Toggle Line Bookmark | — |
+| Edit | Go to Next Bookmark | — |
+| Edit | Go to Previous Bookmark | — |
+| Edit | Clear All Bookmarks in Tab | — |
+| Edit | Sort Lines Ascending | — |
+| Edit | Sort Lines Descending | — |
+| Edit | Deduplicate Lines | — |
+| Edit | Reverse Line Order | — |
+| Edit | Remove Empty Lines | — |
+| Format | Bold | `Mod+B` |
+| Format | Italic | `Mod+I` |
+| Format | Strikethrough | — |
+| Format | Inline Code | — |
+| Format | Code Block | — |
+| Format | Heading 1 (H1) | — |
+| Format | Heading 2 (H2) | — |
+| Format | Heading 3 (H3) | — |
+| Format | Link | — |
+| Format | Bullet List | — |
+| Format | Numbered List | — |
+| Format | Task List | — |
+| Format | Blockquote | — |
+| Format | Table | — |
+| Format | Divider | — |
+| Format | Math Block (KaTeX) | — |
+| Format | Mermaid Diagram | — |
+| Format | Callout | — |
+| AI | AI Edit Selection | `Mod+Shift+E` |
+| AI | Toggle AI Chat Panel | — |
+| AI | Open Proofread & Review Panel | — |
+| AI | Run AI Output Cleanup & Formatter | — |
+| Markdown | Insert Citation / Link Card / Footnote | — |
+| Markdown | Insert / Update Table of Contents (TOC) | — |
+| Markdown | Format Markdown Tables | — |
+| Markdown | Markdown Slide Presentation | — |
+| Note | open-daily-note | — |
+| Note | New Document from Template | — |
+| Note | Clip Web Page URL to Markdown | — |
+| Data | Format JSON (Pretty) | — |
+| Data | Minify JSON | — |
+| Data | Sort JSON Keys | — |
+| Data | Convert JSON → YAML | — |
+| Data | Convert YAML → JSON | — |
+| Data | Sort & Format .env | — |
+| Browser | Toggle Built-in Browser / Preview | — |
+| Browser | Toggle External Browser Live Preview | — |
+| Workspace | Cross-Folder Regex Grep & Replace | `Mod+Shift+G` |
+| Workspace | Find Unused Workspace Images | — |
+| Knowledge | Open Knowledge Graph | — |
+| Git | Open Git Panel | — |
+| Git | Compare Diff with Git HEAD | — |
+| Macro | Start / Stop Macro Recording | `Mod+Shift+M` |
+| Macro | Play Recorded Macro | `F8` |
+| Macro | Clear Recorded Macro | — |
+| Export | Export Word (.docx) | — |
+| Export | Export HTML | — |
+| Export | Print / Export PDF | — |
+| Export | Print Source Code | — |
+| Settings | Open Settings | `Mod+,` |
+| Settings | Open Keyboard Shortcuts Settings | — |
+| Theme | Cycle Color Theme | — |
+| Settings | Toggle UI Language (Japanese / English) | — |
