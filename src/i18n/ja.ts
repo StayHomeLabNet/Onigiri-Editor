@@ -829,7 +829,7 @@ export const ja: Translations = {
       title: 'AI プロバイダー接続設定',
       desc: 'API キー、ベース URL、カスタム CLI コマンド、各種 CLI の導入・ログイン、ローカル AI（Ollama / LM Studio / Apple Foundation Models）の接続設定をここでまとめて管理します。',
       openSettingsBtn: '設定画面で AI 接続を設定...',
-      chatHint: 'API キー・ベース URL・CLI セットアップなどの接続設定は「設定 → AI・ブラウザ」に集約されました。',
+      chatHint: 'API キー・ベース URL・CLI セットアップなどの接続設定は「設定 → AI接続」に集約されました。',
       readyStatusNote: 'このプロバイダーは接続済みで利用可能です。',
     },
   },
@@ -1708,7 +1708,7 @@ tags: [Onigiri Editor, AIAgent, Novel, VerticalWriting, Markdown, Terminal, Know
 - PDF / 印刷の詳細設定で四辺の余白と倍率を調整し、レイアウトを保存して再利用できます。
 - AIエージェントで @selection を使い、選択部分の改善案を依頼できます。外部 AI から原稿を読むには「設定 → ブラウザ・連携」で Onigiri MCP サーバーを読み取り専用で起動します。
 
-[この版のマニュアル](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.ja.md)
+[この版のマニュアル](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.ja.md) ・ [公式サイト](https://editor.stayhomelab.net/)
 
 > [!TIP]
 > - **ワークスペースモード切替（\`⌘ + \\\` / \`Ctrl + \\\`）**: 上部のスイッチで **「シンプル」**（書式バー中心のミニマル執筆）・**「標準」**（左右分割＆双方向プレビュー＋AIチャット）・**「拡張」**（マルチタブ・フォルダツリー・Git・統合ターミナル）を切り替えられます。さらに **\`⌘ + ⇧ + H\` / \`Ctrl + Shift + H\`**（または上部スイッチ）で **「AIエージェント」** 画面へ即座に移動できます。

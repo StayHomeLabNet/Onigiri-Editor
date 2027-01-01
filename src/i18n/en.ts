@@ -829,7 +829,7 @@ export const en: Translations = {
       title: 'AI Provider Connection Settings',
       desc: 'Configure API keys, Base URLs, custom CLI commands, CLI login/setup, and local AI servers (Ollama / LM Studio / Apple Foundation Models) here.',
       openSettingsBtn: 'Open AI Connection Settings...',
-      chatHint: 'API keys, Base URLs, and CLI setup have been consolidated into Settings → AI & Browser.',
+      chatHint: 'API keys, Base URLs, and CLI setup have been consolidated into Settings → AI connection.',
       readyStatusNote: 'This provider is connected and ready to use.',
     },
   },
@@ -1708,7 +1708,7 @@ tags: [Onigiri Editor, AIAgent, NovelStudio, VerticalWriting, Markdown, Terminal
 - In PDF / Print, adjust each margin and the scale, then save the layout for reuse.
 - Ask AI Agent to review @selection. To let an external client read your draft, start the Onigiri MCP server in read-only mode under Settings → Browser & integrations.
 
-[Manual for this version](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.md)
+[Manual for this version](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.md) ・ [Official Website](https://editor.stayhomelab.net/)
 
 > [!TIP]
 > - **Switch Modes Anytime (\`⌘ + \\\` / \`Ctrl + \\\`)**: Toggle between **Simple** (clean writing focus with Format Toolbar), **Basic** (bidirectional split preview & AI Chat), and **Advanced** (multi-tab, file explorer, Git, integrated terminal). Press **\`⌘ + ⇧ + H\` / \`Ctrl + Shift + H\`** (or click **AI Agent** in the TopBar) to switch to the **AI Agent** workspace.

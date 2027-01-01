@@ -201,7 +201,7 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 - Dans PDF / Imprimer, ajustez les quatre marges et l’échelle, puis enregistrez la mise en page.
 - Demandez à l’agent IA de relire @selection. Pour autoriser un client externe à lire le brouillon, démarrez le serveur MCP Onigiri en lecture seule dans les paramètres du navigateur.
 
-[Manuel de cette version (anglais)](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.md)
+[Manuel de cette version (anglais)](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.md) ・ [Site officiel](https://editor.stayhomelab.net/)
 
 > [!TIP]
 > - **Changer de mode à tout moment (\`⌘ + \\\` / \`Ctrl + \\\`)** : Basculez entre **Simple** (écriture épurée avec barre de formatage), **Standard** (aperçu divisé bidirectionnel et IA) et **Avancé** (multi-onglets, explorateur de fichiers, Git et terminal intégré).
@@ -221,21 +221,26 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
   - **Contrôles d'image interactifs dans l'aperçu** : habillage gauche/droite, changement de largeur (200 / 280 / 380px), édition du texte Alt ou suppression directe
   - **Commandes Slash \`/\`** en début de ligne, **Extraits personnalisés**, **Sommaire automatique (TOC)** et **aperçu des sauts de ligne simples (\`<br>\`)**
   - **Citations / Cartes de liens (avec miniatures) / Recherche BibTeX & DOI / Notes de bas de page**, **collage avec titre automatique d'URL**, **Notes quotidiennes et modèles**, **Web Clipper** et **Mode Présentation**
+- [x] **Studio d'écriture créative (Novel Studio)** :
+  - **Aperçu vertical japonais (\`vertical-rl\`)**, **Furigana (Ruby) et points d'emphase bouten (\`《《emphase》》\`)** avec édition bidirectionnelle
+  - **Calcul de feuillets manuscrits de 400 caractères et ratio de dialogues**, mise en page auto, cartes d'intrigue et graphe relationnel (Mermaid)
 - [x] **Utilitaires pro de code et de texte (y compris menu clic droit)** :
   - **Multicurseur (\`⌘ + D\` / \`Option + Clic\`)**, **Sélection rectangulaire (\`Option + Glisser\` / \`Alt + Glisser\`)**, **Signets de ligne (\`⌘ + F2\` / \`F2\`)**, **Aller à la ligne (\`⌘ + L\`)**
   - **Rechercher et remplacer par Regex** (avec portée sur la sélection et dépliage automatique), **Pliage de code**, **Affichage des espaces / espaces idéographiques / fins de ligne**, **Règle de colonne**, **Mode Focus** et **Défilement machine à écrire**
   - **Transformations par clic droit et outils de données** : Majuscules/Minuscules/Titre, suppression des espaces de début, ajout de citations, **Formater / Minifier / Trier les clés JSON**, **JSON ⇔ YAML**, **Formateur \`.env\`**, **Copier en texte enrichi**
   - **Gestion de l'encodage et des fins de ligne** : Ouvrir/créer en UTF-8 / Shift_JIS / EUC-JP, bascule LF/CRLF, compteurs en direct de caractères, mots et temps de lecture
 
-### 🤖 2. AI Harness, multi-fournisseurs et confidentialité
-- [x] **AI Harness unifié (\`⌘ + ⇧ + E\` pour l'édition en ligne de la sélection)** :
-  - Orchestrez **Apple Foundation Models (sur l'appareil, macOS 26+)**, **Codex CLI**, **Claude Code CLI**, **Gemini CLI**, **Antigravity CLI**, **API OpenAI / Anthropic / Gemini**, **Ollama** et **LM Studio** depuis un seul espace avec suivi de progression, annulation et diagnostic d'erreurs
+### 🤖 2. Agent IA (\`⌘ + ⇧ + H\`), multi-fournisseurs et confidentialité
+- [x] **Espace de travail Agent IA (fils et isolation Git Worktree)** :
+  - Créez, bifurquez, fusionnez des fils et déléguez des sous-tâches par dossier ou Git Worktree isolé. Inclut validation de plan, cartes de questions interactives, **acceptation/annulation du Diff par tour** et **serveur MCP Onigiri** pour clients externes
+- [x] **IA unifiée multi-fournisseurs (\`⌘ + ⇧ + E\` pour l'édition en ligne de la sélection)** :
+  - Appelez en toute sécurité **Apple Foundation Models (sur l'appareil, macOS 26+)**, **Codex CLI**, **Claude Code CLI**, **Gemini CLI**, **Antigravity CLI**, **API OpenAI / Anthropic / Gemini**, **Ollama** et **LM Studio** depuis un seul espace avec suivi de progression, annulation et diagnostic d'erreurs
 - [x] **Nettoyage des sorties IA (bouton \`Nettoyer IA\`)** :
   - Nettoyage en un clic du texte collé depuis une IA : aligne les **largeurs de colonnes GFM**, normalise puces et espacement des titres, supprime les caractères de largeur nulle/NBSP et normalise les guillemets tout en préservant les blocs de code. Convertit aussi **le HTML collé en Markdown**
 - [x] **Boutons IA personnalisés et sous-menus dans la barre** :
   - Enregistrez jusqu'à 5 boutons principaux + 10 sous-éléments chacun, avec **modèle dédié par bouton/élément (CLI d'abonnement / API Cloud / IA locale)** et variables de prompt (\`{{selection}}\`, \`{{clipboard}}\`, \`{{date}}\`, etc.), incluant le préréglage **Traduction IA**
-- [x] **Chat IA (avec mentions \`@fichier\`), Saisie prédictive fantôme (\`Tab\` pour accepter, indicateur de chargement) et Relecture** :
-  - Protégé par exécution en bac à sable en lecture seule, **Aperçu avant envoi et masquage des secrets** (masque clés API/tokens) et **Diff ligne par ligne** avant application
+- [x] **Chat IA (avec mentions \`@fichier\`), Saisie prédictive fantôme (\`Tab\` pour accepter) et Protection des clés** :
+  - Sur ordinateur, les clés API sont protégées par macOS Keychain, Linux Secret Service ou Windows DPAPI. Inclut **Aperçu avant envoi avec masquage des secrets** et **Diff ligne par ligne** avant application
 
 ### 🛡️ 3. Sécurité, gestion des ressources et compatibilité
 - [x] **Instantanés automatiques et bloc-notes rapide** :
@@ -252,7 +257,7 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 - [x] **Contrôle Git et espace développeur (Mode Avancé)** :
   - **Onglet latéral Git** (stage/unstage/discard, diff en ligne, **Message de commit IA**, Pull/Push) et **Comparer avec Git HEAD**
   - **Multi-onglets et comparaison côte à côte**, **Recherche & remplacement Regex multi-dossiers (\`⌘ + ⇧ + G\`)**
-  - **Terminal intégré**, **Lanceur multi-serveurs dev (partage QR / LAN et diagnostic de logs par IA)** et **Navigateur web intégré** (fermeture \`✕\` en 1 clic)
+  - **Terminal PTY intégré (exécution \`▶\` des blocs de code, onglets et vue scindée)**, **Lanceur multi-serveurs dev (partage QR / LAN et diagnostic de logs par IA)** et **Navigateur web intégré** (fermeture \`✕\` en 1 clic)
   - **Aperçu de tableaux CSV / TSV (défilement virtuel multi-Mo et surlignage bidirectionnel)** : Défilement fluide sur gros CSV, colonne de numéros figée, colonnes numériques alignées à droite avec statistiques (\`Σ / Moy / Min / Max\`), sélecteur de délimiteur (Auto / , / Tab / ;), retour à la ligne, **surlignage bidirectionnel éditeur ⇔ cellule/sous-chaîne**, copie de cellule par double-clic (activable dans Paramètres) et copie en tableau Markdown
 - [x] **Export et personnalisation** :
   - **Word (\`.docx\`)**, **PDF / HTML (mise en page, thèmes et en-têtes/pieds de page)**, **export SVG/PNG et zoom pour Mermaid et KaTeX**

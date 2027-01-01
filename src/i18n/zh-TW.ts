@@ -201,7 +201,7 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 - 在 PDF / 列印中調整四邊邊界和縮放比例，儲存版面以便重複使用。
 - 在 AI 代理程式中使用 @selection 檢閱選取的文字。如需讓外部用戶端讀取草稿，請在瀏覽器與整合設定中以唯讀模式啟動 Onigiri MCP 伺服器。
 
-[本版本手冊（英文）](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.md)
+[本版本手冊（英文）](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/main/doc/README.md) ・ [官方網站](https://editor.stayhomelab.net/)
 
 > [!TIP]
 > - **隨時切換模式（\`⌘ + \\\` / \`Ctrl + \\\`）**：在 **簡潔**（隱藏頂欄、保留格式列的專注寫作）、**標準**（雙欄即時預覽與 AI）與 **進階**（多標籤、檔案總管、Git、整合終端機）之間一鍵切換。
@@ -221,21 +221,26 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
   - **預覽區圖片互動控制**：支援左/右文繞圖排版、寬度切換（200 / 280 / 380px）、編輯 Alt 文字或直接刪除
   - 行首 \`/\` **斜線指令**、**自訂程式碼片段**、**自動目錄 (TOC)**、**單次換行（\`<br>\`）預覽**
   - **引用與連結卡片（支援縮圖） / BibTeX 與 DOI 查詢 / 腳註**、**URL 自動擷取標題貼上**、**每日筆記與範本**、**網頁剪藏 (Web Clipper)** 與 **簡報展示模式**
+- [x] **小說創作工作室（直書預覽、注音與稿紙統計）**：
+  - **日文直書即時預覽（\`vertical-rl\`）**、**注音假名（Ruby）與著重號（\`《《強調》》\`）**雙向點擊編輯
+  - **400 字稿紙頁數換算與對話佔比**、一鍵排版整理、人物關係圖（Mermaid）與劇情卡片
 - [x] **專業程式碼與文字工具（含右鍵選單）**：
   - **多游標（\`⌘ + D\` / \`Option + 點擊\`）**、**矩形區塊選取（\`Option + 拖曳\` / \`Alt + 拖曳\`）**、**行書籤（\`⌘ + F2\` / \`F2\`）**、**跳轉至行（\`⌘ + L\`）**
   - **尋找與正規表示式取代**（支援選取範圍限定及摺疊區塊自動展開）、**程式碼摺疊**、**空白 / 全形空白 / 換行符號可視化**、**欄標尺**、**專注模式**與**打字機捲動**
   - **右鍵快捷轉換與資料工具**：大/小寫/首字母大寫、移除行首空白、加入引用符號、**JSON 格式化 / 壓縮 / 鍵排序**、**JSON ⇔ YAML 互轉**、**\`.env\` 格式化**、**複製為富文字**
   - **編碼與換行符號管理**：支援 UTF-8 / Shift_JIS / EUC-JP 新增與重新開啟、LF/CRLF 切換、即時字數 / 詞數 / 閱讀時間統計
 
-### 🤖 2. AI Harness 多模型編排與隱私保護
-- [x] **統一 AI Harness（選取文字後按 \`⌘ + ⇧ + E\` 進行行內編輯）**：
-  - 在同一工作區安全編排與呼叫 **Apple Foundation Models（裝置端，macOS 26+）**、**Codex CLI**、**Claude Code CLI**、**Gemini CLI**、**Antigravity CLI**、**OpenAI / Anthropic / Gemini API**、**Ollama** 與 **LM Studio**，支援即時進度串流、隨時中斷及錯誤診斷提示
+### 🤖 2. AI 代理程式工作區（\`⌘ + ⇧ + H\`）、多模型編排與安全保護
+- [x] **AI 代理程式（執行緒式自主工作區與 Git Worktree 隔離）**：
+  - 支援依專案目錄與獨立 Git Worktree 建立、分岔、合併執行緒並委派子任務；提供計畫審核、互動提問卡片、**按輪次確認/還原檔案差異**與 **Onigiri MCP 伺服器**（讓外部 AI 用戶端安全存取草稿）
+- [x] **統一多引擎 AI（選取文字後按 \`⌘ + ⇧ + E\` 進行行內編輯）**：
+  - 在同一工作區安全呼叫 **Apple Foundation Models（裝置端，macOS 26+）**、**Codex CLI**、**Claude Code CLI**、**Gemini CLI**、**Antigravity CLI**、**OpenAI / Anthropic / Gemini API**、**Ollama** 與 **LM Studio**，支援即時進度串流、隨時中斷及錯誤診斷提示
 - [x] **AI 輸出整理（\`AI 整理\` 按鈕）**：
   - 一鍵規則化清洗貼上的 AI 文字：自動對齊 **GFM 表格欄寬**、統一清單與標題空行、清除零寬字元與 NBSP、規範智慧引號，同時完整保留程式碼區塊。亦支援**貼上 HTML 時自動轉為 Markdown**
 - [x] **工具列 AI 自訂按鈕與子選單**：
   - 最多可註冊 5 個主按鈕 + 每個最多 10 個子選單項目，支援**按按鈕/子項獨立指定模型（訂閱 CLI / 雲端 API / 本地 AI）**及提示詞變數（\`{{selection}}\`、\`{{clipboard}}\`、\`{{date}}\` 等），內建 **AI 翻譯**預設
-- [x] **AI 聊天（支援 \`@檔案\` 引用）、AI 幽靈文字補全（\`Tab\` 採納、含生成中指示）與校對**：
-  - 配備唯讀沙箱保護、**AI 傳送內容預覽與敏感資訊遮罩**（自動遮蔽 API Key / Token）以及套用修改前的**逐行 Diff 預覽**
+- [x] **AI 聊天（支援 \`@檔案\` 引用）、AI 幽靈文字補全（\`Tab\` 採納）與憑證保護**：
+  - 桌面版 API 金鑰受系統憑證庫保護（macOS Keychain / Linux Secret Service / Windows DPAPI）；配備**傳送內容預覽與敏感資訊遮罩**以及套用修改前的**逐行 Diff 預覽**
 
 ### 🛡️ 3. 安全備份、資源管理與相容性診斷
 - [x] **自動快照與快速便箋**：
@@ -252,7 +257,7 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 - [x] **Git 原始碼管理與開發工作區（進階模式）**：
   - **Git 側邊欄**（暫存/取消暫存/放棄變更、行內 Diff、**AI 生成提交訊息**、Pull/Push）與 **與 Git HEAD 對比**
   - **多標籤與雙欄並排對比**、**跨資料夾正規 Grep 取代（\`⌘ + ⇧ + G\`）**
-  - **整合終端機抽屜**、**多開發伺服器啟動器（支援 QR / LAN 區域網路分享與 AI 日誌診斷）**、**內建 Web 瀏覽器**（一鍵 \`✕\` 關閉）
+  - **PTY 整合終端機（支援程式碼區塊 \`▶ 執行\`、多標籤與左右分割）**、**多開發伺服器啟動器（支援 QR / LAN 區域網路分享與 AI 日誌診斷）**、**內建 Web 瀏覽器**（一鍵 \`✕\` 關閉）
   - **CSV / TSV 表格預覽（大檔案虛擬捲動與雙向高亮度標記）**：流暢瀏覽數 MB 級 CSV，支援固定行號欄、數值欄右對齊與統計（總和/平均/最小/最大）、分隔符切換（自動 / , / Tab / ;）、換行顯示、**編輯器 ⇔ 表格儲存格與子字串雙向高亮度標記**、雙擊複製儲存格（可在設定中開關）與複製為 Markdown 表格
 - [x] **匯出與個人化自訂**：
   - **Word（\`.docx\`）**、**PDF / HTML（頁面設定、主題樣式與頁首頁尾）**、**Mermaid 與 KaTeX 一鍵匯出 SVG/PNG 及放大檢視**
