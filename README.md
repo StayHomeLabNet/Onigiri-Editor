@@ -6,6 +6,7 @@
     <strong>English</strong> | <a href="README.ja.md">日本語</a>
   </p>
   <p>
+    <a href="https://editor.stayhomelab.net/">Official Website</a> ・
     <a href="#overview">Overview</a> ・
     <a href="doc/README.md">User Manual</a> ・
     <a href="#key-features">Key Features</a> ・
@@ -39,7 +40,7 @@
 
 On first launch, it automatically detects the OS language across **8 supported languages** (**English**, **日本語**, **简体中文**, **繁體中文**, **한국어**, **Español**, **Français**, **Deutsch**) and switches both the UI and the native application menu bar accordingly.
 
-Current version: `v1.6.3`
+Current version: `v1.6.3` — Official Website: [editor.stayhomelab.net](https://editor.stayhomelab.net/)
 
 ## Key Features
 
@@ -532,7 +533,7 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
 
 ## Downloads
 
-Pre-built binaries for each release are attached on the [GitHub Releases](https://github.com/StayHomeLabNet/Onigiri-Editor/releases) page:
+Pre-built binaries for each release are attached on the [GitHub Releases](https://github.com/StayHomeLabNet/Onigiri-Editor/releases) page (see also the [Official Website](https://editor.stayhomelab.net/)):
 
 - **macOS (Universal: Apple Silicon & Intel)**: `.dmg` / `.app.tar.gz`
 - **Windows (x64)**: `.exe` (NSIS installer) / `.msi`
