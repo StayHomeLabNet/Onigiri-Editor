@@ -748,7 +748,7 @@ export const ja: Translations = {
       title: 'AI プロバイダー接続設定',
       desc: 'API キー、ベース URL、カスタム CLI コマンド、各種 CLI の導入・ログイン、ローカル AI（Ollama / LM Studio / Apple Foundation Models）の接続設定をここでまとめて管理します。',
       openSettingsBtn: '設定画面で AI 接続を設定...',
-      chatHint: 'API キー・ベース URL・CLI セットアップなどの接続設定は「設定 → AI・ブラウザ」に集約されました。',
+      chatHint: 'API キー・ベース URL・CLI セットアップなどの接続設定は「設定 → AI接続」に集約されました。',
       readyStatusNote: 'このプロバイダーは接続済みで利用可能です。',
     },
   },
@@ -1626,7 +1626,7 @@ tags: [Onigiri Editor, Novel, VerticalWriting, AI, Markdown, Terminal, Knowledge
 - 設定のクラウド同期では API キー、接続先 URL、CLI コマンドは端末ごとに管理します。競合時は両方の設定を退避してから同期方向を選びます。
 - PDF / 印刷の詳細設定で四辺の余白と倍率を調整し、レイアウトを保存して再利用できます。
 
-[この版のマニュアル](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/v1.5.x/doc/README.ja.md)
+[この版のマニュアル](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/v1.5.x/doc/README.ja.md) ・ [公式サイト](https://editor.stayhomelab.net/)
 
 > [!TIP]
 > - **モード切替（\`⌘ + \\\` / \`Ctrl + \\\`）**: 上部のスイッチで **「シンプル」**（書式バー中心のミニマル構成）・**「標準」**（左右分割＆双方向プレビュー＋AIチャット）・**「拡張」**（マルチタブ・フォルダツリー・Git・統合ターミナル）を即座に切り替えられます。

@@ -184,7 +184,7 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 - Las claves API, las direcciones de los servidores y los comandos CLI quedan en cada dispositivo. Si hay un conflicto, guarda ambas configuraciones antes de resolverlo.
 - En PDF / Imprimir, ajusta los cuatro márgenes y la escala, y guarda el diseño para reutilizarlo.
 
-[Manual de esta versión (inglés)](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/v1.5.x/doc/README.md)
+[Manual de esta versión (inglés)](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/v1.5.x/doc/README.md) ・ [Sitio web oficial](https://editor.stayhomelab.net/)
 
 > [!TIP]
 > - **Cambia de modo en cualquier momento (\`⌘ + \\\` / \`Ctrl + \\\`)**: Alterna entre **Simple** (escritura sin distracciones con barra de formato), **Básico** (vista previa dividida bidireccional e IA) y **Avanzado** (múltiples pestañas, explorador de archivos, Git y terminal integrada).
@@ -204,21 +204,24 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
   - **Controles interactivos de imagen en vista previa**: alinear a la izquierda/derecha con ajuste de texto, cambiar ancho (200 / 280 / 380px), editar texto Alt o eliminar directamente
   - **Comandos \`/\` al inicio de línea**, **Fragmentos personalizados**, **Índice automático (TOC)** y **vista previa de salto de línea simple (\`<br>\`)**
   - **Citas / Tarjetas de enlace (con miniaturas opcionales) / Búsqueda BibTeX y DOI / Notas al pie**, **pegado con título automático de URL**, **Notas diarias y plantillas**, **Web Clipper** y **Modo presentación**
+- [x] **Estudio de escritura creativa (Novel Studio)**:
+  - **Vista previa vertical japonesa (\`vertical-rl\`)**, **Rubí (furigana) y énfasis bouten (\`《《énfasis》》\`)** con edición bidireccional
+  - **Cálculo de hojas manuscritas de 400 caracteres y proporción de diálogo**, formateador tipográfico, tarjetas de trama y diagrama de relaciones (Mermaid)
 - [x] **Utilidades avanzadas de código y texto (incluyendo menú contextual)**:
   - **Multicursor (\`⌘ + D\` / \`Option + Clic\`)**, **Selección en bloque (\`Option + Arrastrar\` / \`Alt + Arrastrar\`)**, **Marcadores de línea (\`⌘ + F2\` / \`F2\`)**, **Ir a línea (\`⌘ + L\`)**
   - **Buscar y reemplazar con Regex** (con ámbito en selección y despliegue automático de plegados), **Plegado de código**, **Espacios / espacios ideográficos / fin de línea visibles**, **Regla de columna**, **Modo enfoque** y **Desplazamiento máquina de escribir**
   - **Transformaciones con clic derecho y herramientas de datos**: Mayúsculas/Minúsculas/Título, recortar espacios iniciales, añadir citas, **Formatear / Minificar / Ordenar claves JSON**, **JSON ⇔ YAML**, **Formateador \`.env\`**, **Copiar como texto enriquecido**
   - **Control de codificación y saltos de línea**: Abrir/crear en UTF-8 / Shift_JIS / EUC-JP, cambio LF/CRLF, contadores en vivo de caracteres, palabras y tiempo de lectura
 
-### 🤖 2. AI Harness, multimodelo y protección de privacidad
-- [x] **AI Harness unificado (\`⌘ + ⇧ + E\` para edición en línea de la selección)**:
-  - Orquesta **Apple Foundation Models (en el dispositivo, macOS 26+)**, **Codex CLI**, **Claude Code CLI**, **Gemini CLI**, **Antigravity CLI**, **APIs de OpenAI / Anthropic / Gemini**, **Ollama** y **LM Studio** desde un único espacio con progreso en vivo, cancelación y diagnóstico de errores
+### 🤖 2. Asistencia IA integrada, multimodelo y protección de privacidad
+- [x] **IA unificada multiprovider (\`⌘ + ⇧ + E\` para edición en línea de la selección)**:
+  - Invoca de forma segura **Apple Foundation Models (en el dispositivo, macOS 26+)**, **Codex CLI**, **Claude Code CLI**, **Gemini CLI**, **Antigravity CLI**, **APIs de OpenAI / Anthropic / Gemini**, **Ollama** y **LM Studio** desde un único espacio con progreso en vivo, cancelación y diagnóstico de errores
 - [x] **Limpieza de salida IA (botón \`Limpiar IA\`)**:
   - Limpieza basada en reglas con un clic para texto pegado de IA: alinea **anchos de columna en tablas GFM**, normaliza viñetas y espacios en encabezados, elimina caracteres de ancho cero/NBSP y normaliza comillas tipográficas preservando bloques de código. También **convierte HTML pegado a Markdown**
 - [x] **Botones personalizados de IA y submenús en la barra**:
   - Registra hasta 5 botones principales + 10 elementos de submenú cada uno, con **selección de modelo independiente por botón/elemento (CLI de suscripción / API en la nube / IA local)** y variables de prompt (\`{{selection}}\`, \`{{clipboard}}\`, \`{{date}}\`, etc.), incluyendo el preset **Traducir con IA**
-- [x] **Chat IA (con menciones \`@archivo\`), Autocompletado fantasma (\`Tab\` para aceptar, indicador de carga) y Corrección**:
-  - Protegido con ejecución en sandbox de solo lectura, **Vista previa de envío y ocultación automática de secretos** (enmascara API keys/tokens) y **Diff línea por línea** antes de aplicar cambios
+- [x] **Chat IA (con menciones \`@archivo\`), Autocompletado fantasma (\`Tab\` para aceptar) y Protección de credenciales**:
+  - En escritorio las claves API se guardan en macOS Keychain, Linux Secret Service o Windows DPAPI. Incluye **Vista previa de envío con ocultación de secretos** y **Diff línea por línea** antes de aplicar cambios
 
 ### 🛡️ 3. Copias de seguridad, gestión de recursos y compatibilidad
 - [x] **Instantáneas automáticas y bloc rápido**:
@@ -235,7 +238,7 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 - [x] **Control de código Git y espacio de desarrollo (Modo Avanzado)**:
   - **Panel lateral Git** (stage/unstage/discard, diff en línea, **Mensaje de commit con IA**, Pull/Push) y **Comparar con Git HEAD**
   - **Múltiples pestañas y comparación lado a lado**, **Búsqueda y reemplazo Regex en carpetas (\`⌘ + ⇧ + G\`)**
-  - **Terminal integrada**, **Lanzador multiservidor dev (compartir por QR / LAN y diagnóstico de logs con IA)** y **Navegador web integrado** (cierre \`✕\` en 1 clic)
+  - **Terminal PTY integrada (ejecución \`▶\` en bloques de código, múltiples pestañas y división)**, **Lanzador multiservidor dev (compartir por QR / LAN y diagnóstico de logs con IA)** y **Navegador web integrado** (cierre \`✕\` en 1 clic)
   - **Vista previa de tablas CSV / TSV (scroll virtual para archivos de varios MB y sincronización bidireccional)**: Desplazamiento fluido en CSV grandes, columna de línea fija, columnas numéricas alineadas a la derecha con estadísticas (\`Σ / Prom / Mín / Máx\`), selector de delimitador (Auto / , / Tab / ;), ajuste de línea, **resaltado bidireccional editor ⇔ celda/subcadena**, copia de celda con doble clic (configurable en Ajustes) y copia como tabla Markdown
 - [x] **Exportación y personalización**:
   - **Word (\`.docx\`)**, **PDF / HTML (configuración de página, temas de diseño y encabezados/pies)**, **exportación SVG/PNG y zoom para Mermaid y KaTeX**

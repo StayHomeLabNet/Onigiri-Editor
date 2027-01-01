@@ -184,7 +184,7 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 - API-Schlüssel, Serveradressen und CLI-Befehle bleiben lokal. Sichern Sie bei Konflikten zuerst beide Einstellungen.
 - Unter PDF / Drucken können Sie alle vier Ränder und die Skalierung anpassen und das Layout speichern.
 
-[Handbuch dieser Version (Englisch)](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/v1.5.x/doc/README.md)
+[Handbuch dieser Version (Englisch)](https://github.com/StayHomeLabNet/Onigiri-Editor/blob/v1.5.x/doc/README.md) ・ [Offizielle Website](https://editor.stayhomelab.net/)
 
 > [!TIP]
 > - **Modus jederzeit wechseln (\`⌘ + \\\` / \`Ctrl + \\\`)**: Wechseln Sie zwischen **Einfach** (fokussiertes Schreiben mit Formatleiste), **Standard** (bidirektionale Live-Vorschau & KI) und **Erweitert** (Multi-Tab, Datei-Explorer, Git und integriertes Terminal).
@@ -204,21 +204,24 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
   - **Interaktive Bildsteuerung in der Vorschau**: links/rechts umfließend ausrichten, Breite umschalten (200 / 280 / 380px), Alt-Text bearbeiten oder direkt löschen
   - **Slash-Befehle \`/\`** am Zeilenanfang, **Eigene Snippets**, **Automatisches Inhaltsverzeichnis (TOC)** und **Einzelzeilenumbruch-Vorschau (\`<br>\`)**
   - **Zitate / Link-Karten (mit optionalen Vorschaubildern) / BibTeX & DOI-Abfrage / Fußnoten**, **URL-Auto-Titel beim Einfügen**, **Tagesnotizen & Vorlagen**, **Web Clipper** und **Präsentationsmodus**
+- [x] **Autoren- & Roman-Studio (Novel Studio)**:
+  - **Japanische Vertikal-Vorschau (\`vertical-rl\`)**, **Furigana-Ruby & Bouten-Betonung (\`《《Betonung》》\`)** mit Klick-Bearbeitung
+  - **400-Zeichen-Manuskriptseiten & Dialoganteil**, Satz-Autoformatierung, Plot-Karten & Beziehungsdiagramm (Mermaid)
 - [x] **Profi-Code- & Textwerkzeuge (inkl. Kontextmenü)**:
   - **Multi-Cursor (\`⌘ + D\` / \`Option + Klick\`)**, **Rechteckauswahl (\`Option + Ziehen\` / \`Alt + Ziehen\`)**, **Zeilen-Lesezeichen (\`⌘ + F2\` / \`F2\`)**, **Gehe zu Zeile (\`⌘ + L\`)**
   - **Suchen & Regex-Ersetzen** (mit Auswahlbereich und automatischem Aufklappen), **Code-Faltung**, **Leerzeichen / Vollbreite-Leerzeichen / Zeilenenden anzeigen**, **Spaltenlineal**, **Fokusmodus** und **Schreibmaschinen-Scroll**
   - **Rechtsklick-Transformationen & Datenwerkzeuge**: Groß-/Kleinschreibung/Titelformat, führende Leerzeichen entfernen, Zitatzeichen einfügen, **JSON Formatieren / Minifizieren / Schlüssel sortieren**, **JSON ⇔ YAML**, **\`.env\`-Formatierer**, **Als Rich-Text kopieren**
   - **Kodierung & Zeilenenden**: Neu/Erneut öffnen mit UTF-8 / Shift_JIS / EUC-JP, LF/CRLF-Umschaltung, Live-Zähler für Zeichen, Wörter und Lesezeit
 
-### 🤖 2. KI-Harness, Multi-Provider-Routing & Datenschutz
-- [x] **Einheitlicher KI-Harness (\`⌘ + ⇧ + E\` für Inline-Bearbeitung der Auswahl)**:
-  - Orchestrieren Sie **Apple Foundation Models (lokal auf dem Gerät, macOS 26+)**, **Codex CLI**, **Claude Code CLI**, **Gemini CLI**, **Antigravity CLI**, **OpenAI / Anthropic / Gemini APIs**, **Ollama** und **LM Studio** aus einem Arbeitsbereich mit Live-Fortschritt, Abbruch und Fehlerdiagnose
+### 🤖 2. Integrierte KI-Assistenz, Multi-Provider & Datenschutz
+- [x] **Einheitliche Multi-Provider-KI (\`⌘ + ⇧ + E\` für Inline-Bearbeitung der Auswahl)**:
+  - Nutzen Sie **Apple Foundation Models (lokal auf dem Gerät, macOS 26+)**, **Codex CLI**, **Claude Code CLI**, **Gemini CLI**, **Antigravity CLI**, **OpenAI / Anthropic / Gemini APIs**, **Ollama** und **LM Studio** sicher aus einem Bereich mit Live-Fortschritt, Abbruch und Fehlerdiagnose
 - [x] **KI-Ausgabe bereinigen (Schaltfläche \`KI bereinigen\`)**:
   - Regelbasierte Ein-Klick-Bereinigung eingefügter KI-Texte: richtet **GFM-Tabellenspalten** aus, vereinheitlicht Aufzählungen und Überschriftenabstände, entfernt Nullbreiten-Zeichen/NBSP und normalisiert Anführungszeichen unter Beibehaltung von Codeblöcken. Wandelt auch **eingefügtes HTML automatisch in Markdown** um
 - [x] **KI-Schaltflächen & Untermenüs in der Symbolleiste**:
   - Bis zu 5 Hauptschaltflächen + je 10 Untermenüpunkte mit **eigener Modellwahl pro Schaltfläche/Eintrag (Abo-CLI / Cloud-API / Lokale KI)** und Prompt-Variablen (\`{{selection}}\`, \`{{clipboard}}\`, \`{{date}}\` usw.), inklusive **KI-Übersetzen**-Preset
-- [x] **KI-Chat (mit \`@Datei\`-Erwähnungen), KI-Ghost-Text-Autovervollständigung (\`Tab\`, mit Ladeanzeige) & Korrekturlesen**:
-  - Geschützt durch schreibgeschützte Sandbox-Ausführung, **Sendeinhalt-Vorschau & Geheimnis-Maskierung** (verbirgt API-Keys/Tokens) sowie **zeilenweise Diff-Vorschau** vor dem Übernehmen
+- [x] **KI-Chat (mit \`@Datei\`-Erwähnungen), Ghost-Text-Vervollständigung (\`Tab\`) & Schlüsselschutz**:
+  - Auf dem Desktop werden API-Schlüssel in macOS Keychain, Linux Secret Service oder Windows DPAPI geschützt. Mit **Sendeinhalt-Vorschau, Geheimnis-Maskierung** und **zeilenweiser Diff-Vorschau**
 
 ### 🛡️ 3. Sicherheit, Asset-Verwaltung & Kompatibilität
 - [x] **Automatische Snapshots & Schnellnotizblock**:
@@ -235,7 +238,7 @@ tags: [Onigiri Editor, AI, Markdown, KnowledgeGraph, Git, DevPreview]
 - [x] **Git-Versionsverwaltung & Dev-Arbeitsbereich (Erweitert)**:
   - **Git-Seitenleiste** (Stage/Unstage/Discard, Inline-Diff, **KI-Commit-Nachricht**, Pull/Push) & **Mit Git HEAD vergleichen**
   - **Multi-Tab & Side-by-Side-Vergleich**, **Ordnerübergreifendes Regex-Grep-Ersetzen (\`⌘ + ⇧ + G\`)**
-  - **Integriertes Terminal**, **Multi-Server-Dev-Launcher (QR-/LAN-Freigabe & KI-Log-Diagnose)** und **Integrierter Webbrowser** (1-Klick-\`✕\`-Schließen)
+  - **Integriertes PTY-Terminal (\`▶\`-Ausführung in Codeblöcken, Tabs & Split-Ansicht)**, **Multi-Server-Dev-Launcher (QR-/LAN-Freigabe & KI-Log-Diagnose)** und **Integrierter Webbrowser** (1-Klick-\`✕\`-Schließen)
   - **CSV / TSV-Tabellenvorschau (virtuelles Scrollen für Multi-MB-Dateien & bidirektionale Synchronisation)**: Flüssiges Scrollen bei großen CSVs, fixierte Zeilennummernspalte, rechtsbündige Zahlenspalten mit Statistik (\`Σ / Ø / Min / Max\`), Trennzeichen-Umschalter (Auto / , / Tab / ;), Zeilenumbruch, **bidirektionale Markierung Editor ⇔ Zelle/Teilstring**, Zellenkopie per Doppelklick (in Einstellungen umschaltbar) und Kopieren als Markdown-Tabelle
 - [x] **Export & Anpassung**:
   - **Word (\`.docx\`)**, **PDF / HTML (Seiteneinrichtung, Design-Themes & Kopf-/Fußzeilen)**, **SVG/PNG-Export & Zoom für Mermaid und KaTeX**
