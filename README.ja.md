@@ -6,6 +6,7 @@
     <a href="README.md">English</a> | <strong>日本語</strong>
   </p>
   <p>
+    <a href="https://editor.stayhomelab.net/">公式サイト</a> ・
     <a href="#概要">概要</a> ・
     <a href="doc/README.ja.md">ユーザーマニュアル</a> ・
     <a href="#主な機能">主な機能</a> ・
@@ -39,7 +40,7 @@
 
 初回起動時は OS の言語設定を自動判定し、**8言語**（**English** / **日本語** / **简体中文** / **繁體中文** / **한국어** / **Español** / **Français** / **Deutsch**）の中から最適な UI とネイティブメニューバーで起動します。
 
-現在のバージョン: `v2.1.1`
+現在のバージョン: `v2.1.1` — 公式サイト（ランディングページ）: [editor.stayhomelab.net](https://editor.stayhomelab.net/)
 
 ## 主な機能
 
@@ -553,7 +554,7 @@ cargo test --manifest-path "src-tauri/Cargo.toml"
 
 ## ダウンロード
 
-各 OS 向けのビルド済みバイナリは [GitHub Releases](https://github.com/StayHomeLabNet/Onigiri-Editor/releases) ページからダウンロードできます。
+各 OS 向けのビルド済みバイナリは [GitHub Releases](https://github.com/StayHomeLabNet/Onigiri-Editor/releases) ページからダウンロードできます（[公式サイト](https://editor.stayhomelab.net/) もご覧ください）。
 
 - **macOS（Universal: Apple Silicon / Intel 両対応）**: `.dmg` / `.app.tar.gz`
 - **Windows（x64）**: `.exe`（NSIS インストーラ） / `.msi`
